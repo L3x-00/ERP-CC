@@ -784,18 +784,19 @@ export function PaginaMiPanelOperador({
             });
             return respuesta.exito ? respuesta.datos ?? null : null;
           }}
-          onIniciarSiguiente={async (metaProcesoId) => {
+          onIniciarSiguiente={async (metaProcesoId, fecha, turno) => {
             if (!procesoSeleccionado) return;
-            const siguiente = misProcesos
-              .map(({ proceso }) => proceso)
-              .find((actual) => actual.partidaId === procesoSeleccionado.partidaId
-                && actual.metaProcesoId === metaProcesoId);
+            const siguiente = procesos.find((actual) => (
+              actual.partidaId === procesoSeleccionado.partidaId
+              && actual.metaProcesoId === metaProcesoId
+            ));
             if (!siguiente) {
               setAviso({ tipo: 'error', texto: 'No se pudo ubicar la siguiente operación del ítem.' });
               return;
             }
+            if (!(await prepararInicio(siguiente, fecha, turno))) return;
             setProcesoSeleccionadoId(null);
-            await prepararInicio(siguiente, hoy, 'matutino');
+            setInicioPendienteId(siguiente.id);
           }}
           hoy={hoy}
           soloLectura={false}

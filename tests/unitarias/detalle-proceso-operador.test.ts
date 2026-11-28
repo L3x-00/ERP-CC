@@ -2394,7 +2394,7 @@ describe('DetalleProcesoOperador — consumo y reprogramación', () => {
     const boton = screen.getByTestId('iniciar-siguiente-proceso-detalle');
     expect(boton.textContent).toContain('Iniciar proceso de DOB');
     fireEvent.click(boton);
-    expect(onIniciarSiguiente).toHaveBeenCalledWith('meta-2');
+    expect(onIniciarSiguiente).toHaveBeenCalledWith('meta-2', '2026-10-28', 'matutino');
   });
 
   it('no ofrece iniciar dos veces aunque el servicio marque podeIniciar en una operación concluida', () => {
@@ -2439,5 +2439,46 @@ describe('DetalleProcesoOperador — consumo y reprogramación', () => {
 
     expect(screen.queryByTestId('iniciar-detalle')).toBeNull();
     expect(screen.getByTestId('iniciar-siguiente-proceso-detalle')).not.toBeNull();
+  });
+
+  it('informa que la última operación del ítem concluyó sin ofrecer inicio', () => {
+    render(createElement(DetalleProcesoOperador, {
+      proceso: {
+        ...proceso,
+        procesoCompleto: true,
+        puedeIniciar: false,
+        loteId: null,
+        metaProcesoId: 'meta-2',
+        procesosRuteo: [
+          {
+            id: 'meta-2', secuencia: 2, nombre: 'DOB',
+            metaPiezas: 100, hechoPiezas: 100, completado: true,
+          },
+        ],
+      },
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      onIniciarSiguiente: vi.fn(),
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.getByTestId('proceso-completado-final').textContent).toContain('última operación');
+    expect(screen.queryByTestId('iniciar-detalle')).toBeNull();
+    expect(screen.queryByTestId('iniciar-siguiente-proceso-detalle')).toBeNull();
   });
 });

@@ -69,10 +69,15 @@ function rutaDeItem(
       completado: paso.procesoCompleto,
     }));
   const texto = pasos.map((paso, posicion) => `${posicion + 1}. ${paso.nombre}`).join(' → ');
+  // El id de meta es inequívoco; la secuencia solo se usa como respaldo cuando
+  // no hay meta (ruteo heredado), para no resaltar dos pasos a la vez.
+  const coincidePorId = !!representante
+    && representante.metaProcesoId !== null
+    && pasos.some((paso) => paso.id === representante!.metaProcesoId);
   const nodos = pasos.map((paso, posicion) => {
-    const vigente = !!representante && (
-      paso.id === representante.metaProcesoId || paso.secuencia === representante.secuencia
-    );
+    const vigente = !!representante && (coincidePorId
+      ? paso.id === representante.metaProcesoId
+      : paso.secuencia === representante.secuencia);
     return (
       <Fragment key={`${paso.id ?? paso.secuencia}-${paso.nombre}`}>
         {posicion > 0 ? ' → ' : ''}

@@ -594,4 +594,32 @@ describe('VistaKanbanOperador agrupada por orden', () => {
     expect(paso.textContent).toContain('DOB');
     expect(paso.className).toContain('text-acento-texto');
   });
+
+  it('resalta un solo paso aunque coincida la secuencia con otra etapa', () => {
+    render(createElement(VistaKanbanOperador, {
+      procesos: [proceso({
+        id: 'p1', partidaId: 'partida-1', codigoPieza: 'IT01',
+        columna: 'bandeja', procesoNombre: 'DOB', secuencia: 2,
+        metaProcesoId: 'meta-2',
+        procesosRuteo: [
+          {
+            id: 'meta-1', secuencia: 2, nombre: 'CORTE LASER',
+            metaPiezas: 100, hechoPiezas: 100, completado: true,
+          },
+          {
+            id: 'meta-2', secuencia: 2, nombre: 'DOB',
+            metaPiezas: 100, hechoPiezas: 0, completado: false,
+          },
+        ],
+      })],
+      hoy: '2026-11-26',
+      soloLectura: false,
+      onAbrir: vi.fn(),
+      onAbrirOrden: vi.fn(),
+    }));
+
+    const pasos = screen.getAllByTestId('ruta-paso-activo');
+    expect(pasos).toHaveLength(1);
+    expect(pasos[0]!.textContent).toContain('DOB');
+  });
 });

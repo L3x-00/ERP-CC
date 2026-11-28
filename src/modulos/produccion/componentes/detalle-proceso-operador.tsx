@@ -162,7 +162,7 @@ export interface PropsDetalleProceso {
   /** Revalida la ocupación cuando el operador cambia día o turno. */
   onValidarOcupacion?: (fecha: string, turno: string) => Promise<string | null>;
   /** Inicia la siguiente operación pendiente del mismo ítem (por id de meta). */
-  onIniciarSiguiente?: (metaProcesoId: string) => void;
+  onIniciarSiguiente?: (metaProcesoId: string, fecha: string, turno: string) => void;
   onCerrar: () => void;
   /** C15: refresca el tablero cuando la pausa automática cierra la jornada. */
   onPausaAutomatica?: () => void;
@@ -3268,7 +3268,7 @@ export function DetalleProcesoOperador({
                       type="button"
                       tamano="lg"
                       disabled={procesando}
-                      onClick={() => onIniciarSiguiente(siguientePendiente.id)}
+                      onClick={() => onIniciarSiguiente(siguientePendiente.id, fecha, turno)}
                       data-testid="iniciar-siguiente-proceso-detalle"
                     >
                       {`Iniciar proceso de ${siguientePendiente.nombre}`}
@@ -3282,6 +3282,13 @@ export function DetalleProcesoOperador({
                   data-testid="equipo-ocupado-detalle"
                 >
                   {mensajeOcupadoEfectivo}
+                </p>
+              ) : proceso.procesoCompleto && !proceso.loteId && !haySesionPausada ? (
+                <p
+                  className="w-full rounded-md bg-superficie-2 px-3 py-2 text-sm text-texto-secundario"
+                  data-testid="proceso-completado-final"
+                >
+                  El proceso {proceso.procesoNombre} ya concluyó y es la última operación del ítem.
                 </p>
               ) : proceso.loteId && onIniciarCorridaLote ? (
                 <Button
@@ -3320,7 +3327,7 @@ export function DetalleProcesoOperador({
             {proceso.motivoNoInicia
               && !proceso.sesionActiva
               && !proceso.pendienteActualizacionAvance
-              && !(proceso.procesoCompleto && haySesionPausada) ? (
+              && !(proceso.procesoCompleto && (haySesionPausada || !proceso.loteId)) ? (
               <p className="text-xs text-texto-secundario">{proceso.motivoNoInicia}</p>
             ) : null}
           </section>
