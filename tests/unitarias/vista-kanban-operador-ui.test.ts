@@ -547,4 +547,23 @@ describe('VistaKanbanOperador agrupada por orden', () => {
     const etiqueta = screen.getByTestId('corrida-item-p1');
     expect(etiqueta.textContent).toContain('Trabajado en lote LAS02');
   });
+
+  it('etiqueta la corrida de un solo ítem como corrida, no como lote', () => {
+    render(createElement(VistaKanbanOperador, {
+      procesos: [proceso({
+        id: 'p1', partidaId: 'partida-1', codigoPieza: 'IT01', secuencia: 1,
+        procesoNombre: 'Corte', corridaReferencia: {
+          id: 'corrida-2', codigo: 'LAS03', estado: 'COMPLETADA', cantidadItems: 1,
+        },
+      })],
+      hoy: '2026-11-26',
+      soloLectura: false,
+      onAbrir: vi.fn(),
+      onAbrirOrden: vi.fn(),
+    }));
+
+    const etiqueta = screen.getByTestId('corrida-item-p1');
+    expect(etiqueta.textContent).toContain('Trabajado en corrida LAS03');
+    expect(etiqueta.textContent).not.toContain('lote');
+  });
 });

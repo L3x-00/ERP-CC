@@ -399,10 +399,10 @@ export async function obtenerReferenciasCorridaPorPartida(
   for (const corrida of corridas) {
     const nombre = nombresProceso.get(corrida.proceso_id);
     if (!nombre) continue;
-    // Solo se ocultan las corridas activas de un ítem; las terminadas siguen
-    // etiquetando el trabajo histórico como «Trabajado en lote X».
-    if (corrida.estado !== 'COMPLETADA'
-      && (partidasPorCorrida.get(corrida.id)?.length ?? 0) < 2) continue;
+    // Solo se ocultan las corridas activas de un ítem; las terminadas conservan
+    // la trazabilidad, pero se etiquetan como «corrida», no como lote.
+    const cantidadItems = partidasPorCorrida.get(corrida.id)?.length ?? 0;
+    if (corrida.estado !== 'COMPLETADA' && cantidadItems < 2) continue;
     for (const partidaId of partidasPorCorrida.get(corrida.id) ?? []) {
       const clave = claveLotePartida(partidaId, nombre);
       if (!referencias.has(clave)) {
@@ -410,6 +410,7 @@ export async function obtenerReferenciasCorridaPorPartida(
           id: corrida.id,
           codigo: corrida.codigo,
           estado: corrida.estado as EstadoCorrida,
+          cantidadItems,
         });
       }
     }

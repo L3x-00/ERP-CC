@@ -85,6 +85,7 @@ export {
   TIPOS_INSPECCION,
   RESULTADOS_INSPECCION,
   ESTADOS_AUTORIZACION_HORA_EXTRA,
+  referenciaEsLote,
   corridaDesdeJson,
   inspeccionDesdeJson,
 } from '@/modulos/produccion/tipos/corridas';
