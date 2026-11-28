@@ -537,11 +537,11 @@ export function EspacioOperador({
     proceso: ProcesoEspacioOperador,
     fecha: string,
     turno: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (fecha === '') {
       limpiarInicio();
       setAviso({ tipo: 'error', texto: 'Indica la fecha de la jornada antes de iniciar.' });
-      return;
+      return false;
     }
     const ocupacion = await consultarOcupacionInicioAccion({
       ordenId: proceso.ordenId,
@@ -553,7 +553,7 @@ export function EspacioOperador({
     if (ocupacion.exito && ocupacion.datos) {
       limpiarInicio();
       setEquipoOcupadoMensaje(ocupacion.datos);
-      return;
+      return false;
     }
 
     const disponibilidad = await validarDisponibilidadInicioAccion({
@@ -569,24 +569,25 @@ export function EspacioOperador({
         mensaje: mensajeSinDisponibilidad(disponibilidad.datos),
         etiquetaCerrar: 'Entendido',
       });
-      return;
+      return false;
     }
     if (proceso.equipoOcupadoPor) {
       limpiarInicio();
       setEquipoOcupadoMensaje(proceso.equipoOcupadoPor);
-      return;
+      return false;
     }
     if (proceso.reclamo) {
       const respuesta = await validarOcupacionInicioAccion({ reclamoId: proceso.reclamo.id });
       if (respuesta.exito && respuesta.datos?.ocupadoPor) {
         limpiarInicio();
         setEquipoOcupadoMensaje(respuesta.datos.ocupadoPor);
-        return;
+        return false;
       }
     }
     setInicioFecha(fecha);
     setInicioTurno(turno);
     setInicioPendiente(proceso);
+    return true;
   }
 
   /** Operaciones iniciales de todos los ítems del lote. */
@@ -954,6 +955,17 @@ export function EspacioOperador({
             turno: turno as 'matutino' | 'vespertino' | 'nocturno',
           });
           return respuesta.exito ? respuesta.datos ?? null : null;
+        }}
+        onIniciarSiguiente={async (metaProcesoId, fecha, turno) => {
+          if (!detalleActual) return;
+          const siguiente = procesos.find((actual) => (
+            actual.partidaId === detalleActual.partidaId && actual.metaProcesoId === metaProcesoId
+          ));
+          if (!siguiente) {
+            setAviso({ tipo: 'error', texto: 'No se pudo ubicar la siguiente operación del ítem.' });
+            return;
+          }
+          if (await abrirInicio(siguiente, fecha, turno)) setDetalle(null);
         }}
         hoy={hoy}
         soloLectura={soloLectura}

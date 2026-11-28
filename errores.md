@@ -56,6 +56,12 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | IT01 de O-1126_16 se operó de forma independiente (CORTE LASER y DOBLADO) y la tarjeta de «Lista» decía «Trabajado en lote LAS03» | `iniciar_sesion_trabajo_operador` crea una corrida de **un ítem** cuando no hay `corridaId`; al completarse entra por el filtro `COMPLETADA` de `obtenerReferenciasCorridaPorPartida`, cuyo guard de `<2 ítems` solo aplicaba a corridas activas | Conservar la trazabilidad histórica (decisión del PO), pero distinguir por número de `corrida_items`: **2+** → «lote»; **1** → «corrida» («Trabajado en corrida X» / «En corrida X»). No existe otro flag de origen: `corrida_origen_id` es NULL tanto en corridas legacy como en lotes directos. Ocultar las de un ítem rompería la auditoría |
 
+## 10. Una operación concluida seguía ofreciendo «Iniciar proceso»
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| En O-1126_15 IT01, CORTE LASER terminó (100/100 y badge «Proceso completado») pero el modal seguía mostrando «Iniciar proceso», abría el checklist y retrasaba el error del servidor; en Bandeja la ruta «1. CORTE LASER → 2. DOB» no marcaba cuál paso estaba vigente | `motivoNoInicia` solo consideraba `procesoCompleto` dentro de `pausado && procesoCompleto`; sin pausa, `puedeIniciar` quedaba en true. La ruta de la tarjeta pintaba todos los pasos como texto plano aunque `procesoRepresentativoItem` ya elegía el primer proceso con `columna !== 'lista'` | Una operación completa nunca se reinicia: `puedeIniciar = false`. El modal ofrece «Iniciar proceso de <siguiente>» (o avisa que fue la última) y el destino entra por el flujo existente de inicio → checklist → ocupación → confirmación. La ruta resalta **por ítem** el paso vigente, usando `metaProcesoId` y solo `secuencia` como respaldo si no hay meta, para no resaltar dos pasos. Esto no toca el flujo de lotes: el botón nuevo está gates por `!loteId` |
+
 ## Regla de diseño acordada para este ajuste
 
 - En **Aprobada** la orden sigue visible con sus ítems; el ítem agrupado muestra «En lote X» y un enlace **«Ver lote»** que abre el modal del lote.
