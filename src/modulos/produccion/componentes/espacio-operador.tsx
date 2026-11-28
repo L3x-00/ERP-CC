@@ -955,6 +955,18 @@ export function EspacioOperador({
           });
           return respuesta.exito ? respuesta.datos ?? null : null;
         }}
+        onIniciarSiguiente={(metaProcesoId) => {
+          if (!detalleActual) return;
+          const siguiente = procesos.find((actual) => (
+            actual.partidaId === detalleActual.partidaId && actual.metaProcesoId === metaProcesoId
+          ));
+          if (!siguiente) {
+            setAviso({ tipo: 'error', texto: 'No se pudo ubicar la siguiente operación del ítem.' });
+            return;
+          }
+          setDetalle(null);
+          void abrirInicio(siguiente, hoy, 'matutino');
+        }}
         hoy={hoy}
         soloLectura={soloLectura}
         procesando={procesando !== null}

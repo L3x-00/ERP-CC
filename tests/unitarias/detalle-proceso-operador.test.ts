@@ -2347,4 +2347,97 @@ describe('DetalleProcesoOperador — consumo y reprogramación', () => {
     expect(aviso.textContent).toContain('LASER-01');
     expect(aviso.textContent).toContain('O-1126_16');
   });
+
+  it('reemplaza «Iniciar proceso» por la siguiente operación pendiente', () => {
+    const onIniciarSiguiente = vi.fn();
+    render(createElement(DetalleProcesoOperador, {
+      proceso: {
+        ...proceso,
+        procesoCompleto: true,
+        puedeIniciar: false,
+        loteId: null,
+        metaProcesoId: 'meta-1',
+        procesosRuteo: [
+          {
+            id: 'meta-1', secuencia: 1, nombre: 'CORTE LASER',
+            metaPiezas: 100, hechoPiezas: 100, completado: true,
+          },
+          {
+            id: 'meta-2', secuencia: 2, nombre: 'DOB',
+            metaPiezas: 100, hechoPiezas: 0, completado: false,
+          },
+        ],
+      },
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      onIniciarSiguiente,
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.queryByTestId('iniciar-detalle')).toBeNull();
+    expect(screen.getByTestId('proceso-completado-siguiente').textContent).toContain('DOB');
+    const boton = screen.getByTestId('iniciar-siguiente-proceso-detalle');
+    expect(boton.textContent).toContain('Iniciar proceso de DOB');
+    fireEvent.click(boton);
+    expect(onIniciarSiguiente).toHaveBeenCalledWith('meta-2');
+  });
+
+  it('no ofrece iniciar dos veces aunque el servicio marque podeIniciar en una operación concluida', () => {
+    render(createElement(DetalleProcesoOperador, {
+      proceso: {
+        ...proceso,
+        procesoCompleto: true,
+        puedeIniciar: true,
+        loteId: null,
+        metaProcesoId: 'meta-1',
+        procesosRuteo: [
+          {
+            id: 'meta-1', secuencia: 1, nombre: 'CORTE LASER',
+            metaPiezas: 100, hechoPiezas: 100, completado: true,
+          },
+          {
+            id: 'meta-2', secuencia: 2, nombre: 'DOB',
+            metaPiezas: 100, hechoPiezas: 0, completado: false,
+          },
+        ],
+      },
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      onIniciarSiguiente: vi.fn(),
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.queryByTestId('iniciar-detalle')).toBeNull();
+    expect(screen.getByTestId('iniciar-siguiente-proceso-detalle')).not.toBeNull();
+  });
 });

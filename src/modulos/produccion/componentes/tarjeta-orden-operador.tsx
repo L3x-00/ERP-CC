@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment, type ReactNode } from 'react';
 import { Badge } from '@/compartido/componentes/ui/badge';
 import { Button } from '@/compartido/componentes/ui/button';
 import { BarraProgreso } from '@/compartido/componentes/diseno/barra-progreso';
@@ -53,17 +54,38 @@ export interface PropsTarjetaOrdenOperador {
   onActualizarAvance?: (proceso: ProcesoEspacioOperador) => void;
 }
 
-function rutaDeItem(grupo: GrupoOrdenEspacioOperador, indice: number): string {
+function rutaDeItem(
+  grupo: GrupoOrdenEspacioOperador,
+  indice: number,
+): { texto: string; nodos: ReactNode } {
   const item = grupo.items[indice];
   const representante = item ? procesoRepresentativoItem(item) : null;
-  if (representante?.procesosRuteo.length) {
-    return representante.procesosRuteo
-      .map((paso, posicion) => `${posicion + 1}. ${paso.nombre}`)
-      .join(' → ');
-  }
-  return (item?.procesos ?? [])
-    .map((paso, posicion) => `${posicion + 1}. ${paso.procesoNombre}`)
-    .join(' → ');
+  const pasos = representante?.procesosRuteo.length
+    ? representante.procesosRuteo
+    : (item?.procesos ?? []).map((paso) => ({
+      id: paso.id,
+      secuencia: paso.secuencia,
+      nombre: paso.procesoNombre,
+      completado: paso.procesoCompleto,
+    }));
+  const texto = pasos.map((paso, posicion) => `${posicion + 1}. ${paso.nombre}`).join(' → ');
+  const nodos = pasos.map((paso, posicion) => {
+    const vigente = !!representante && (
+      paso.id === representante.metaProcesoId || paso.secuencia === representante.secuencia
+    );
+    return (
+      <Fragment key={`${paso.id ?? paso.secuencia}-${paso.nombre}`}>
+        {posicion > 0 ? ' → ' : ''}
+        <span
+          className={vigente ? 'font-semibold text-acento-texto' : undefined}
+          data-testid={vigente ? 'ruta-paso-activo' : undefined}
+        >
+          {posicion + 1}. {paso.nombre}
+        </span>
+      </Fragment>
+    );
+  });
+  return { texto, nodos };
 }
 
 /**
@@ -180,8 +202,8 @@ function TarjetaOrdenOperadorCompleta({
                     {item.unidadMedida} · {Math.round(item.porcentaje)}%
                   </p>
                 </div>
-                <p className="truncate text-[10px] text-texto-tenue" title={ruta}>
-                  {ruta}
+                <p className="truncate text-[10px] text-texto-tenue" title={ruta.texto}>
+                  {ruta.nodos}
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-texto-tenue">
                   <span>{horasLegibles(representante.horasEstimadas)}</span>

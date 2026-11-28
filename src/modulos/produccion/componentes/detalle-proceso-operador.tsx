@@ -161,6 +161,8 @@ export interface PropsDetalleProceso {
   mensajeEquipoOcupado?: string | null;
   /** Revalida la ocupación cuando el operador cambia día o turno. */
   onValidarOcupacion?: (fecha: string, turno: string) => Promise<string | null>;
+  /** Inicia la siguiente operación pendiente del mismo ítem (por id de meta). */
+  onIniciarSiguiente?: (metaProcesoId: string) => void;
   onCerrar: () => void;
   /** C15: refresca el tablero cuando la pausa automática cierra la jornada. */
   onPausaAutomatica?: () => void;
@@ -222,6 +224,7 @@ export function DetalleProcesoOperador({
   onIniciarCorridaLote,
   mensajeEquipoOcupado = null,
   onValidarOcupacion,
+  onIniciarSiguiente,
   onCerrar,
   onPausaAutomatica,
   presentacion = 'dialogo',
@@ -238,6 +241,11 @@ export function DetalleProcesoOperador({
   const [turno, setTurno] = useState<string>(proceso?.reclamo?.turno ?? 'matutino');
   const [mensajeOcupadoLocal, setMensajeOcupadoLocal] = useState<string | null>(null);
   const mensajeOcupadoEfectivo = mensajeOcupadoLocal ?? mensajeEquipoOcupado;
+  // Solo en trabajo independiente: si la operación terminó, el paso siguiente
+  // del ruteo es el que debe arrancarse, no repetir la operación concluida.
+  const siguientePendiente = proceso && !proceso.loteId && proceso.procesoCompleto
+    ? proceso.procesosRuteo.find((paso) => !paso.completado) ?? null
+    : null;
   function revalidarOcupacion(fechaValor: string, turnoValor: string): void {
     if (!onValidarOcupacion || proceso === null || fechaValor === '') return;
     void onValidarOcupacion(fechaValor, turnoValor).then(setMensajeOcupadoLocal);
@@ -3246,7 +3254,28 @@ export function DetalleProcesoOperador({
             ) : null}
 
             <div className="flex flex-wrap gap-2">
-              {mensajeOcupadoEfectivo ? (
+              {siguientePendiente ? (
+                <>
+                  <p
+                    className="w-full rounded-md bg-superficie-2 px-3 py-2 text-sm text-texto-secundario"
+                    data-testid="proceso-completado-siguiente"
+                  >
+                    El proceso {proceso?.procesoNombre} ya concluyó. Inicia con el proceso de{' '}
+                    <strong className="text-texto-primario">{siguientePendiente.nombre}</strong>.
+                  </p>
+                  {onIniciarSiguiente && (
+                    <Button
+                      type="button"
+                      tamano="lg"
+                      disabled={procesando}
+                      onClick={() => onIniciarSiguiente(siguientePendiente.id)}
+                      data-testid="iniciar-siguiente-proceso-detalle"
+                    >
+                      {`Iniciar proceso de ${siguientePendiente.nombre}`}
+                    </Button>
+                  )}
+                </>
+              ) : mensajeOcupadoEfectivo ? (
                 <p
                   role="alert"
                   className="w-full rounded-md border border-advertencia/40 bg-advertencia-suave p-3 text-sm text-advertencia-texto"

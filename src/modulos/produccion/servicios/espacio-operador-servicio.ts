@@ -858,6 +858,8 @@ export async function obtenerEspacioOperadorServicio(
         motivoNoInicia = disponibilidad.procesoPrevioNombre
           ? 'Operación completa: actualiza el avance de la pausa para cerrarla'
           : 'Operación completa: registra el consumo de material para cerrarla';
+      } else if (procesoCompleto) {
+        motivoNoInicia = 'La operación ya está completa';
       } else if (sinPiezasPrevias) motivoNoInicia = motivoSinPiezas;
       else if (pausado) motivoNoInicia = 'Proceso pausado: reanuda la sesión';
 
