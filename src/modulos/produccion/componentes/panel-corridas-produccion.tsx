@@ -135,7 +135,7 @@ export function PanelCorridasProduccion({
         return;
       }
 
-      setMensaje({ texto: 'Lote creado correctamente', tipo: 'estado' });
+      setMensaje({ texto: 'Corrida creada correctamente', tipo: 'estado' });
       setPartidasMarcadas({});
       setCantidades({});
 

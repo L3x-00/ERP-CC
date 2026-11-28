@@ -42,7 +42,7 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
-| Al iniciar solo CORTE LASER de un ítem apareció «Lote LAS06, 100 piezas en 1 ítems» sin haber creado lote | La RPC `iniciar_sesion_trabajo_operador` (`20261123000000_operador_inicia_sin_liberacion.sql:202-269`) crea una corrida legacy de **un solo ítem** cuando `p_corrida_id` es NULL; es trazabilidad, no un lote. Lo nuevo fue que `obtenerLotesTableroServicio` proyectaba toda corrida activa y `mapaLotesPorOperacion` marcaba el proceso como «en lote», ocultando «Iniciar proceso» | Excluir de la proyección de lotes y del mapa las corridas con **menos de 2 ítems**. Las corridas terminadas siguen etiquetando «Trabajado en lote X». El consecutivo global (#325) solo cambió el número visible |
+| Al iniciar solo CORTE LASER de un ítem apareció «Lote LAS06, 100 piezas en 1 ítems» sin haber creado lote | La RPC `iniciar_sesion_trabajo_operador` (`20261123000000_operador_inicia_sin_liberacion.sql:202-269`) crea una corrida legacy de **un solo ítem** cuando `p_corrida_id` es NULL; es trazabilidad, no un lote. Lo nuevo fue que `obtenerLotesTableroServicio` proyectaba toda corrida activa y `mapaLotesPorOperacion` marcaba el proceso como «en lote», ocultando «Iniciar proceso» | Excluir de la proyección de lotes y del mapa las corridas con **menos de 2 ítems**. Las terminadas conservan la trazabilidad, pero se etiquetan «Trabajado en corrida X» (caso 9). El consecutivo global (#325) solo cambió el número visible |
 
 ## 8. Los procesos secundarios se redujeron a «IT01 · DOB»
 

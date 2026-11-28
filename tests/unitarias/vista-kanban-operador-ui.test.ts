@@ -535,7 +535,7 @@ describe('VistaKanbanOperador agrupada por orden', () => {
       procesos: [proceso({
         id: 'p1', partidaId: 'partida-1', codigoPieza: 'IT01', secuencia: 1,
         procesoNombre: 'Corte', corridaReferencia: {
-          id: 'corrida-1', codigo: 'LAS02', estado: 'COMPLETADA',
+          id: 'corrida-1', codigo: 'LAS02', estado: 'COMPLETADA', cantidadItems: 2,
         },
       })],
       hoy: '2026-11-26',
