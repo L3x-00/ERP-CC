@@ -10,6 +10,7 @@ import {
   ETIQUETAS_COLUMNA,
   ETIQUETAS_URGENCIA,
   etiquetaMotivoPausa,
+  referenciaEsLote,
   procesoRepresentativoItem,
   type GrupoOrdenEspacioOperador,
   type ProcesoEspacioOperador,
@@ -202,9 +203,11 @@ function TarjetaOrdenOperadorCompleta({
                       variante={representante.corridaReferencia.estado === 'COMPLETADA' ? 'exito' : 'info'}
                       data-testid={`corrida-item-${representante.id}`}
                     >
-                      {representante.corridaReferencia.estado === 'COMPLETADA'
-                        ? `Trabajado en lote ${representante.corridaReferencia.codigo}`
-                        : `En lote ${representante.corridaReferencia.codigo}`}
+                      {representante.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en' : 'En'}
+                      {' '}
+                      {referenciaEsLote(representante.corridaReferencia) ? 'lote' : 'corrida'}
+                      {' '}
+                      {representante.corridaReferencia.codigo}
                     </Badge>
                   ) : null}
                   {tieneAviso ? <Badge variante="alerta">Sin piezas previas</Badge> : null}
@@ -357,7 +360,10 @@ function TarjetaOrdenOperadorCompacta({
               className="pointer-events-none relative z-10 text-[10px] text-texto-secundario"
               data-testid={`corrida-item-${representante.id}`}
             >
-              {representante.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en lote ' : 'En lote '}
+              {representante.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en' : 'En'}
+              {' '}
+              {referenciaEsLote(representante.corridaReferencia) ? 'lote' : 'corrida'}
+              {' '}
               {representante.corridaReferencia.codigo}
             </p>
           ) : null}

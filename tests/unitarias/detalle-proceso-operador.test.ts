@@ -2110,7 +2110,7 @@ describe('proceso reclamado por otro operador', () => {
     render(createElement(DetalleProcesoOperador, {
       proceso: {
         ...proceso,
-        corridaReferencia: { id: 'corrida-1', codigo: 'LAS02', estado: 'COMPLETADA' },
+        corridaReferencia: { id: 'corrida-1', codigo: 'LAS02', estado: 'COMPLETADA', cantidadItems: 2 },
       },
       hoy: '2026-11-18',
       soloLectura: false,

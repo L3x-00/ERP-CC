@@ -24,7 +24,7 @@ import type { MotivoPausaCatalogo } from '@/modulos/produccion/servicios/consult
 import { fechaHoraLocalTallerAIso } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
 import type { CierreSesionRegistrado } from '@/modulos/produccion/servicios/sesiones-servicio';
 import type { ProcesoEspacioOperador, EstadoSesionTrabajo } from '@/modulos/produccion/tipos/indice';
-import { ETIQUETAS_COLUMNA, etiquetaMotivoPausa } from '@/modulos/produccion/tipos/indice';
+import { ETIQUETAS_COLUMNA, etiquetaMotivoPausa, referenciaEsLote } from '@/modulos/produccion/tipos/indice';
 import {
   AYUDA_HORAS_EXTRA,
   HORAS_JORNADA_PREDETERMINADA,
@@ -1798,7 +1798,10 @@ export function DetalleProcesoOperador({
             className="mb-3 rounded-md bg-superficie-2 px-3 py-2 text-xs text-texto-secundario"
             data-testid={`corrida-operacion-${proceso.id}`}
           >
-            {proceso.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en lote ' : 'En lote '}
+            {proceso.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en' : 'En'}
+            {' '}
+            {referenciaEsLote(proceso.corridaReferencia) ? 'lote' : 'corrida'}
+            {' '}
             <strong className="font-mono text-texto-primario">{proceso.corridaReferencia.codigo}</strong>
             {' · '}la pieza conserva su avance y su flujo normal.
           </p>

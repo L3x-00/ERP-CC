@@ -12,6 +12,7 @@ import { mensajeAvisoSupervision } from '@/modulos/produccion/utilidades/mensaje
 import { verboProceso } from '@/modulos/produccion/utilidades/procesos';
 import type { MiProceso, EstadoMiProceso } from '@/modulos/produccion/utilidades/mi-panel-operador';
 import type { GrupoOrdenEspacioOperador } from '@/modulos/produccion/tipos/espacio-operador';
+import { referenciaEsLote } from '@/modulos/produccion/tipos/indice';
 
 /**
  * Tono y etiqueta por estado del proceso. `EstadoMiProceso` no coincide uno a
@@ -155,7 +156,10 @@ export function TarjetaOrdenMisProcesos({
                   className="w-fit text-[10px]"
                   data-testid={`corrida-mi-proceso-${proceso.id}`}
                 >
-                  {proceso.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en lote ' : 'En lote '}
+                  {proceso.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en' : 'En'}
+                  {' '}
+                  {referenciaEsLote(proceso.corridaReferencia) ? 'lote' : 'corrida'}
+                  {' '}
                   {proceso.corridaReferencia.codigo}
                 </Badge>
               ) : null}

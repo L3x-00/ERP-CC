@@ -85,6 +85,13 @@ export interface CorridaReferencia {
   id: string;
   codigo: string;
   estado: EstadoCorrida;
+  /** Número de ítems de la corrida; 1 significa inicio independiente, no lote. */
+  cantidadItems: number;
+}
+
+/** Solo las corridas con 2+ ítems son lotes; las de 1 son trabajo independiente. */
+export function referenciaEsLote(referencia: CorridaReferencia): boolean {
+  return referencia.cantidadItems >= 2;
 }
 
 export interface LoteTablero {

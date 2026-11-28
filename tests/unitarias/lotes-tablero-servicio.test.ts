@@ -124,7 +124,7 @@ describe('lotes visibles en los tableros', () => {
     }), [ITEM1, ITEM2]);
 
     expect(referencias.get(claveLotePartida(ITEM1, 'CORTE LASER'))).toMatchObject({
-      codigo: 'LAS02', estado: 'COMPLETADA',
+      codigo: 'LAS02', estado: 'COMPLETADA', cantidadItems: 2,
     });
     expect(referencias.get(claveLotePartida(ITEM2, 'corte laser'))?.codigo).toBe('LAS02');
     expect(referencias.get(claveLotePartida(ITEM1, 'DOB'))).toBeUndefined();
@@ -133,6 +133,21 @@ describe('lotes visibles en los tableros', () => {
   it('no consulta nada cuando no hay órdenes visibles', async () => {
     const lotes = await obtenerLotesTableroServicio(admin(DATOS), []);
     expect(lotes).toEqual([]);
+  });
+
+  it('conserva la corrida terminada de un ítem con su conteo para no llamarla lote', async () => {
+    const referencias = await obtenerReferenciasCorridaPorPartida(admin({
+      corrida_items: [{ corrida_id: CORRIDA, partida_id: ITEM1 }],
+      corridas: [{
+        id: CORRIDA, codigo: 'LAS03', estado: 'COMPLETADA',
+        proceso_id: PROCESO, creado_en: '2026-11-28T05:59:00.000Z',
+      }],
+      catalogo_procesos: [{ id: PROCESO, nombre: 'CORTE LASER' }],
+    }), [ITEM1]);
+
+    expect(referencias.get(claveLotePartida(ITEM1, 'CORTE LASER'))).toMatchObject({
+      codigo: 'LAS03', estado: 'COMPLETADA', cantidadItems: 1,
+    });
   });
 
   it('no muestra como lote la corrida de un solo ítem creada por el inicio independiente', async () => {

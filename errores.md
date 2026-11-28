@@ -42,13 +42,19 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
-| Al iniciar solo CORTE LASER de un ítem apareció «Lote LAS06, 100 piezas en 1 ítems» sin haber creado lote | La RPC `iniciar_sesion_trabajo_operador` (`20261123000000_operador_inicia_sin_liberacion.sql:202-269`) crea una corrida legacy de **un solo ítem** cuando `p_corrida_id` es NULL; es trazabilidad, no un lote. Lo nuevo fue que `obtenerLotesTableroServicio` proyectaba toda corrida activa y `mapaLotesPorOperacion` marcaba el proceso como «en lote», ocultando «Iniciar proceso» | Excluir de la proyección de lotes y del mapa las corridas con **menos de 2 ítems**. Las corridas terminadas siguen etiquetando «Trabajado en lote X». El consecutivo global (#325) solo cambió el número visible |
+| Al iniciar solo CORTE LASER de un ítem apareció «Lote LAS06, 100 piezas en 1 ítems» sin haber creado lote | La RPC `iniciar_sesion_trabajo_operador` (`20261123000000_operador_inicia_sin_liberacion.sql:202-269`) crea una corrida legacy de **un solo ítem** cuando `p_corrida_id` es NULL; es trazabilidad, no un lote. Lo nuevo fue que `obtenerLotesTableroServicio` proyectaba toda corrida activa y `mapaLotesPorOperacion` marcaba el proceso como «en lote», ocultando «Iniciar proceso» | Excluir de la proyección de lotes y del mapa las corridas con **menos de 2 ítems**. Las terminadas conservan la trazabilidad, pero se etiquetan «Trabajado en corrida X» (caso 9). El consecutivo global (#325) solo cambió el número visible |
 
 ## 8. Los procesos secundarios se redujeron a «IT01 · DOB»
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | En Bandeja, el doblado aparecía como una línea mínima sin cliente, ruta ni «Ver detalle» | PR #331 fijó «Aprobada» como columna principal siempre que existiera trabajo allí, de modo que Bandeja quedaba como réplica compacta (`tarjeta-orden-operador.tsx:312-354` muestra solo `grupo.items[0]`) | Conservar la columna principal original (`derivarColumnaOrden`). Solo si el lote ocultó esa columna se promueve la primera columna **visible** (con preferencia de Aprobada y orden del tablero), para que siempre exista una tarjeta completa |
+
+## 9. El trabajo independiente se etiquetaba como «Trabajado en lote»
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| IT01 de O-1126_16 se operó de forma independiente (CORTE LASER y DOBLADO) y la tarjeta de «Lista» decía «Trabajado en lote LAS03» | `iniciar_sesion_trabajo_operador` crea una corrida de **un ítem** cuando no hay `corridaId`; al completarse entra por el filtro `COMPLETADA` de `obtenerReferenciasCorridaPorPartida`, cuyo guard de `<2 ítems` solo aplicaba a corridas activas | Conservar la trazabilidad histórica (decisión del PO), pero distinguir por número de `corrida_items`: **2+** → «lote»; **1** → «corrida» («Trabajado en corrida X» / «En corrida X»). No existe otro flag de origen: `corrida_origen_id` es NULL tanto en corridas legacy como en lotes directos. Ocultar las de un ítem rompería la auditoría |
 
 ## Regla de diseño acordada para este ajuste
 
