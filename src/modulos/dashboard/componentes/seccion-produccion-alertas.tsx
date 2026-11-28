@@ -9,15 +9,18 @@ import { Tarjeta } from '@/compartido/componentes/diseno/tarjeta';
 import type { ResumenOrdenesDashboard } from '@/modulos/dashboard/tipos/indice';
 import { crearSerieOrdenesDashboard } from '@/modulos/dashboard/utilidades/graficas-dashboard';
 
-const GraficaBarrasDashboard = dynamic(
-  () => import('@/modulos/dashboard/componentes/grafica-barras-dashboard').then((modulo) => modulo.GraficaBarrasDashboard),
+const GraficaDonaDashboard = dynamic(
+  () => import('@/modulos/dashboard/componentes/grafica-dona-dashboard').then((modulo) => modulo.GraficaDonaDashboard),
   { ssr: false, loading: MarcadorCargaGrafica },
 );
+
+const conteo = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
 
 /** Alertas de producción del periodo, con estado semántico y conteo. */
 export function SeccionProduccionAlertas({ ordenes }: { ordenes: ResumenOrdenesDashboard }) {
   const serie = crearSerieOrdenesDashboard(ordenes);
   const alertasCriticas = ordenes.atrasadas + ordenes.enRiesgo;
+  const total = serie.reduce((suma, dato) => suma + dato.valor, 0);
 
   return (
     <section aria-labelledby="titulo-produccion-dashboard" className="grid gap-3">
@@ -34,10 +37,12 @@ export function SeccionProduccionAlertas({ ordenes }: { ordenes: ResumenOrdenesD
         </span>
       </div>
       <Tarjeta className="p-3 sm:p-4">
-        <GraficaBarrasDashboard
+        <GraficaDonaDashboard
           datos={serie}
-          tono={alertasCriticas > 0 ? 'advertencia' : 'acento'}
+          formatearValor={(valor) => conteo.format(valor)}
           descripcion="Producción: conteo por estado del período seleccionado."
+          tituloCentro={conteo.format(total)}
+          subtituloCentro="órdenes"
         />
       </Tarjeta>
       <PanelDesplegable
