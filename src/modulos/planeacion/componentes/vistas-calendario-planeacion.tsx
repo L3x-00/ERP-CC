@@ -67,7 +67,9 @@ function agruparPorFecha(
     lista.push(programacion);
     porFecha.set(programacion.fechaProgramada, lista);
   }
-  return porFecha;
+  return new Map(
+    [...porFecha].map(([fecha, lista]) => [fecha, programacionesVisibles(lista)] as const),
+  );
 }
 
 function agruparCompromisosPorFecha(
@@ -93,6 +95,26 @@ function agruparCompromisosPorOrden(
     porOrden.set(compromiso.ordenId, lista);
   }
   return [...porOrden.values()];
+}
+
+/**
+ * C9.0 dejó convivir la fila heredada (sin operación) con la fila por operación
+ * de la misma partida. Cuando ambas existen en la misma vista, la heredada es
+ * huérfana: no tiene sesión ni reclamo y solo infla el contador. Se oculta solo
+ * en ese caso; si la partida no tiene fila por operación, sigue siendo válida.
+ */
+export function programacionesVisibles(
+  programaciones: readonly ProgramacionArea[],
+): ProgramacionArea[] {
+  const partidasConOperacion = new Set(
+    programaciones
+      .filter((programacion) => programacion.metaProcesoId !== null)
+      .map((programacion) => programacion.partidaId),
+  );
+  return programaciones.filter((programacion) => (
+    programacion.metaProcesoId !== null
+    || !partidasConOperacion.has(programacion.partidaId)
+  ));
 }
 
 /**
@@ -172,9 +194,9 @@ function soltarEnFecha(
 
 /** Vista de un día: todas las programaciones del día agrupadas por turno. */
 export function VistaDia({ fecha, ...props }: PropsVistaCalendario & { fecha: string }) {
-  const programaciones = props.programaciones.filter(
+  const programaciones = programacionesVisibles(props.programaciones.filter(
     (programacion) => programacion.fechaProgramada === fecha,
-  );
+  ));
   const grupos = agruparPorOrden(programaciones);
   const compromisos = (props.compromisos ?? []).filter(
     (compromiso) => compromiso.fechaCompromiso === fecha,

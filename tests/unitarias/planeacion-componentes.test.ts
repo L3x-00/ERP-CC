@@ -874,6 +874,56 @@ describe('operación de Planeación en cliente', () => {
     expect(within(tarjeta).getByText('OP-000001')).toBeTruthy();
   });
 
+  it('cuenta partidas, no filas, aunque convivan operaciones y una fila heredada', () => {
+    const base = DATOS.programaciones[0];
+    const heredada = { ...base, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', metaProcesoId: null };
+    const corte = {
+      ...base, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      metaProcesoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', secuencia: 1, operacionNombre: 'Corte',
+    };
+    const doblez = {
+      ...corte, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      metaProcesoId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', secuencia: 2, operacionNombre: 'Doblez',
+      partidaId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    };
+    render(
+      createElement(TarjetaOrdenPlaneacion, {
+        items: [heredada, corte, doblez].map((programacion) => ({ programacion, desglose: DESGLOSE })),
+        programacionSeleccionadaId: null,
+        compacta: false,
+      }),
+    );
+
+    const tarjeta = screen.getByTestId(`orden-planeacion-${base.ordenId}`);
+    expect(within(tarjeta).getByText('2 ítems')).toBeTruthy();
+    expect(within(tarjeta).getAllByTestId(/^programacion-/u)).toHaveLength(3);
+    fireEvent.click(within(tarjeta).getByTestId(`resumen-orden-${base.ordenId}`));
+    expect(screen.getByText('Ítems programados').parentElement?.textContent).toContain('2');
+  });
+
+  it('el calendario no pinta la fila heredada cuando la partida ya tiene operación', () => {
+    const cliente = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    const base = DATOS.programaciones[0];
+    const heredada = { ...base, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', metaProcesoId: null };
+    const porOperacion = [0, 1].map((indice) => ({
+      ...base,
+      id: `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb${indice}`,
+      metaProcesoId: `cccccccc-cccc-4ccc-8ccc-ccccccccccc${indice}`,
+      secuencia: indice + 1,
+      operacionNombre: indice === 0 ? 'Corte' : 'Doblez',
+    }));
+    renderizarOperacion(cliente, PARTIDAS_POR_DEFECTO, {
+      datosIniciales: {
+        ...DATOS,
+        programaciones: [heredada, ...porOperacion],
+      },
+    });
+
+    const tarjeta = screen.getByTestId(`orden-planeacion-${base.ordenId}`);
+    expect(within(tarjeta).getAllByTestId(/^programacion-/u)).toHaveLength(2);
+    expect(within(tarjeta).queryByText(/ítems?/u)).toBeNull();
+  });
+
   it('la tarjeta de orden muestra Ítem, procesos y horas por ítem (C9.1/P-04)', () => {
     render(
       createElement(TarjetaOrdenPlaneacion, {
