@@ -87,6 +87,9 @@ export function TarjetaOrdenPlaneacion({
   const [resumenAbierto, setResumenAbierto] = useState(false);
   const primero = items[0];
   if (!primero) return null;
+  // Una partida puede tener varias operaciones (y, temporalmente, una fila
+  // heredada). El contador debe reflejar ítems, no filas de programación.
+  const cantidadPartidas = new Set(items.map((item) => item.programacion.partidaId)).size;
 
   const { programacion: ordenPrincipal, desglose: desglosePrincipal } = primero;
   const ordenId = ordenPrincipal.ordenId;
@@ -130,9 +133,9 @@ export function TarjetaOrdenPlaneacion({
           >
             {folio}
           </button>
-          {!compacta || items.length > 1 ? (
+          {!compacta || cantidadPartidas > 1 ? (
             <Badge variante="neutro" className="shrink-0">
-              {items.length} {items.length === 1 ? 'ítem' : 'ítems'}
+              {cantidadPartidas} {cantidadPartidas === 1 ? 'ítem' : 'ítems'}
             </Badge>
           ) : null}
         </div>
@@ -216,7 +219,7 @@ export function TarjetaOrdenPlaneacion({
             </div>
             <div>
               <dt className="text-texto-secundario">Ítems programados</dt>
-              <dd>{items.length}</dd>
+              <dd>{cantidadPartidas}</dd>
             </div>
             <div>
               <dt className="text-texto-secundario">Horas estimadas</dt>

@@ -68,6 +68,12 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | O-1126_15 y O-1126_16 se trabajaron proceso por proceso, sin lotes, pero en «Lista» aparecía «Trabajado en corrida LAS01/LAS03» | `obtenerReferenciasCorridaPorPartida` incluía `COMPLETADA` y aplicaba el guard de `<2 ítems` solo a corridas activas; la corrida técnica creada por el inicio independiente se volvía a mapear al terminar. El renombrado del caso 9 solo cambió la palabra, no la presencia de la etiqueta | **Reversión explícita del PO:** solo las corridas con 2+ `corrida_items` etiquetan. El filtro `<2` aplica también a terminadas. La corrida, sus sesiones, consumos y logs siguen en BD y el panel admin las consulta sin filtro. No se tocan sugerencias de lote, estados ni `puedeIniciar` |
 
+## 12. Planeación contaba filas de programación en vez de ítems
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| En Planeación, O-1126_15 mostraba «6 ítems» y O-1126_16 «3 ítems», aunque cada orden tiene 2 ítems con 2 procesos | La badge usa `items.length` (`tarjeta-orden-planeacion.tsx:135`) e `items` son filas de `programacion_areas`, no partidas. O-1126_15 tiene 4 filas por operación y **2 filas heredadas** con `meta_proceso_id = NULL`, sin sesiones ni reclamos, creadas por el reclamo antiguo antes de C9.0; conviven porque los índices únicos son distintos para heredada y por operación. O-1126_16 sí tiene 4 filas correctas, pero IT01/CORTE LASER está fechada el 27/11 y el calendario filtra por día, por eso el 28 muestra 3 | El contador debe reflejar **partidas/ítems distintos**, nunca filas de programación; la fila heredada no debe pintarse cuando la misma partida ya tiene programación por operación **en esa fecha** (el filtro es por día, no global). Las 2 filas huérfanas de O-1126_15 se dieron de baja lógicas a `cancelada` con evidencia en `logs`, previa autorización del PO; son reversibles. No se toca el flujo de corridas ni el de operaciones por ítem. Origen: **PR #72 (C9.0)**, no las corridas posteriores |
+
 ## Regla de diseño acordada para este ajuste
 
 - En **Aprobada** la orden sigue visible con sus ítems; el ítem agrupado muestra «En lote X» y un enlace **«Ver lote»** que abre el modal del lote.
