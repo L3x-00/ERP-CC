@@ -42,7 +42,7 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
-| Al iniciar solo CORTE LASER de un ítem apareció «Lote LAS06, 100 piezas en 1 ítems» sin haber creado lote | La RPC `iniciar_sesion_trabajo_operador` (`20261123000000_operador_inicia_sin_liberacion.sql:202-269`) crea una corrida legacy de **un solo ítem** cuando `p_corrida_id` es NULL; es trazabilidad, no un lote. Lo nuevo fue que `obtenerLotesTableroServicio` proyectaba toda corrida activa y `mapaLotesPorOperacion` marcaba el proceso como «en lote», ocultando «Iniciar proceso» | Excluir de la proyección de lotes y del mapa las corridas con **menos de 2 ítems**. Las terminadas conservan la trazabilidad, pero se etiquetan «Trabajado en corrida X» (caso 9). El consecutivo global (#325) solo cambió el número visible |
+| Al iniciar solo CORTE LASER de un ítem apareció «Lote LAS06, 100 piezas en 1 ítems» sin haber creado lote | La RPC `iniciar_sesion_trabajo_operador` (`20261123000000_operador_inicia_sin_liberacion.sql:202-269`) crea una corrida legacy de **un solo ítem** cuando `p_corrida_id` es NULL; es trazabilidad, no un lote. Lo nuevo fue que `obtenerLotesTableroServicio` proyectaba toda corrida activa y `mapaLotesPorOperacion` marcaba el proceso como «en lote», ocultando «Iniciar proceso» | Excluir de la proyección de lotes y del mapa las corridas con **menos de 2 ítems**. Las terminadas también se ocultan en la etiqueta (caso 11, reversión de esta decisión); la corrida sigue en BD. El consecutivo global (#325) solo cambió el número visible |
 
 ## 8. Los procesos secundarios se redujeron a «IT01 · DOB»
 
@@ -54,13 +54,19 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
-| IT01 de O-1126_16 se operó de forma independiente (CORTE LASER y DOBLADO) y la tarjeta de «Lista» decía «Trabajado en lote LAS03» | `iniciar_sesion_trabajo_operador` crea una corrida de **un ítem** cuando no hay `corridaId`; al completarse entra por el filtro `COMPLETADA` de `obtenerReferenciasCorridaPorPartida`, cuyo guard de `<2 ítems` solo aplicaba a corridas activas | Conservar la trazabilidad histórica (decisión del PO), pero distinguir por número de `corrida_items`: **2+** → «lote»; **1** → «corrida» («Trabajado en corrida X» / «En corrida X»). No existe otro flag de origen: `corrida_origen_id` es NULL tanto en corridas legacy como en lotes directos. Ocultar las de un ítem rompería la auditoría |
+| IT01 de O-1126_16 se operó de forma independiente (CORTE LASER y DOBLADO) y la tarjeta de «Lista» decía «Trabajado en lote LAS03» | `iniciar_sesion_trabajo_operador` crea una corrida de **un ítem** cuando no hay `corridaId`; al completarse entra por el filtro `COMPLETADA` de `obtenerReferenciasCorridaPorPartida`, cuyo guard de `<2 ítems` solo aplicaba a corridas activas | Se renombró «lote»→«corrida» para distinguirla, pero el **PO revirtió la decisión** en el caso 11: la etiqueta solo se muestra para lotes reales de 2+ ítems. No existe otro flag de origen: `corrida_origen_id` es NULL tanto en corridas legacy como en lotes directos |
 
 ## 10. Una operación concluida seguía ofreciendo «Iniciar proceso»
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | En O-1126_15 IT01, CORTE LASER terminó (100/100 y badge «Proceso completado») pero el modal seguía mostrando «Iniciar proceso», abría el checklist y retrasaba el error del servidor; en Bandeja la ruta «1. CORTE LASER → 2. DOB» no marcaba cuál paso estaba vigente | `motivoNoInicia` solo consideraba `procesoCompleto` dentro de `pausado && procesoCompleto`; sin pausa, `puedeIniciar` quedaba en true. La ruta de la tarjeta pintaba todos los pasos como texto plano aunque `procesoRepresentativoItem` ya elegía el primer proceso con `columna !== 'lista'` | Una operación completa nunca se reinicia: `puedeIniciar = false`. El modal ofrece «Iniciar proceso de <siguiente>» (o avisa que fue la última) y el destino entra por el flujo existente de inicio → checklist → ocupación → confirmación. La ruta resalta **por ítem** el paso vigente, usando `metaProcesoId` y solo `secuencia` como respaldo si no hay meta, para no resaltar dos pasos. Esto no toca el flujo de lotes: el botón nuevo está gates por `!loteId` |
+
+## 11. La corrida del trabajo independiente seguía etiquetando la tarjeta
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| O-1126_15 y O-1126_16 se trabajaron proceso por proceso, sin lotes, pero en «Lista» aparecía «Trabajado en corrida LAS01/LAS03» | `obtenerReferenciasCorridaPorPartida` incluía `COMPLETADA` y aplicaba el guard de `<2 ítems` solo a corridas activas; la corrida técnica creada por el inicio independiente se volvía a mapear al terminar. El renombrado del caso 9 solo cambió la palabra, no la presencia de la etiqueta | **Reversión explícita del PO:** solo las corridas con 2+ `corrida_items` etiquetan. El filtro `<2` aplica también a terminadas. La corrida, sus sesiones, consumos y logs siguen en BD y el panel admin las consulta sin filtro. No se tocan sugerencias de lote, estados ni `puedeIniciar` |
 
 ## Regla de diseño acordada para este ajuste
 

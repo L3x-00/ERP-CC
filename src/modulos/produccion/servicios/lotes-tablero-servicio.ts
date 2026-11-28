@@ -399,10 +399,11 @@ export async function obtenerReferenciasCorridaPorPartida(
   for (const corrida of corridas) {
     const nombre = nombresProceso.get(corrida.proceso_id);
     if (!nombre) continue;
-    // Solo se ocultan las corridas activas de un ítem; las terminadas conservan
-    // la trazabilidad, pero se etiquetan como «corrida», no como lote.
+    // Solo los lotes reales (2+ ítems) etiquetan la tarjeta. La corrida de un
+    // ítem creada por el inicio independiente no es un lote, esté activa o
+    // terminada: se oculta en ambas, sin borrarla de la base de datos.
     const cantidadItems = partidasPorCorrida.get(corrida.id)?.length ?? 0;
-    if (corrida.estado !== 'COMPLETADA' && cantidadItems < 2) continue;
+    if (cantidadItems < 2) continue;
     for (const partidaId of partidasPorCorrida.get(corrida.id) ?? []) {
       const clave = claveLotePartida(partidaId, nombre);
       if (!referencias.has(clave)) {
