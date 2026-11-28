@@ -135,7 +135,7 @@ describe('lotes visibles en los tableros', () => {
     expect(lotes).toEqual([]);
   });
 
-  it('conserva la corrida terminada de un ítem con su conteo para no llamarla lote', async () => {
+  it('no etiqueta la corrida terminada de un solo ítem del trabajo independiente', async () => {
     const referencias = await obtenerReferenciasCorridaPorPartida(admin({
       corrida_items: [{ corrida_id: CORRIDA, partida_id: ITEM1 }],
       corridas: [{
@@ -145,9 +145,8 @@ describe('lotes visibles en los tableros', () => {
       catalogo_procesos: [{ id: PROCESO, nombre: 'CORTE LASER' }],
     }), [ITEM1]);
 
-    expect(referencias.get(claveLotePartida(ITEM1, 'CORTE LASER'))).toMatchObject({
-      codigo: 'LAS03', estado: 'COMPLETADA', cantidadItems: 1,
-    });
+    expect(referencias.size).toBe(0);
+    expect(referencias.get(claveLotePartida(ITEM1, 'CORTE LASER'))).toBeUndefined();
   });
 
   it('no muestra como lote la corrida de un solo ítem creada por el inicio independiente', async () => {
