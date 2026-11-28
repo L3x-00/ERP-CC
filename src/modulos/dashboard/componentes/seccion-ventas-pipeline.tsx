@@ -45,14 +45,14 @@ export function SeccionVentasPipeline({
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id={`titulo-${identificador}-dashboard`} className="text-xl font-semibold">{titulo}</h2>
-          <p className="text-sm text-texto-secundario">{total} oportunidades distribuidas por etapa.</p>
+          <p className="text-sm text-texto-secundario">{total} oportunidades por etapa.</p>
         </div>
         <span
           className={tienePendientes
             ? 'rounded-full bg-advertencia-suave px-3 py-1 text-xs font-semibold text-advertencia-texto'
             : 'rounded-full bg-exito-suave px-3 py-1 text-xs font-semibold text-exito-texto'}
         >
-          {cotizacionesSinSeguimiento} cotizaciones sin seguimiento
+          {cotizacionesSinSeguimiento} cotizaciones sin respuesta
         </span>
       </div>
       <Tarjeta className="p-3 sm:p-4">

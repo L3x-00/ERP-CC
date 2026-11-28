@@ -13,6 +13,8 @@ import { SeccionVentasPipeline } from '@/modulos/dashboard/componentes/seccion-v
 import { SincronizadorDashboardRealtime } from '@/modulos/dashboard/componentes/sincronizador-dashboard-realtime';
 import { WidgetMetricaKPI } from '@/modulos/dashboard/componentes/widget-metrica-kpi';
 import { FechaHoraDashboard } from '@/modulos/dashboard/componentes/fecha-hora-dashboard';
+import { ResumenAdmin } from '@/modulos/dashboard/componentes/resumen-admin';
+import { PanelDesplegable } from '@/compartido/componentes/diseno/panel-desplegable';
 import { Button } from '@/compartido/componentes/ui/button';
 import type { DashboardConsolidado, FiltroPeriodoDashboard } from '@/modulos/dashboard/tipos/indice';
 
@@ -49,8 +51,38 @@ export function OperacionDashboard({ datosIniciales }: { datosIniciales: Dashboa
 
   if (datos.redireccion) return <p>Redirigiendo a Producción…</p>;
 
-  // En escritorio los riesgos de Producción aparecen primero y el resto se
-  // agrupa en pares. Las consultas y permisos ya vienen resueltos del servidor.
+  const ejecutivas = datos.ejecutivas;
+
+  // Los permisos ya vienen resueltos del servidor. La vista de administración
+  // usa un resumen único: las mismas cifras no se repiten en tres bloques.
+  const seccionesAdmin: ReactNode[] = [];
+  if (datos.produccion) {
+    seccionesAdmin.push(<SeccionProduccionAlertas key="produccion" ordenes={datos.produccion} />);
+  }
+  if (datos.equipo) {
+    seccionesAdmin.push(
+      <SeccionVentasPipeline
+        key="equipo"
+        pipeline={datos.equipo.actual.pipelinePorEtapa}
+        cotizacionesSinSeguimiento={datos.equipo.actual.cotizacionesSinSeguimiento}
+        titulo="Pipeline del equipo"
+        identificador="pipeline-equipo"
+      />,
+    );
+  }
+  if (datos.contador) {
+    seccionesAdmin.push(
+      <SeccionFinanciera
+        key="antiguedad"
+        contador={datos.contador.actual}
+        titulo="Antigüedad de cartera"
+        identificador="contador"
+        soloAging
+      />,
+    );
+  }
+
+  // El resto de roles conserva su vista por rol y permisos.
   const secciones: ReactNode[] = [];
   if (datos.produccion) {
     secciones.push(<SeccionProduccionAlertas key="produccion" ordenes={datos.produccion} />);
@@ -119,7 +151,7 @@ export function OperacionDashboard({ datosIniciales }: { datosIniciales: Dashboa
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Dashboard operativo</h1>
-          <p className="text-sm text-texto-secundario">Indicadores visibles según tu rol y permisos vigentes.</p>
+          <p className="text-sm text-texto-secundario">Así va tu negocio hoy, de un vistazo.</p>
         </div>
         <FechaHoraDashboard />
       </header>
@@ -136,18 +168,47 @@ export function OperacionDashboard({ datosIniciales }: { datosIniciales: Dashboa
           </Button>
         </div>
       ) : null}
-      <section aria-label="Indicadores clave" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">{tarjetas.map((item) => <WidgetMetricaKPI key={item.id} tarjeta={item} />)}</section>
-      {secciones.length > 0 ? (
-        <div
-          data-testid="rejilla-secciones-dashboard"
-          className={secciones.length === 1 ? 'grid gap-5' : 'grid gap-5 lg:grid-cols-2'}
-        >
-          {secciones}
-        </div>
-      ) : null}
-      {datos.distribucionGasto && datos.distribucionGasto.length > 0 ? (
-        <SeccionGastoCategoria distribucion={datos.distribucionGasto} />
-      ) : null}
+      {ejecutivas ? (
+        <>
+          <ResumenAdmin
+            tarjetas={tarjetas}
+            finanzas={ejecutivas.actual.finanzas}
+            contador={datos.contador?.actual}
+          />
+          {seccionesAdmin.length > 0 ? (
+            <div
+              data-testid="rejilla-secciones-dashboard"
+              className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"
+            >
+              {seccionesAdmin}
+            </div>
+          ) : null}
+          {datos.distribucionGasto && datos.distribucionGasto.length > 0 ? (
+            <PanelDesplegable
+              titulo="Detalle de gastos"
+              descripcion="En qué se gastó el dinero del periodo."
+              resumen={`${datos.distribucionGasto.length} categorías`}
+            >
+              <SeccionGastoCategoria distribucion={datos.distribucionGasto} />
+            </PanelDesplegable>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <section aria-label="Indicadores clave" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">{tarjetas.map((item) => <WidgetMetricaKPI key={item.id} tarjeta={item} />)}</section>
+          {secciones.length > 0 ? (
+            <div
+              data-testid="rejilla-secciones-dashboard"
+              className={secciones.length === 1 ? 'grid gap-5' : 'grid gap-5 lg:grid-cols-2'}
+            >
+              {secciones}
+            </div>
+          ) : null}
+          {datos.distribucionGasto && datos.distribucionGasto.length > 0 ? (
+            <SeccionGastoCategoria distribucion={datos.distribucionGasto} />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

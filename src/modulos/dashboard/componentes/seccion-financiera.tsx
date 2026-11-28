@@ -74,7 +74,9 @@ export function SeccionFinanciera({
     <section aria-labelledby={`titulo-finanzas-${identificador}`} className="grid gap-3">
       <div>
         <h2 id={`titulo-finanzas-${identificador}`} className="text-xl font-semibold">{titulo}</h2>
-        <p className="text-sm text-texto-secundario">Importes reales en MXN para el período seleccionado.</p>
+        <p className="text-sm text-texto-secundario">
+          {soloAging ? 'Cuánto tiempo llevan las cuentas por cobrar.' : 'Cantidades reales del periodo.'}
+        </p>
       </div>
       {!soloAging ? (
         <>

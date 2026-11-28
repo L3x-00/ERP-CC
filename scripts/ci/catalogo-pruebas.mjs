@@ -68,7 +68,7 @@ export const MODULOS_E2E = Object.freeze({
     'permisos-usuarios-admin',
   ],
   cotizador: ['propuestas-flujo', 'rfq-flujo', 'aceptacion-comercial'],
-  dashboard: ['dashboard-roles', 'kpis-dashboard'],
+  dashboard: ['dashboard-roles', 'kpis-dashboard', 'dashboard-visual-admin'],
   entregas: ['entregas-flujo', 'produccion-piso', 'ordenes-flujo-completo'],
   facturacion: ['facturacion-retirada', 'cobranza-flujo'],
   finanzas: ['finanzas-conciliacion-orden', 'gastos-rentabilidad', 'cobranza-flujo'],

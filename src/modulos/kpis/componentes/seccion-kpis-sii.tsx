@@ -20,40 +20,40 @@ function metricasPorArea(area: AreaKpis, kpis: KpisSii): MetricaKpi[] {
   switch (area) {
     case 'ventas':
       return [
-        { etiqueta: 'Vendido del periodo (sin IVA)', valor: formatearMoneda(kpis.ventas.vendidoMxn, 'MXN'), testid: 'kpi-vendido' },
-        { etiqueta: 'Tasa de cierre', valor: porcentaje(kpis.ventas.tasaCierrePorcentaje), testid: 'kpi-tasa-cierre' },
-        { etiqueta: 'Propuestas en seguimiento', valor: numero(kpis.ventas.propuestasEnSeguimiento), testid: 'kpi-seguimiento' },
+        { etiqueta: 'Vendido sin impuestos', valor: formatearMoneda(kpis.ventas.vendidoMxn, 'MXN'), testid: 'kpi-vendido' },
+        { etiqueta: 'Propuestas aceptadas', valor: porcentaje(kpis.ventas.tasaCierrePorcentaje), testid: 'kpi-tasa-cierre' },
+        { etiqueta: 'Propuestas en camino', valor: numero(kpis.ventas.propuestasEnSeguimiento), testid: 'kpi-seguimiento' },
       ];
     case 'produccion':
       return [
         { etiqueta: 'Horas reales', valor: numero(kpis.produccion.horasReales), testid: 'kpi-horas-reales' },
-        { etiqueta: 'Horas estimadas (ruteo)', valor: numero(kpis.produccion.horasEstimadas), testid: 'kpi-horas-estimadas' },
-        { etiqueta: 'Utilización de máquinas (aprox.)', valor: porcentaje(kpis.produccion.utilizacionPorcentaje), testid: 'kpi-utilizacion' },
-        { etiqueta: 'WIP: órdenes en proceso (aprox.)', valor: numero(kpis.produccion.wipOrdenes), testid: 'kpi-wip' },
-        { etiqueta: 'WIP a costo estimado (aprox.)', valor: formatearMoneda(kpis.produccion.wipCostoEstimadoMxn, 'MXN'), testid: 'kpi-wip-costo' },
-        { etiqueta: 'Piezas producidas (final)', valor: numero(kpis.produccion.piezasProducidas), testid: 'kpi-piezas' },
+        { etiqueta: 'Horas planeadas', valor: numero(kpis.produccion.horasEstimadas), testid: 'kpi-horas-estimadas' },
+        { etiqueta: 'Uso de máquinas (estimado)', valor: porcentaje(kpis.produccion.utilizacionPorcentaje), testid: 'kpi-utilizacion' },
+        { etiqueta: 'Órdenes en proceso (estimado)', valor: numero(kpis.produccion.wipOrdenes), testid: 'kpi-wip' },
+        { etiqueta: 'Costo en proceso (estimado)', valor: formatearMoneda(kpis.produccion.wipCostoEstimadoMxn, 'MXN'), testid: 'kpi-wip-costo' },
+        { etiqueta: 'Piezas terminadas', valor: numero(kpis.produccion.piezasProducidas), testid: 'kpi-piezas' },
       ];
     case 'calidad':
       return [
         { etiqueta: 'Retrabajos', valor: numero(kpis.calidad.retrabajos), testid: 'kpi-retrabajos' },
-        { etiqueta: 'Scrap (aprox.)', valor: numero(kpis.calidad.scrap), testid: 'kpi-scrap' },
-        { etiqueta: 'No conformidades', valor: numero(kpis.calidad.noConformidades), testid: 'kpi-no-conformidades' },
+        { etiqueta: 'Mermas (estimado)', valor: numero(kpis.calidad.scrap), testid: 'kpi-scrap' },
+        { etiqueta: 'Problemas de calidad', valor: numero(kpis.calidad.noConformidades), testid: 'kpi-no-conformidades' },
       ];
     case 'rentabilidad':
       return [
-        { etiqueta: 'Margen estimado (revisión aceptada)', valor: porcentaje(kpis.rentabilidad.margenEstimadoPorcentaje), testid: 'kpi-margen-estimado' },
-        { etiqueta: 'Margen real (AR cobrable)', valor: porcentaje(kpis.rentabilidad.margenRealPorcentaje), testid: 'kpi-margen-real' },
-        { etiqueta: 'Venta neta reconocida', valor: formatearMoneda(kpis.rentabilidad.ventaNetaMxn, 'MXN'), testid: 'kpi-venta-neta' },
-        { etiqueta: 'Utilidad neta', valor: formatearMoneda(kpis.rentabilidad.utilidadNetaMxn, 'MXN'), testid: 'kpi-utilidad' },
+        { etiqueta: 'Ganancia estimada', valor: porcentaje(kpis.rentabilidad.margenEstimadoPorcentaje), testid: 'kpi-margen-estimado' },
+        { etiqueta: 'Ganancia real (por cobrar)', valor: porcentaje(kpis.rentabilidad.margenRealPorcentaje), testid: 'kpi-margen-real' },
+        { etiqueta: 'Ventas contabilizadas', valor: formatearMoneda(kpis.rentabilidad.ventaNetaMxn, 'MXN'), testid: 'kpi-venta-neta' },
+        { etiqueta: 'Ganancia', valor: formatearMoneda(kpis.rentabilidad.utilidadNetaMxn, 'MXN'), testid: 'kpi-utilidad' },
       ];
     case 'cobranza':
       return [
-        { etiqueta: 'Cobros del periodo', valor: formatearMoneda(kpis.cobranza.cobrosPeriodoMxn, 'MXN'), testid: 'kpi-cobros' },
-        { etiqueta: 'Vencido 0-30 días', valor: formatearMoneda(kpis.cobranza.aging.dias0a30, 'MXN'), testid: 'kpi-aging-0-30' },
-        { etiqueta: 'Vencido 31-60 días', valor: formatearMoneda(kpis.cobranza.aging.dias31a60, 'MXN'), testid: 'kpi-aging-31-60' },
-        { etiqueta: 'Vencido 61-90 días', valor: formatearMoneda(kpis.cobranza.aging.dias61a90, 'MXN'), testid: 'kpi-aging-61-90' },
-        { etiqueta: 'Vencido 90+ días', valor: formatearMoneda(kpis.cobranza.aging.dias90mas, 'MXN'), testid: 'kpi-aging-90-mas' },
-        { etiqueta: 'Promesas vigentes / cumplidas / vencidas',
+        { etiqueta: 'Cobrado', valor: formatearMoneda(kpis.cobranza.cobrosPeriodoMxn, 'MXN'), testid: 'kpi-cobros' },
+        { etiqueta: 'Vencido hasta 30 días', valor: formatearMoneda(kpis.cobranza.aging.dias0a30, 'MXN'), testid: 'kpi-aging-0-30' },
+        { etiqueta: 'Vencido de 31 a 60 días', valor: formatearMoneda(kpis.cobranza.aging.dias31a60, 'MXN'), testid: 'kpi-aging-31-60' },
+        { etiqueta: 'Vencido de 61 a 90 días', valor: formatearMoneda(kpis.cobranza.aging.dias61a90, 'MXN'), testid: 'kpi-aging-61-90' },
+        { etiqueta: 'Vencido más de 90 días', valor: formatearMoneda(kpis.cobranza.aging.dias90mas, 'MXN'), testid: 'kpi-aging-90-mas' },
+        { etiqueta: 'Promesas: al día / cumplidas / vencidas',
           valor: `${kpis.cobranza.promesas.vigentes} / ${kpis.cobranza.promesas.cumplidas} / ${kpis.cobranza.promesas.vencidas}`,
           testid: 'kpi-promesas' },
       ];
@@ -105,15 +105,13 @@ export async function SeccionKpisSii() {
       <div>
         <h2 id="titulo-kpis" className="text-lg font-semibold">KPIs del mes</h2>
         <p className="text-sm text-texto-secundario">
-          Diccionario §9.3: vendido ≠ producido ≠ cobrado; TI aparte y sin doble conteo. Periodo del
-          mes en curso.
+          Lo que pasó en el mes en curso. Vender, producir y cobrar son cosas distintas.
         </p>
         <p className="text-xs text-texto-secundario">
-          Utilización, WIP y scrap son estimaciones operativas del MVP con las fórmulas documentadas
-          en el plan (§9.3); no son cifras contables exactas.
+          Algunas cifras son estimadas; el detalle completo está en cada módulo.
         </p>
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {areas.map((area) => (
           <article key={area} data-testid={`kpi-${area}`}
             className="rounded-lg border border-borde bg-superficie p-4">

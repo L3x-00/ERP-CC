@@ -99,7 +99,7 @@ export function FiltroPeriodoGlobal({ filtro, onChange, disabled = false }: Filt
           </label>
         </>
       ) : null}
-      <p className="self-end text-xs text-texto-secundario">Los widgets se actualizan sin recargar la página.</p>
+      <p className="self-end text-xs text-texto-secundario">Los datos se actualizan automáticamente.</p>
     </section>
   );
 }
