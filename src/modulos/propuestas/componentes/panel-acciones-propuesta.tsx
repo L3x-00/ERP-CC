@@ -38,6 +38,19 @@ import type { DetallePropuestaFicha, RevisionConTotales } from '@/modulos/propue
 
 type Formulario = 'ninguno' | 'enviar' | 'rechazar' | 'cerrar';
 
+/**
+ * Convierte los bytes del PDF en base64 por trozos: `String.fromCharCode(...)`
+ * con un array completo desborda la pila en documentos grandes.
+ */
+function bytesABase64(bytes: Uint8Array): string {
+  const trozo = 0x8000;
+  let binario = '';
+  for (let i = 0; i < bytes.length; i += trozo) {
+    binario += String.fromCharCode(...bytes.subarray(i, i + trozo));
+  }
+  return btoa(binario);
+}
+
 /** Pestañas de la ficha a las que el aviso de «falta para validar» puede llevar. */
 export type DestinoFaltante = 'items' | 'ruteo' | 'archivos';
 
@@ -214,12 +227,41 @@ export function PanelAccionesPropuesta({
     }
   }
 
-  /** Genera el PDF vigente de la revisión y refresca la ficha. */
+  /**
+   * Genera el PDF vigente de la revisión y refresca la ficha.
+   *
+   * Dos fases: la acción devuelve el documento, el navegador compone el PDF
+   * (Workers no puede compilar el WASM de `yoga-layout`) y la acción lo registra.
+   */
   async function generarPdf(): Promise<void> {
     setProcesando(true);
     setMensaje(null);
     try {
-      const respuesta = await generarPdfRevisionAccion({ revisionId: revision.id });
+      const preparacion = await generarPdfRevisionAccion({ revisionId: revision.id });
+      if (!preparacion.exito) {
+        setMensaje(preparacion.error);
+        return;
+      }
+      const datos = preparacion.datos;
+      if (!datos) {
+        setMensaje('No se pudo preparar el PDF');
+        return;
+      }
+      if (datos.estado === 'registrado') {
+        await refrescar();
+        return;
+      }
+
+      // Import dinámico: el motor de PDF solo se descarga al pulsar el botón.
+      const { generarPdfPropuestaProfesional } = await import(
+        '@/modulos/propuestas/servicios/pdf/propuesta-pdf-profesional'
+      );
+      const bytes = await generarPdfPropuestaProfesional(datos.documento);
+
+      const respuesta = await generarPdfRevisionAccion({
+        revisionId: revision.id,
+        contenidoPdf: bytesABase64(bytes),
+      });
       if (!respuesta.exito) {
         setMensaje(respuesta.error);
         return;

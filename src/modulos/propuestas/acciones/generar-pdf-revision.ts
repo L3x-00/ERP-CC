@@ -16,12 +16,21 @@ import { obtenerConfiguracionGeneral } from '@/modulos/configuracion/servicios/c
 import { hoyIso } from '@/modulos/planeacion/utilidades/fechas-planeacion';
 import { traducirErrorPropuesta } from '@/modulos/propuestas/servicios/errores-propuesta';
 import { obtenerFechasRfq } from '@/modulos/propuestas/servicios/obtener-propuesta';
-import { construirDocumentoPropuesta } from '@/modulos/propuestas/servicios/pdf/documento-propuesta';
-import { generarPdfPropuestaProfesional } from '@/modulos/propuestas/servicios/pdf/propuesta-pdf-profesional';
+import {
+  construirDocumentoPropuesta,
+  type DocumentoPropuesta,
+} from '@/modulos/propuestas/servicios/pdf/documento-propuesta';
 import { jsonASnapshotCabecera } from '@/modulos/propuestas/tipos/indice';
 import { esquemaGenerarPdfRevision } from '@/modulos/propuestas/validaciones/esquemas-propuestas';
 
 const BUCKET = 'propuestas-pdf';
+
+/**
+ * Tope defensivo del PDF que llega del navegador. El esquema ya limita el
+ * base64 a 4 M caracteres (~3 MiB de PDF) y `bodySizeLimit` de las acciones a
+ * 4 MB; este control evita procesar una carga desmedida si algo cambia.
+ */
+const MAXIMO_PDF_BYTES = 3 * 1024 * 1024;
 
 /**
  * La representación visual puede incluir metadatos internos del renderer que
@@ -32,12 +41,15 @@ function hashContenidoDocumento(documento: ReturnType<typeof construirDocumentoP
   return createHash('sha256').update(JSON.stringify(documento)).digest('hex');
 }
 
-export type ResultadoGenerarPdf = {
-  pdfId: string;
-  archivoId: string;
-  version: number;
-  yaExistia: boolean;
-};
+export type ResultadoGenerarPdf =
+  | { estado: 'renderizar'; documento: DocumentoPropuesta }
+  | {
+      estado: 'registrado';
+      pdfId: string;
+      archivoId: string;
+      version: number;
+      yaExistia: boolean;
+    };
 
 /**
  * SII-B4.7: genera el PDF privado de una revisión READY_TO_SEND.
@@ -45,6 +57,11 @@ export type ResultadoGenerarPdf = {
  * - Contenido público (sin costo/margen/horas/ruteo/notas internas).
  * - Idempotente: mismo contenido (hash SHA-256) ⇒ devuelve el PDF existente.
  * - Si el registro falla después de subir, se limpia el binario y el metadato.
+ *
+ * El PDF se compone en el navegador porque Cloudflare Workers no puede compilar
+ * el WASM que `@react-pdf/layout` usa para maquetar. En una primera llamada la
+ * acción devuelve el documento a imprimir; en la segunda recibe los bytes y los
+ * registra con el mismo hash calculado en el servidor.
  */
 export async function generarPdfRevisionAccion(
   entrada: unknown,
@@ -153,6 +170,7 @@ export async function generarPdfRevisionAccion(
     return {
       exito: true,
       datos: {
+        estado: 'registrado',
         pdfId: existente.id,
         archivoId: existente.archivo_id,
         version: existente.version,
@@ -161,12 +179,19 @@ export async function generarPdfRevisionAccion(
     };
   }
 
-  let bytes: Buffer;
-  try {
-    bytes = await generarPdfPropuestaProfesional(documento);
-  } catch (error) {
-    console.error('[PROPUESTAS] No se pudo componer el PDF:', error);
-    return { exito: false, error: 'No se pudo generar el PDF de la propuesta' };
+  // Primera fase: el navegador compone el PDF con este documento. Enviarlo no
+  // filtra información: es exactamente el contenido comercial que ya se imprime.
+  if (!analisis.data.contenidoPdf) {
+    return { exito: true, datos: { estado: 'renderizar', documento } };
+  }
+
+  const bytes = Buffer.from(analisis.data.contenidoPdf, 'base64');
+  if (bytes.length <= 5 || bytes.length > MAXIMO_PDF_BYTES) {
+    return { exito: false, error: 'El PDF recibido no es válido' };
+  }
+  // Firma del contenedor: descarta cargas arbitrarias con una cadena cualquiera.
+  if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') {
+    return { exito: false, error: 'El PDF recibido no es válido' };
   }
 
   const nombreArchivo = `Propuesta ${revision.folio_revision}.pdf`;
@@ -236,7 +261,16 @@ export async function generarPdfRevisionAccion(
       correlationId,
     );
 
-    return { exito: true, datos: { pdfId, archivoId: registrado.id, version, yaExistia: false } };
+    return {
+      exito: true,
+      datos: {
+        estado: 'registrado',
+        pdfId,
+        archivoId: registrado.id,
+        version,
+        yaExistia: false,
+      },
+    };
   } catch (error) {
     console.error('[PROPUESTAS] Fallo al registrar el PDF:', error);
     // Compensación: el binario y el metadato no quedan huérfanos.

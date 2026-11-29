@@ -25,12 +25,19 @@
     "datos:ficticios:gastos": "node supabase/semillas/gastos-ficticia.mjs",
     "verificar:ficticios:gastos": "node supabase/semillas/gastos-ficticia.mjs --verificar",
     "verificar:motor:planeacion": "node supabase/semillas/verificar-motor-capacidad.mjs",
-    "verificar:cas:planeacion": "node supabase/semillas/verificar-compare-and-set-planeacion.mjs"
+    "verificar:cas:planeacion": "node supabase/semillas/verificar-compare-and-set-planeacion.mjs",
+    "parche:workers": "node scripts/parches/runtime-workers.mjs",
+    "postinstall": "node scripts/parches/runtime-workers.mjs",
+    "preview": "node scripts/parches/runtime-workers.mjs && opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "node scripts/parches/runtime-workers.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "upload": "node scripts/parches/runtime-workers.mjs && opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fumadocs/language": "^0.2.18",
     "@hookform/resolvers": "^5.7.1",
+    "@opennextjs/cloudflare": "^1.20.19",
     "@radix-ui/react-dialog": "^1.1.23",
     "@react-pdf/renderer": "^4.9.0",
     "@supabase/ssr": "^0.12.0",
@@ -45,7 +52,7 @@
     "fumadocs-mdx": "^15.4.10",
     "fumadocs-ui": "npm:@fumadocs/base-ui",
     "lucide-react": "^1.61.0",
-    "next": "16.3.3",
+    "next": "16.4.6",
     "next-themes": "^0.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -70,11 +77,12 @@
     "@vitest/coverage-v8": "4.1.11",
     "autoprefixer": "^10.5.2",
     "eslint": "^9",
-    "eslint-config-next": "16.3.3",
+    "eslint-config-next": "16.4.6",
     "jsdom": "^30.0.1",
     "postcss": "^8.5.23",
     "tailwindcss": "^4.3.2",
     "typescript": "^5",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "wrangler": "^4.169.1"
   }
 }
