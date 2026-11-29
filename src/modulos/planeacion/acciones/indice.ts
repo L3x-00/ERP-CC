@@ -6,6 +6,7 @@ export {
 export { asignarResponsablePlaneacionAccion } from '@/modulos/planeacion/acciones/asignar-responsable-planeacion';
 export { liberarPreparacionPlaneacionAccion } from '@/modulos/planeacion/acciones/liberar-preparacion-planeacion';
 export { obtenerCalendarioPlaneacionAccion } from '@/modulos/planeacion/acciones/obtener-calendario-planeacion';
+export { prepararAsignacionAccion } from '@/modulos/planeacion/acciones/preparar-asignacion';
 export { obtenerDetalleProgramacionAccion } from '@/modulos/planeacion/acciones/obtener-detalle-programacion';
 export { programarPartidaRecursoAccion } from '@/modulos/planeacion/acciones/programar-partida-recurso';
 export { programarOperacionMultidiaAccion } from '@/modulos/planeacion/acciones/programar-operacion-multidia';

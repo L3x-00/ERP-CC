@@ -37,6 +37,34 @@ const BASE = {
 afterEach(cleanup);
 
 describe('PanelOperadorProduccion — vista de administrador (sin PIN)', () => {
+  it('muestra la orden asignada al operador y la pausa deshabilitada sin sesión', () => {
+    const ordenAsignada = {
+      id: 'orden-1',
+      folio: 'O-1126_17',
+      estadoKanban: 'bandeja',
+      sesiones: [],
+      partidas: [{
+        id: 'partida-1',
+        codigoPieza: 'IT01',
+        operadorAsignadoId: 'operador-1',
+        programaciones: [],
+        metasProceso: [],
+      }],
+    } as never;
+    render(createElement(PanelOperadorProduccion, {
+      ...BASE,
+      esAdmin: true,
+      orden: ordenAsignada,
+      responsables: { 'operador-1': 'alex' },
+    }));
+
+    expect(screen.getByTestId('orden-asignada-operador').textContent).toContain('alex');
+    expect(screen.queryByTestId('ir-planeacion-preparar')).toBeNull();
+    const pausa = screen.getByTestId('pausa-administrativa-asignada') as HTMLButtonElement;
+    expect(pausa.disabled).toBe(true);
+    expect(screen.getByText(/Requiere sesión de trabajo iniciada/)).toBeDefined();
+  });
+
   it('ofrece el piso en solo lectura y no manda al PIN', () => {
     render(createElement(PanelOperadorProduccion, { ...BASE, esAdmin: true }));
     fireEvent.click(screen.getByTestId('alternar-panel-operador'));

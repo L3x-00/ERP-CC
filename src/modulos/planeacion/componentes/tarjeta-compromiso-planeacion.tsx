@@ -38,8 +38,10 @@ export function TarjetaCompromisoPlaneacion({
   return (
     <article
       data-testid={`compromiso-planeacion-${compromiso.partidaId}`}
-      data-estado="por-programar"
-      aria-label={`Compromiso ${compromiso.folio} ${compromiso.codigoPieza} por programar`}
+      data-estado={compromiso.asignadoA ? 'asignada' : 'por-programar'}
+      aria-label={compromiso.asignadoA
+        ? `Orden ${compromiso.folio} ${compromiso.codigoPieza} asignada a ${compromiso.asignadoA}`
+        : `Compromiso ${compromiso.folio} ${compromiso.codigoPieza} por programar`}
       className={cn(
         'flex flex-col gap-1 text-xs text-texto-primario',
         anidada
@@ -67,7 +69,7 @@ export function TarjetaCompromisoPlaneacion({
           onClick={() => onProgramar(compromiso)}
           data-testid={`programar-compromiso-${compromiso.partidaId}`}
         >
-          Programar
+          {compromiso.asignadoA ? `Asignada a ${compromiso.asignadoA}` : 'Programar'}
         </Button>
       ) : null}
     </article>

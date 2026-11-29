@@ -92,6 +92,12 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | El panel de Producción ofrecía «Nueva corrida» con cualquier proceso del catálogo y cantidades editables, aunque la orden solo tuviera dos procesos capturados | Era un formulario administrativo genérico anterior a C9.0: tomaba procesos globales y calculaba pendientes del avance físico, sin usar las sugerencias de lote ni las metas | Se retira el alta libre; el historial de corridas se conserva. La creación de lotes vive en Planeación: el servidor detecta 2+ ítems con mismo material/calibre/proceso inicial, sin sesión, reclamo ni lote, con horas y recurso válidos. Una RPC con permiso de Planeación crea la corrida y programa cada ítem en la misma transacción; la idempotencia usa correlación. El flujo del operador y el trabajo independiente no cambian |
 
+## 16. Asignada en Producción seguía mostrando «Programar» en Planeación
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| O-1126_17 ya tenía operador y reserva creados desde Producción, pero Planeación mostraba «Programar» y permitía elegir operador y día; el panel de Producción seguía diciendo «primero programe en Planeación» | La reasignación crea reclamo con fecha/turno/horas pero no `programacion_areas`, y Planeación decidía alta vs. reprogramación mirando solo esa tabla. Los reclamos no se pueden leer con el cliente RLS. El aviso de Producción solo miraba `preparaciones.length` | El clic en la tarjeta asignada prepara la programación reutilizando `preparar_reclamo_operador` con el reclamo de la reasignación, y abre el modal en reprogramación con la fila completa. La tarjeta dice «Asignada a X» antes de preparar y «Programada/En proceso» después. Producción muestra «Orden asignada al operador X» con pausa administrativa deshabilitada si no hay sesión; con sesión reutiliza el diálogo existente y fuerza `PAUSA_ADMIN`. CRIT-2 se desambigua por `(partida, meta, correlación)` |
+
 ## Regla de diseño acordada para este ajuste
 
 - En **Aprobada** la orden sigue visible con sus ítems; el ítem agrupado muestra «En lote X» y un enlace **«Ver lote»** que abre el modal del lote.

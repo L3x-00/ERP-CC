@@ -12,6 +12,7 @@ import {
   PanelAsignacionPlaneacion,
   type PartidaProgramablePlaneacion,
 } from '@/modulos/planeacion/componentes/panel-asignacion-planeacion';
+import { TarjetaCompromisoPlaneacion } from '@/modulos/planeacion/componentes/tarjeta-compromiso-planeacion';
 
 const {
   activarPreparacionMock,
@@ -1763,5 +1764,28 @@ describe('operación de Planeación en cliente', () => {
     const motivo = screen.getByLabelText('Motivo de la reprogramación') as HTMLTextAreaElement;
     expect(motivo.value).toBe('');
     expect(motivo.className).toContain('border-peligro/50');
+  });
+
+  it('muestra la tarjeta asignada con el nombre del operador', () => {
+    render(createElement(TarjetaCompromisoPlaneacion, {
+      compromiso: {
+        partidaId: 'partida-1',
+        ordenId: 'orden-1',
+        folio: 'O-1126_17',
+        codigoPieza: 'IT01',
+        fechaCompromiso: '2026-11-28',
+        areaCodigo: 'taller',
+        procesos: ['CORTE LASER'],
+        horas: 0.25,
+        estimadoMinutos: 15,
+        asignadoA: 'alex',
+      },
+      onProgramar: vi.fn(),
+    }));
+
+    const tarjeta = screen.getByTestId('compromiso-planeacion-partida-1');
+    expect(tarjeta.getAttribute('data-estado')).toBe('asignada');
+    expect(tarjeta.textContent).toContain('Asignada a alex');
+    expect(tarjeta.textContent).not.toContain('Programar');
   });
 });
