@@ -665,7 +665,7 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
-| Se planeó recortar `@react-pdf/renderer` y `recharts` del bundle para bajar de 3 MiB comprimidos y así «caber» en el plan Free de Workers | El 2026-09-04 Cloudflare eliminó el límite por tamaño comprimido (3 MB Free / 10 MB Paid). Ahora solo cuenta el tamaño **sin comprimir**, con un tope de 64 MiB en todos los planes | El número que decide el despliegue es `Total Upload` de `wrangler deploy --dry-run`, nunca la columna `gzip`. Medición del ERP (2026-11-29, tras mover el PDF de propuestas al navegador): `Total Upload` 18.84 MiB (29 % del tope) y `gzip` 3.96 MiB. No se recorta el bundle por tamaño. `optimizePackageImports` ya incluye `lucide-react` y `recharts` por defecto en Next 16 |
+| Se planeó recortar `@react-pdf/renderer` y `recharts` del bundle para bajar de 3 MiB comprimidos y así «caber» en el plan Free de Workers | El 2026-09-04 Cloudflare eliminó el límite por tamaño comprimido (3 MB Free / 10 MB Paid). Ahora solo cuenta el tamaño **sin comprimir**, con un tope de 64 MiB en todos los planes | El número que decide el despliegue es `Total Upload` de `wrangler deploy --dry-run`, nunca la columna `gzip`. Medición del ERP (2026-11-29, tras mover el PDF de propuestas al navegador): `Total Upload` 19.15 MiB (30 % del tope) y `gzip` 3.96 MiB. No se recorta el bundle por tamaño. `optimizePackageImports` ya incluye `lucide-react` y `recharts` por defecto en Next 16 |
 
 ## 85. PDF de propuestas en Cloudflare Workers: sin `node:fs` y sin WASM dinámico
 
@@ -686,3 +686,9 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | `pnpm install` instala todo y termina con `Error: ERR_PNPM_IGNORED_BUILDS ... Ignored build scripts: workerd@...` | pnpm 10.16+ exige aprobar explícitamente los scripts de instalación de dependencias nativas. El CI usa pnpm 11 y el equipo puede tener pnpm 12, que además ya no lee el campo `pnpm` de `package.json` | Los paquetes con build permitido se declaran en `pnpm-workspace.yaml` → `allowBuilds` (hoy: `esbuild`, `sharp`, `unrs-resolver`, `workerd`). No muevas esa lista al campo `pnpm` de `package.json` en pnpm 12: se ignora. `workerd` sin build deja `wrangler preview` y `deploy` sin el binario del runtime |
+
+## 88. `opennextjs-cloudflare build` falla con pnpm en Windows: «Access is denied»
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| `opennextjs-cloudflare build` aborta al empaquetar el servidor con `X [ERROR] Cannot read directory ".open-next/server-functions/default/node_modules/.pnpm/next@.../node_modules/react": Access is denied` y luego `Could not resolve "styled-jsx"`; `wrangler deploy --dry-run` remata con `Could not resolve "./server-functions/default/handler.mjs"` (es consecuencia: el build previo no terminó) | OpenNext copia `node_modules` dentro de `.open-next` y esbuild lo recorre. Con el layout de symlinks por defecto de pnpm, en Windows esas entradas no se pueden leer y el bundle falla. Con el layout plano de npm el mismo build pasaba, lo que confirmaba la causa | `pnpm-workspace.yaml` → `nodeLinker: hoisted`. Es la única configuración que hace que `pnpm preview`, `upload` y `deploy` funcionen igual en Windows y en Linux; no cambia el lockfile ni la resolución. Verificar con `npx opennextjs-cloudflare build` **y** `npx wrangler deploy --dry-run` (el build solo no basta: el dry-run es el que revela el bundle incompleto). Medición con este layout: `Total Upload` 19.15 MiB |
