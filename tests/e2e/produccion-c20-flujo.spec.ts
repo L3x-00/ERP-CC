@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { expect, test, type Page } from '@playwright/test';
 import type { Database } from '@/compartido/tipos/supabase';
+import { diaDeJornada } from './utilidades/dias';
 
 function cargarEntornoLocal(): void {
   if (!existsSync('.env.local')) return;
@@ -265,7 +266,9 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
 
     // Inicio directo: el paso de reclamo ya no existe.
     await expect(detalle.getByTestId('reclamar-detalle')).toHaveCount(0);
-    // La fecha de inicio se autocompleta con el día del dispositivo.
+    // CUELLOS §9: el día se autocompleta con hoy; en fin de semana hay que
+    // elegir un día laboral o el inicio se rechaza por jornada cerrada.
+    await detalle.getByLabel('Día de la jornada').fill(diaDeJornada());
     await detalle.getByTestId('iniciar-detalle').click();
     await confirmarChecklistInicio(page);
     await expect(page.getByTestId('columna-en_proceso')).toContainText('C20-');

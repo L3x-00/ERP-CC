@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { expect, test } from '@playwright/test';
 import type { Database } from '@/compartido/tipos/supabase';
+import { diaDeJornada } from './utilidades/dias';
 
 /** Carga solo pares simples de `.env.local`; no registra ningún secreto. */
 function cargarEntornoLocal(): void {
@@ -19,21 +20,6 @@ function cargarEntornoLocal(): void {
 }
 
 cargarEntornoLocal();
-
-/**
- * CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado, así que iniciar una
- * sesión en un día cerrado se rechaza (`proceso_excede_jornada`). El operador
- * puede elegir el día de la jornada, así que la prueba usa el siguiente día
- * laboral en vez de depender de cuándo corre CI.
- */
-function diaDeJornada(): string {
-  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tijuana' }).format(new Date());
-  const fecha = new Date(`${hoy}T12:00:00Z`);
-  while (fecha.getUTCDay() === 0 || fecha.getUTCDay() === 6) {
-    fecha.setUTCDate(fecha.getUTCDate() + 1);
-  }
-  return fecha.toISOString().slice(0, 10);
-}
 
 type ContextoE2E = {
   admin: SupabaseClient<Database>;

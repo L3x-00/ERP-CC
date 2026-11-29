@@ -11,6 +11,20 @@ function fechaNegocio(): string {
   }).format(new Date());
 }
 
+/**
+ * CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado, y el cierre compara
+ * las horas del día contra la jornada de la programación. Programar "hoy" en fin
+ * de semana hace fallar el cierre con `horas_extra_sin_autorizacion`, así que la
+ * programación se ancla al último día laboral (lunes a viernes).
+ */
+function fechaJornadaLaboral(): string {
+  const fecha = new Date(`${fechaNegocio()}T12:00:00Z`);
+  while (fecha.getUTCDay() === 0 || fecha.getUTCDay() === 6) {
+    fecha.setUTCDate(fecha.getUTCDate() - 1);
+  }
+  return fecha.toISOString().slice(0, 10);
+}
+
 // B4: contratos reales de corridas integradas y material del cliente.
 const { describir: suite, crearClienteServicio } = prepararSuiteSupabaseLocal(
   'B4 corridas integradas y material del cliente',
@@ -175,7 +189,7 @@ suite('B4: corridas integradas y material del cliente', () => {
     const recursoId = await crearRecurso();
     const programacion = await admin.from('programacion_areas').insert({
       orden_id: ordenId, partida_id: it01, recurso_id: recursoId,
-      fecha_programada: fechaNegocio(), turno: 'matutino',
+      fecha_programada: fechaJornadaLaboral(), turno: 'matutino',
       horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       meta_proceso_id: corteIt01,
     }).select('id').single();
@@ -300,12 +314,12 @@ suite('B4: corridas integradas y material del cliente', () => {
     const programaciones = await admin.from('programacion_areas').insert([
       {
         orden_id: ordenId, partida_id: partidaId, recurso_id: await crearRecurso(),
-        fecha_programada: fechaNegocio(), turno: 'matutino',
+        fecha_programada: fechaJornadaLaboral(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       },
       {
         orden_id: ordenId, partida_id: partidaId, recurso_id: await crearRecurso(),
-        fecha_programada: fechaNegocio(), turno: 'matutino',
+        fecha_programada: fechaJornadaLaboral(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 2, estado_planeacion: 'en_proceso',
       },
     ]).select('id');
