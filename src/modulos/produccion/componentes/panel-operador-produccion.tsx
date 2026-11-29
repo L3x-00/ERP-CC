@@ -383,7 +383,8 @@ export function PanelOperadorProduccion({
       correlacionReasignacion.current = null;
       await clienteConsultas.invalidateQueries();
     } catch {
-      correlacionReasignacion.current = null;
+      // La petición pudo commitir antes de que fallara la respuesta: conservar
+      // la correlación permite que un reintento sea idempotente.
       setMensajeReasignacion({
         tipo: 'error',
         texto: 'No se pudo confirmar la reasignación. Recarga la orden: si el responsable ya cambió, la acción se registró.',

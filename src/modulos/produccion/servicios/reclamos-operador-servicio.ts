@@ -30,6 +30,7 @@ function reclamoDesdeRpc(fila: {
   partida_id: string;
   meta_proceso_id: string | null;
   programacion_id: string | null;
+  reasignacion_correlation_id?: string | null;
   operador_id: string;
   fecha: string;
   turno: string;
@@ -45,6 +46,7 @@ function reclamoDesdeRpc(fila: {
     partida_id: fila.partida_id,
     meta_proceso_id: fila.meta_proceso_id,
     programacion_id: fila.programacion_id,
+    reasignacion_correlation_id: fila.reasignacion_correlation_id ?? null,
     operador_id: fila.operador_id,
     fecha: fila.fecha,
     turno: fila.turno,

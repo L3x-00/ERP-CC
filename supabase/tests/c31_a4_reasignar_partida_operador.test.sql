@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(13);
+SELECT plan(18);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-0000c31a4001', 'c31a4-admin@prueba.local'),
@@ -49,6 +49,8 @@ SELECT public.reasignar_partida_operador(
   '00000000-0000-4000-8000-0000c31a4001',
   '00000000-0000-4000-8000-0000c31a4c01'::uuid) AS json;
 
+SELECT is((SELECT json->>'ya_aplicado' FROM resultado_a4), 'false',
+  'La primera reasignación no se trata como replay');
 SELECT is((SELECT json->>'operador_asignado_id' FROM resultado_a4),
   '00000000-0000-4000-8000-0000c31a4003', 'La partida queda asignada al operador nuevo');
 SELECT is((SELECT operador_asignado_id FROM public.partidas_orden_produccion
@@ -76,6 +78,20 @@ SELECT is((SELECT count(*)::int FROM public.orden_eventos_cambio
   WHERE orden_id = '00000000-0000-4000-8000-0000c31a4006'
     AND tipo = 'reasignacion_operador_partida'), 1,
   'El replay no duplica la auditoría');
+SELECT is((SELECT count(*)::int FROM public.reclamos_proceso_operador
+  WHERE partida_id = '00000000-0000-4000-8000-0000c31a4007'
+    AND operador_id = '00000000-0000-4000-8000-0000c31a4003'
+    AND estado = 'activo'), 1,
+  'El operador nuevo queda con una sola reserva activa');
+SELECT is((SELECT count(*)::int FROM public.reasignaciones_correlation
+  WHERE correlation_id = '00000000-0000-4000-8000-0000c31a4c01'), 1,
+  'La correlación queda en el historial');
+SELECT is((SELECT count(*)::int FROM public.logs
+  WHERE recurso_id = '00000000-0000-4000-8000-0000c31a4007'
+    AND accion = 'reasignar_partida_operador'), 1,
+  'La bitácora se escribe una sola vez');
+SELECT ok((SELECT json->>'reclamo_id' FROM resultado_a4) IS NOT NULL,
+  'El resultado devuelve el id de la reserva creada');
 
 SELECT throws_ok($$SELECT public.reasignar_partida_operador(
   '00000000-0000-4000-8000-0000c31a4007', '00000000-0000-4000-8000-0000c31a4003',

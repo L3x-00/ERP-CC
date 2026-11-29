@@ -817,6 +817,11 @@ export async function obtenerEspacioOperadorServicio(
         sesionPausada,
         pendienteActualizacionAvance,
         programacionEstado: programacion?.estadoPlaneacion ?? null,
+        reclamoReasignado: reclamadoPorMi
+          && reclamo?.reasignacionCorrelationId != null
+          && sesionActiva === null
+          && !sesionPausada
+          && !pendienteActualizacionAvance,
       });
       const urgencia = derivarUrgenciaProceso(orden.fechaCompromiso, orden.prioridad, hoy);
       const ordenIniciable = orden.estado === 'borrador'

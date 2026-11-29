@@ -13,6 +13,7 @@ export interface ReasignacionPartida {
   operadorNombre: string | null;
   yaAplicado: boolean;
   reclamosLiberados: number;
+  reclamoId: string | null;
   reasignadaPor: string | null;
   reasignadaPorNombre: string | null;
   reasignadaEn: string | null;
@@ -52,6 +53,7 @@ export async function reasignarPartidaServicio(
     operadorNombre: textoNulo(fila.operador_nombre),
     yaAplicado: fila.ya_aplicado === true,
     reclamosLiberados: Number(fila.reclamos_liberados ?? 0),
+    reclamoId: textoNulo(fila.reclamo_id),
     reasignadaPor: textoNulo(fila.reasignada_por),
     reasignadaPorNombre: textoNulo(fila.reasignada_por_nombre),
     reasignadaEn: textoNulo(fila.reasignada_en),
