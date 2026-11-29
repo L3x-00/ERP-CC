@@ -2431,9 +2431,7 @@ export function DetalleProcesoOperador({
                               />
                             </label>
                           </div>
-                          <span className="text-xs font-normal text-texto-tenue">
-                            Piezas de {nombreProcesoPrevio} que consumiste. Usado + merma descuenta del inventario de piezas (disponibles: {formatearNumero(piezasDisponibles, 0)}). Debe ser al menos lo producido aquí; si dejas «Usado» en 0, se toma 1:1.
-                          </span>
+                          <span className="text-xs font-normal text-texto-tenue"> Anota cuántas piezas de {nombreProcesoPrevio} usaste. Si dejas «Usado» en 0, el sistema descontará automáticamente 1 pieza por cada pieza que fabriques. Tienes {formatearNumero(piezasDisponibles, 0)} piezas disponibles. </span>
                           {consumoAutomatico ? (
                             <span
                               data-testid="aviso-consumo-automatico"

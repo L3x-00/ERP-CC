@@ -1140,9 +1140,7 @@ export function PanelOperadorProduccion({
                       />
                     </label>
                   </div>
-                  <span className="text-xs font-normal text-texto-tenue">
-                    Piezas de {metaSeleccionada?.procesoPrevioNombre ?? 'el proceso anterior'} que consumiste. Usado + merma descuenta del inventario de piezas (disponibles: {piezasDisponiblesPosterior}). Debe ser al menos lo producido; si dejas «Usado» en 0, se toma 1:1.
-                  </span>
+                  <span className="text-xs font-normal text-texto-tenue"> Anota cuántas piezas de {metaSeleccionada?.procesoPrevioNombre ?? 'el proceso anterior'} usaste. Si dejas «Usado» en 0, el sistema descontará automáticamente 1 pieza por cada pieza que fabriques. Tienes {piezasDisponiblesPosterior} piezas disponibles. </span>
                 </>
               ) : (
                 <>
