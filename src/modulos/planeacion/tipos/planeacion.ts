@@ -130,6 +130,10 @@ export interface OperacionProgramablePartida {
   fechaProgramadaSugerida?: string | null;
   /** Duración total del ruteo de esta operación, si es programable en un turno. */
   horasEstimadasSugeridas?: number | null;
+  /** Piezas del proceso previo disponibles; null en la primera operación o si falló la consulta. */
+  piezasDisponibles?: number | null;
+  /** La consulta de disponibilidad falló: no se puede afirmar que haya piezas. */
+  disponibilidadError?: boolean;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
 } from '@/modulos/planeacion/servicios/bolsa-planeacion-servicio';
 import {
   obtenerDatosCalendarioPlaneacionServicio,
+  obtenerDisponibilidadOperacionesServicio,
   obtenerOperadoresPlaneacionServicio,
 } from '@/modulos/planeacion/servicios/planeacion-servicio';
 import type { OperacionProgramablePartida } from '@/modulos/planeacion/tipos/indice';
@@ -356,6 +357,10 @@ export default async function PaginaPlaneacion({
       .map((fila) => fila.meta_proceso_id)
       .filter((id): id is string => id !== null),
   );
+  const disponibilidadOperaciones = await obtenerDisponibilidadOperacionesServicio(
+    admin,
+    metasPartidas.map((meta) => meta.id),
+  );
   const partidasConOperaciones: PartidaProgramablePlaneacion[] = partidasPreparadas.map(
     (partida) => ({
       ordenId: partida.ordenId,
@@ -379,6 +384,8 @@ export default async function PaginaPlaneacion({
             fechaProgramadaSugerida: fechaCompromisoPorOrden.get(partida.ordenId) ?? null,
             horasEstimadasSugeridas:
               horas !== null && Number.isFinite(horas) && horas > 0 && horas <= 24 ? horas : null,
+            piezasDisponibles: disponibilidadOperaciones.get(meta.id)?.disponibles ?? null,
+            disponibilidadError: disponibilidadOperaciones.get(meta.id)?.error ?? true,
           };
         },
       ),

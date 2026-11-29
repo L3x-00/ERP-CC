@@ -623,6 +623,46 @@ describe('operación de Planeación en cliente', () => {
     );
   });
 
+  it('bloquea la operación posterior mientras no haya piezas del proceso previo', () => {
+    const partida = {
+      ordenId: '33333333-3333-4333-8333-333333333333',
+      partidaId: '55555555-5555-4555-8555-555555555555',
+      etiqueta: 'OP-000001 · PIEZA-E2E',
+      secuenciaSugerida: 1,
+      operaciones: [
+        {
+          metaProcesoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          secuencia: 1,
+          nombre: 'Corte',
+          programada: false,
+          piezasDisponibles: null,
+          disponibilidadError: false,
+        },
+        {
+          metaProcesoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          secuencia: 2,
+          nombre: 'Doblez',
+          programada: false,
+          piezasDisponibles: 0,
+          disponibilidadError: false,
+        },
+      ],
+    } satisfies PartidaProgramablePlaneacion;
+    render(
+      createElement(PanelAsignacionPlaneacion, {
+        recursos: DATOS.recursos,
+        partidasProgramables: [partida],
+        onEnviar: async () => ({ exito: true as const }),
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Partida'), { target: { value: partida.partidaId } });
+    const selector = screen.getByLabelText('Operación') as HTMLSelectElement;
+    expect(selector.value).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    expect((selector.options[2] as HTMLOptionElement).disabled).toBe(true);
+    expect(selector.options[2]!.textContent).toContain('sin piezas de Corte');
+  });
+
   it('al elegir una operación completa los datos confirmados del ruteo y el compromiso comercial', () => {
     const avisoFecha = vi.fn();
     const partida = {
@@ -662,7 +702,7 @@ describe('operación de Planeación en cliente', () => {
     expect((screen.getByLabelText('Fecha programada') as HTMLInputElement).value).toBe(
       '2026-10-29',
     );
-    expect((screen.getByLabelText('Horas estimadas') as HTMLInputElement).value).toBe('2.5');
+    expect(screen.getByTestId('planeacion-horas-fijas').textContent).toContain('2.5');
     expect(screen.getByTestId('sugerencias-ruteo-planeacion').textContent).toContain(
       'no reserva el recurso',
     );
@@ -1436,9 +1476,9 @@ describe('operación de Planeación en cliente', () => {
     fireEvent.click(screen.getByTestId(`programar-compromiso-${partida.partidaId}`));
 
     await waitFor(() => expect(
-      (screen.getByLabelText('Partida') as HTMLSelectElement).value,
-    ).toBe(partida.partidaId));
-    expect((screen.getByLabelText('Fecha programada') as HTMLInputElement).value).toBe('2026-09-18');
+      (screen.getByLabelText('Fecha programada') as HTMLInputElement).value,
+    ).toBe('2026-09-18'));
+    expect(screen.queryByLabelText('Partida')).toBeNull();
     expect((screen.getByLabelText('Horas estimadas') as HTMLInputElement).value).toBe('2');
   });
 
@@ -1486,14 +1526,15 @@ describe('operación de Planeación en cliente', () => {
     fireEvent.click(screen.getByTestId(`programar-compromiso-${partida.partidaId}`));
 
     await waitFor(() => expect(
-      (screen.getByLabelText('Partida') as HTMLSelectElement).value,
-    ).toBe(partida.partidaId));
+      (screen.getByLabelText('Operación') as HTMLSelectElement).value,
+    ).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
+    expect(screen.queryByLabelText('Partida')).toBeNull();
     // La partida se comprometió por 7 h, pero la operación pendiente (corte) son 4 h:
     // el doblado (3 h) se programa en su propia máquina después.
     expect((screen.getByLabelText('Operación') as HTMLSelectElement).value).toBe(
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     );
-    expect((screen.getByLabelText('Horas estimadas') as HTMLInputElement).value).toBe('4');
+    expect(screen.getByTestId('planeacion-horas-fijas').textContent).toContain('4');
   });
 
   it('un rechazo del servidor abre un modal con pasos de solución', async () => {

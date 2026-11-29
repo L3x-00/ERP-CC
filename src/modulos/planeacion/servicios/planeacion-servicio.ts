@@ -21,6 +21,7 @@ import type {
 } from '@/modulos/planeacion/validaciones/planeacion';
 
 export type CodigoErrorPlaneacion =
+  | 'disponibilidad_no_verificable'
   | 'programacion_invalida'
   | 'reprogramacion_invalida'
   | 'preparacion_invalida'
@@ -175,7 +176,12 @@ async function validarPiezasPreviasPlaneacion(
   const { data, error } = await admin.rpc('obtener_piezas_disponibles_proceso', {
     p_meta_proceso_id: metaProcesoId,
   });
-  if (error) return; // La RPC de programación sigue siendo la autoridad final.
+  if (error) {
+    throw new ErrorPlaneacion(
+      'disponibilidad_no_verificable',
+      'No se pudo verificar si hay piezas del proceso anterior. Reintenta antes de programar.',
+    );
+  }
   const info = (data ?? {}) as { secuencia?: number; nombre?: string | null; disponibles?: number | null };
   if ((Number(info.secuencia) || 1) <= 1) return;
   if (!Number.isFinite(info.disponibles ?? null) || Number(info.disponibles) > 0) return;
@@ -183,6 +189,30 @@ async function validarPiezasPreviasPlaneacion(
     'proceso_previo_sin_piezas',
     `No hay piezas terminadas por ${info.nombre ?? 'el proceso anterior'}. Programa y produce primero esa operación o espera a que libere piezas; así esta no se bloqueará al iniciar`,
   );
+}
+
+/** Disponibilidad de piezas por operación, calculada con service_role. */
+export interface DisponibilidadOperacionPlaneacion {
+  disponibles: number | null;
+  error: boolean;
+}
+
+/** Expone al formulario la misma regla que valida el servicio al guardar. */
+export async function obtenerDisponibilidadOperacionesServicio(
+  admin: SupabaseClient<Database>,
+  metaProcesoIds: readonly string[],
+): Promise<Map<string, DisponibilidadOperacionPlaneacion>> {
+  const entradas = await Promise.all(metaProcesoIds.map(
+    async (metaProcesoId): Promise<readonly [string, DisponibilidadOperacionPlaneacion]> => {
+      const { data, error } = await admin.rpc('obtener_piezas_disponibles_proceso', {
+        p_meta_proceso_id: metaProcesoId,
+      });
+      if (error) return [metaProcesoId, { disponibles: null, error: true }] as const;
+      const info = (data ?? {}) as { disponibles?: number | null };
+      return [metaProcesoId, { disponibles: info.disponibles ?? null, error: false }] as const;
+    },
+  ));
+  return new Map(entradas);
 }
 
 /** Programa una partida mediante la RPC que bloquea capacidad dentro de PostgreSQL. */

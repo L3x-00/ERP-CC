@@ -7,6 +7,7 @@ import {
   codigoErrorPlaneacion,
   mensajeErrorPlaneacion,
   obtenerCompromisosCalendarioServicio,
+  obtenerDisponibilidadOperacionesServicio,
   programarPartidaRecursoServicio,
   reprogramarPartidaRecursoServicio,
 } from '@/modulos/planeacion/servicios/planeacion-servicio';
@@ -316,5 +317,37 @@ describe('servicios transaccionales de Planeación', () => {
     });
 
     expect(compromisos).toEqual([]);
+  });
+
+  it('expone la disponibilidad por meta y marca fallo cerrado cuando la RPC falla', async () => {
+    const rpc = vi.fn(async (nombre: string, args: { p_meta_proceso_id: string }) => {
+      if (nombre !== 'obtener_piezas_disponibles_proceso') throw new Error('rpc inesperada');
+      if (args.p_meta_proceso_id === 'meta-falla') {
+        return { data: null, error: { message: 'sin servicio' } };
+      }
+      return { data: { secuencia: 2, nombre: 'Doblez', disponibles: 0 }, error: null };
+    });
+    const cliente = { rpc } as unknown as SupabaseClient<Database>;
+
+    const resultado = await obtenerDisponibilidadOperacionesServicio(cliente, ['meta-1', 'meta-falla']);
+    expect(resultado.get('meta-1')).toEqual({ disponibles: 0, error: false });
+    expect(resultado.get('meta-falla')).toEqual({ disponibles: null, error: true });
+  });
+
+  it('falla cerrado si no se puede verificar el proceso previo al programar', async () => {
+    const cliente = clienteConRpc(vi.fn(async () => ({ data: null, error: { message: 'sin servicio' } })));
+    await expect(programarPartidaRecursoServicio(cliente, {
+      ordenId: ORDEN_ID,
+      partidaId: PARTIDA_ID,
+      recursoId: RECURSO_ID,
+      secuencia: 2,
+      fechaProgramada: '2026-11-30',
+      turno: 'matutino',
+      horasEstimadas: 1,
+      ordenPrioridad: 1,
+      metaProcesoId: 'meta-2',
+      actorId: 'actor-1',
+      correlationId: 'corr-1',
+    })).rejects.toMatchObject({ codigo: 'disponibilidad_no_verificable' });
   });
 });
