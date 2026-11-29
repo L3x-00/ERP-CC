@@ -694,6 +694,13 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | --- | --- | --- |
 | `opennextjs-cloudflare build` aborta al empaquetar el servidor con `X [ERROR] Cannot read directory ".open-next/server-functions/default/node_modules/.pnpm/next@.../node_modules/react": Access is denied` y luego `Could not resolve "styled-jsx"`; `wrangler deploy --dry-run` remata con `Could not resolve "./server-functions/default/handler.mjs"` (es consecuencia: el build previo no terminó) | OpenNext copia `node_modules` dentro de `.open-next` y esbuild lo recorre. Con el layout de symlinks por defecto de pnpm, en Windows esas entradas no se pueden leer y el bundle falla. Con el layout plano de npm el mismo build pasaba, lo que confirmaba la causa | `pnpm-workspace.yaml` → `nodeLinker: hoisted`. Es la única configuración que hace que `pnpm preview`, `upload` y `deploy` funcionen igual en Windows y en Linux; no cambia el lockfile ni la resolución. Verificar con `npx opennextjs-cloudflare build` **y** `npx wrangler deploy --dry-run` (el build solo no basta: el dry-run es el que revela el bundle incompleto). Medición con este layout: `Total Upload` 19.15 MiB |
 
+## 89. `CREATE INDEX CONCURRENTLY` en migraciones: una sentencia por archivo
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| `CREATE INDEX CONCURRENTLY` falla en CI con `cannot be executed within a pipeline (SQLSTATE 25001)` aunque en local pase | Supabase CLI envuelve cada migración en modo pipeline; con dos sentencias concurrentes en el mismo archivo la segunda se rechaza (run `46312541227`). En local `supabase migration up --local` ejecuta las sentencias suelta por suelta y no reproduce el fallo | **Una sola sentencia `CREATE INDEX CONCURRENTLY` por archivo**, con su propia marca de tiempo. Validar en CI o con `db push` contra base desechable; `migration up --local` no es gate suficiente |
+| Queda un índice con `indisvalid=false` y el reintento choca con `42710` | La sentencia se canceló (en remoto `statement_timeout=120000`, `lock_timeout=0`) pero el nombre ocupa el catálogo y la migración no se registró | `DROP INDEX CONCURRENTLY IF EXISTS <nombre>` en archivo de una sola sentencia y reintento. Si se aplicó con `psql -c` en vez de `db push`, registrar la versión con `supabase migration repair --status applied <version> --linked` para no dejar deriva de historial |
+
 ## 90. Retirada de Vercel: URL inlinada y clave de rate limit
 
 | Síntoma | Causa real | Regla |

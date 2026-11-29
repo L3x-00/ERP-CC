@@ -104,3 +104,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 - En **Bandeja** y **En proceso** solo se pinta la tarjeta del lote; la tarjeta es clickeable y abre un modal con el detalle completo.
 - El modal del lote es análogo a la ficha de un ítem en curso: ítems agrupados con descripción/material/medidas/piezas, proceso, tiempos, orden y acciones según estado.
 - El flujo detallado y su alcance están en `.ai-shared/coordination/FLUJO-LOTES-TABLERO-2026-11-27.md`.
+
+## 17. Ocho FKs críticas sin índice en local y remoto
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Joins y cascadas de facturas, compras, pipeline, notas de entrega y retrabajos hacen Seq Scan; el cierre de una orden puede bloquearse contra el material | Las columnas FK no tenían índice líder en ningún entorno (142 FKs sin índice con metodología de índice no parcial); en `retrabajos_produccion` se indexaba la columna legacy `material_id` en vez de `catalogo_material_id`, que es la usada por costeo | DB-01 crea 8 índices concurrentes, uno por migración. Un `CREATE INDEX CONCURRENTLY` por archivo: con dos, el CLI de CI falla con SQLSTATE 25001 (run `46312541227`). Verificar `indisvalid=true`; si queda inválido, `DROP INDEX CONCURRENTLY` en archivo propio y, si se aplicó con `psql`, reparar el ledger |
