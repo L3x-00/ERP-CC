@@ -30,7 +30,7 @@ supabase migration up --local
 pnpm dev
 ```
 
-La app queda en `http://localhost:3000`. Las variables locales salen del stack de Supabase (`supabase status`); no uses credenciales de producción para pruebas que mutan datos. La plantilla de variables es `.env.example`.
+La app queda en `http://localhost:3000`. Las variables locales salen del stack de Supabase (`supabase status`); no uses credenciales de producción para pruebas que mutan datos. La plantilla para `pnpm dev` es `.env.example`; para Cloudflare Workers usa `.dev.vars.example`. `NEXT_PUBLIC_SITIO_URL` se inlinea en el build: exporta la URL pública final antes de `pnpm preview`/`deploy`/`upload` (los scripts lo exigen y fallan si falta).
 
 ## Comandos de verificación
 

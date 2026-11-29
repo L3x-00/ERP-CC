@@ -7,16 +7,14 @@ export type ContextoIntento = 'pin' | 'password';
 
 /**
  * Identifica al solicitante para efectos de rate-limiting (no de auditoría).
- * Usa `x-forwarded-for` (IP real del cliente en Vercel/proxies estándar);
- * cae a `x-real-ip` o `'desconocido'` si no está disponible (ej. en local).
+ * Cloudflare fija `cf-connecting-ip` en el tráfico edge→origen; esa cabecera no
+ * la puede inyectar el cliente. `x-real-ip` **no** es fijada por Cloudflare y
+ * se rechaza. En último término se usa el último salto de `x-forwarded-for`
+ * (el primero lo puede falsificar el cliente).
  */
-export async function obtenerIdentificadorSolicitante(): Promise<string> {
-  const listaCabeceras = await headers();
-
-  // Cabeceras fijadas por la plataforma (Vercel/edge): no son controlables por
-  // el cliente y son la fuente preferida para llavear el rate limit.
-  const verificadaPorPlataforma =
-    listaCabeceras.get('x-vercel-forwarded-for') ?? listaCabeceras.get('x-real-ip');
+export function identificadorDeCabeceras(listaCabeceras: Headers): string {
+  // Única cabecera de plataforma aceptada como llave del rate limit.
+  const verificadaPorPlataforma = listaCabeceras.get('cf-connecting-ip');
   if (verificadaPorPlataforma) {
     const candidata = verificadaPorPlataforma.split(',')[0]?.trim();
     if (candidata) return candidata;
@@ -35,6 +33,10 @@ export async function obtenerIdentificadorSolicitante(): Promise<string> {
   }
 
   return 'desconocido';
+}
+
+export async function obtenerIdentificadorSolicitante(): Promise<string> {
+  return identificadorDeCabeceras(await headers());
 }
 
 /**
