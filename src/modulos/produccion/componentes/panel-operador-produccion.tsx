@@ -237,6 +237,7 @@ export function PanelOperadorProduccion({
   const [sesionSupervisor, setSesionSupervisor] = useState<{
     sesion: SesionOrden;
     destino: 'pausada' | 'finalizada';
+    motivoPausaForzado?: string;
   } | null>(null);
   const [errorCierre, setErrorCierre] = useState<DatosErrorCierre | null>(null);
 
@@ -360,6 +361,16 @@ export function PanelOperadorProduccion({
     }
     return null;
   })();
+
+  const partidaAsignada = orden?.partidas.find((item) => (
+    item.operadorAsignadoId !== null && responsables[item.operadorAsignadoId] !== undefined
+  )) ?? null;
+  const nombreOperadorAsignado = partidaAsignada?.operadorAsignadoId
+    ? responsables[partidaAsignada.operadorAsignadoId]
+    : null;
+  const sesionAdministrativa = orden?.sesiones.find((item) => (
+    item.partidaId === partidaAsignada?.id && item.estadoSesion === 'activa'
+  )) ?? null;
 
   async function reasignar(): Promise<void> {
     if (!partidaReasignar || !operadorReasignar) return;
@@ -900,6 +911,44 @@ export function PanelOperadorProduccion({
             </p>
           ) : null}
 
+      {orden && nombreOperadorAsignado && preparaciones.length === 0 && !ultimaPausa ? (
+            <div className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-2/40 p-3">
+              <p className="text-sm text-texto-primario" data-testid="orden-asignada-operador">
+                Orden asignada al operador {nombreOperadorAsignado}
+              </p>
+              <p className="text-xs text-texto-secundario" data-testid="detalle-asignacion-operador">
+                {orden.folio} · {partidaAsignada?.codigoPieza} · {preparaciones.length > 0
+                  ? 'en preparación'
+                  : 'sin sesión activa'}
+              </p>
+              <Button
+                type="button"
+                variante="contorno"
+                tamano="sm"
+                className="self-start"
+                disabled={!esAdmin || !sesionAdministrativa}
+                title={!sesionAdministrativa
+                  ? 'Requiere sesión de trabajo iniciada'
+                  : 'Pausa administrativa con aprobación de Planeación'}
+                data-testid="pausa-administrativa-asignada"
+                onClick={() => {
+                  if (!sesionAdministrativa) return;
+                  setSesionSupervisor({
+                    sesion: sesionAdministrativa,
+                    destino: 'pausada',
+                    motivoPausaForzado: 'PAUSA_ADMIN',
+                  });
+                }}
+              >
+                Pausa administrativa
+              </Button>
+              {!sesionAdministrativa ? (
+                <p className="text-[11px] text-texto-tenue">
+                  Requiere sesión de trabajo iniciada.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
       {esAdmin && !operadorDisponible ? (
         <div className="mt-4 flex flex-col gap-3" data-testid="admin-panel-operador">
           <p className="text-sm text-texto-secundario">
@@ -1476,7 +1525,7 @@ export function PanelOperadorProduccion({
             </label>
             {mensajePrimeraPieza?.tipo === 'error' ? (
               <p role="alert" className="text-sm text-peligro-texto">{mensajePrimeraPieza.texto}</p>
-            ) : null}
+              ) : null}
             <DialogFooter>
               <Button
                 type="button"
@@ -1517,7 +1566,7 @@ export function PanelOperadorProduccion({
                 ?? ultimaPausa.sesion.motivoPausaCodigo}</p>
               : ultimaPausa.sesion.motivoPausa
                 ? <p>Motivo: {ETIQUETAS_MOTIVO_LEGACY[ultimaPausa.sesion.motivoPausa]}</p>
-                : null}
+                        : null}
             {(ultimaPausa.sesion.motivoPausaNota ?? ultimaPausa.sesion.notas)
               ? <p className="whitespace-pre-wrap">Notas: {ultimaPausa.sesion.motivoPausaNota ?? ultimaPausa.sesion.notas}</p>
               : null}
@@ -1588,6 +1637,7 @@ export function PanelOperadorProduccion({
           responsables={responsables}
           motivosPausa={motivosPausa}
           procesando={procesando}
+          motivoPausaForzado={sesionSupervisor.motivoPausaForzado}
           onCerrar={() => setSesionSupervisor(null)}
           onConfirmar={async (datos) => {
             const resultado = await onCerrarComoSupervisor(datos);
@@ -1627,6 +1677,7 @@ function DialogoCerrarSesionSupervisor({
   procesando,
   onCerrar,
   onConfirmar,
+  motivoPausaForzado,
 }: {
   sesion: SesionOrden;
   destino: 'pausada' | 'finalizada';
@@ -1636,8 +1687,9 @@ function DialogoCerrarSesionSupervisor({
   procesando: boolean;
   onCerrar: () => void;
   onConfirmar: (datos: CierreSupervisor) => Promise<ResultadoOperacion>;
+  motivoPausaForzado?: string;
 }) {
-  const [motivoPausa, setMotivoPausa] = useState(motivosPausa[0]?.codigo ?? '');
+  const [motivoPausa, setMotivoPausa] = useState(motivoPausaForzado ?? motivosPausa[0]?.codigo ?? '');
   const [notas, setNotas] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -1709,7 +1761,10 @@ function DialogoCerrarSesionSupervisor({
               Motivo de pausa
               <Select
                 value={motivoSeleccionado?.codigo ?? ''}
-                onChange={(evento) => setMotivoPausa(evento.target.value)}
+                disabled={motivoPausaForzado !== undefined}
+                onChange={(evento) => {
+                  if (motivoPausaForzado === undefined) setMotivoPausa(evento.target.value);
+                }}
                 data-testid="supervisor-motivo-pausa"
               >
                 {motivosPausa.map((motivo) => (

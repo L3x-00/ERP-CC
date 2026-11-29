@@ -6,6 +6,7 @@ import {
   filaACargaCapacidadDiaria,
   filaAProgramacionAreaConOperacion,
   filaARecursoPlaneacion,
+  type AsignacionOperadorPlaneacion,
   type CargaCapacidadDiaria,
   type CompromisoPlaneacion,
   type EstadoPlaneacion,
@@ -19,8 +20,10 @@ import type {
   ProgramarMultidiaInput,
   ProgramarOrdenInput,
 } from '@/modulos/planeacion/validaciones/planeacion';
+import type { SolicitudProgramacionOperador } from '@/modulos/planeacion/componentes/operacion-planeacion';
 
 export type CodigoErrorPlaneacion =
+  | 'asignaciones_no_disponibles'
   | 'disponibilidad_no_verificable'
   | 'programacion_invalida'
   | 'reprogramacion_invalida'
@@ -165,6 +168,104 @@ function programacionActualizadaDesdeRpc(fila: {
     estadoPlaneacion: estadoPlaneacionDeBase(fila.estado_planeacion),
     actualizadoEn: fila.actualizado_en,
   };
+}
+
+/** C22: lee la solicitud del operador con service_role (tabla sin SELECT para authenticated). */
+export async function obtenerSolicitudProgramacionServicio(
+  admin: SupabaseClient<Database>,
+  reclamoId: string,
+): Promise<SolicitudProgramacionOperador | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(reclamoId)) {
+    return null;
+  }
+  const { data: reclamo, error } = await admin
+    .from('reclamos_proceso_operador')
+    .select('id, partida_id, meta_proceso_id, operador_id, fecha, turno, horas_estimadas')
+    .eq('id', reclamoId)
+    .maybeSingle();
+  if (error || !reclamo) {
+    if (error) console.error('[PLANEACION] No se pudo cargar la solicitud:', error.message);
+    return null;
+  }
+  const { data: operador } = await admin
+    .from('usuarios')
+    .select('nombre_completo')
+    .eq('id', reclamo.operador_id)
+    .maybeSingle();
+  let consulta = admin
+    .from('programacion_areas')
+    .select('id')
+    .eq('partida_id', reclamo.partida_id)
+    .in('estado_planeacion', ['programada', 'en_preparacion', 'en_proceso', 'bloqueada']);
+  consulta = reclamo.meta_proceso_id
+    ? consulta.eq('meta_proceso_id', reclamo.meta_proceso_id)
+    : consulta.is('meta_proceso_id', null);
+  const { data: fila } = await consulta.limit(1).maybeSingle();
+  return {
+    reclamoId: reclamo.id,
+    partidaId: reclamo.partida_id,
+    metaProcesoId: reclamo.meta_proceso_id,
+    operadorNombre: operador?.nombre_completo ?? 'Un operador',
+    fecha: reclamo.fecha,
+    turno: reclamo.turno,
+    horas: Number(reclamo.horas_estimadas),
+    yaProgramada: Boolean(fila),
+  };
+}
+
+/** Proyección de reservas creadas por reasignación, para Planeación y Producción. */
+export async function obtenerAsignacionesPlaneacionServicio(
+  admin: SupabaseClient<Database>,
+): Promise<Map<string, AsignacionOperadorPlaneacion>> {
+  const { data: reclamos, error } = await admin
+    .from('reclamos_proceso_operador')
+    .select('id, orden_id, partida_id, meta_proceso_id, operador_id, fecha, turno, horas_estimadas, programacion_id, reasignacion_correlation_id')
+    .eq('estado', 'activo')
+    .not('reasignacion_correlation_id', 'is', null);
+  if (error) throw new ErrorPlaneacion('asignaciones_no_disponibles', error.message);
+  const resultado = new Map<string, AsignacionOperadorPlaneacion>();
+  const filas = reclamos ?? [];
+  if (filas.length === 0) return resultado;
+
+  const idsPartidas = [...new Set(filas.map((fila) => fila.partida_id))];
+  const idsOperadores = [...new Set(filas.map((fila) => fila.operador_id))];
+  const [partidas, usuarios] = await Promise.all([
+    admin.from('partidas_orden_produccion')
+      .select('id, orden_id, reasignada_en, area_trabajo_codigo')
+      .in('id', idsPartidas),
+    admin.from('usuarios').select('id, nombre_completo, email').in('id', idsOperadores),
+  ]);
+  if (partidas.error || usuarios.error) {
+    throw new ErrorPlaneacion('asignaciones_no_disponibles', 'No se pudieron cargar las asignaciones');
+  }
+  const partidaPorId = new Map((partidas.data ?? []).map((fila) => [fila.id, fila]));
+  const nombrePorId = new Map((usuarios.data ?? []).map((fila) => [
+    fila.id, fila.nombre_completo ?? fila.email,
+  ]));
+
+  for (const fila of filas) {
+    const partida = partidaPorId.get(fila.partida_id);
+    if (!partida?.reasignada_en) continue;
+    const programacionId = fila.programacion_id;
+    const materializable = fila.meta_proceso_id !== null;
+    resultado.set(fila.partida_id, {
+      reclamoId: fila.id,
+      partidaId: fila.partida_id,
+      ordenId: fila.orden_id,
+      metaProcesoId: fila.meta_proceso_id,
+      operadorId: fila.operador_id,
+      operadorNombre: nombrePorId.get(fila.operador_id) ?? 'el operador asignado',
+      reasignadaEn: partida.reasignada_en,
+      correlationId: fila.reasignacion_correlation_id!,
+      fecha: fila.fecha,
+      turno: fila.turno,
+      horas: Number(fila.horas_estimadas),
+      programacionId,
+      materializable,
+      motivo: materializable ? null : 'La partida no tiene operación capturada para programar.',
+    });
+  }
+  return resultado;
 }
 
 /** PLAN-1: bloquea programar una operación posterior sin piezas del previo. */

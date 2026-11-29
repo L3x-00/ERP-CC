@@ -108,12 +108,34 @@ export interface CompromisoPlaneacion {
   procesos: string[];
   horas: number;
   estimadoMinutos: number;
+  /** La partida ya fue asignada a un operador desde Producción. */
+  asignadoA?: string | null;
+  /** La reserva tiene operación y puede materializarse al abrir la tarjeta. */
+  asignacionMaterializable?: boolean;
 }
 
 /**
  * C9.0/P-01 B: operación del ruteo de una partida con su estado de programación.
  * La UI la usa para elegir «Secuencia · Operación» en lugar de teclear un número.
  */
+/** Reserva creada por una reasignación administrativa, proyectada a Planeación. */
+export interface AsignacionOperadorPlaneacion {
+  reclamoId: string;
+  partidaId: string;
+  ordenId: string;
+  metaProcesoId: string | null;
+  operadorId: string;
+  operadorNombre: string;
+  reasignadaEn: string;
+  correlationId: string;
+  fecha: string;
+  turno: string;
+  horas: number;
+  programacionId: string | null;
+  materializable: boolean;
+  motivo: string | null;
+}
+
 export interface OperacionProgramablePartida {
   metaProcesoId: string;
   secuencia: number;

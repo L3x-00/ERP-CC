@@ -23,6 +23,7 @@ export type {
   ProgramacionArea,
   CompromisoPlaneacion,
   OperacionProgramablePartida,
+  AsignacionOperadorPlaneacion,
   CargaCapacidadDiaria,
   DetalleProgramacion,
   EstadoHistorialProgramacion,

@@ -10,6 +10,7 @@ import {
   pausarOperacionAdministrativaAccion,
   liberarPreparacionPlaneacionAccion,
   obtenerCalendarioPlaneacionAccion,
+  prepararAsignacionAccion,
   programarOperacionMultidiaAccion,
   programarPartidaRecursoAccion,
   proponerHuecoReprogramacionAccion,
@@ -497,7 +498,28 @@ export function OperacionPlaneacion({
     });
   }, []);
 
+  const programarAsignada = useCallback(async (partidaId: string): Promise<void> => {
+    const resultado = await prepararAsignacionAccion({
+      partidaId,
+      correlationId: crypto.randomUUID(),
+    });
+    if (!resultado.exito || !resultado.datos) {
+      setBolsaError(resultado.exito ? 'No se pudo preparar la asignación.' : resultado.error);
+      return;
+    }
+    seleccionarProgramacion(null);
+    setDetalleConcluido(null);
+    setPreseleccion(null);
+    setFechaSolicitada(resultado.datos.fechaProgramada);
+    setProgramacionSeleccionada(resultado.datos);
+    setPanelAbierto(true);
+  }, [seleccionarProgramacion]);
+
   const programarCompromiso = useCallback((compromiso: CompromisoPlaneacion): void => {
+    if (compromiso.asignadoA) {
+      void programarAsignada(compromiso.partidaId);
+      return;
+    }
     seleccionarProgramacion(null);
     setProgramacionSeleccionada(null);
     setDetalleConcluido(null);
@@ -508,7 +530,7 @@ export function OperacionPlaneacion({
       horas: compromiso.horas,
     });
     setPanelAbierto(true);
-  }, [seleccionarProgramacion]);
+  }, [seleccionarProgramacion, programarAsignada]);
 
   // Punto 5b: la partida bloqueada por grupo de equipo abre el panel con su fecha
   // compromiso; el selector ya ordena las máquinas compatibles y bloquea guardar
