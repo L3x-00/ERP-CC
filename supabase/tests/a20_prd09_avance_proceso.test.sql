@@ -56,13 +56,13 @@ INSERT INTO public.programacion_areas (
 ) VALUES
   ('00000000-0000-4000-8000-0000000b0051', '00000000-0000-4000-8000-0000000b0020',
    '00000000-0000-4000-8000-0000000b0030', '00000000-0000-4000-8000-0000000b0041',
-   1, 'en_proceso', current_date, 'matutino', 2),
+   1, 'en_proceso', (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2),
   ('00000000-0000-4000-8000-0000000b0052', '00000000-0000-4000-8000-0000000b0020',
    '00000000-0000-4000-8000-0000000b0030', '00000000-0000-4000-8000-0000000b0042',
-   2, 'en_proceso', current_date, 'matutino', 2),
+   2, 'en_proceso', (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2),
   ('00000000-0000-4000-8000-0000000b0053', '00000000-0000-4000-8000-0000000b0020',
    '00000000-0000-4000-8000-0000000b0030', '00000000-0000-4000-8000-0000000b0043',
-   3, 'en_proceso', current_date, 'matutino', 2);
+   3, 'en_proceso', (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2);
 
 INSERT INTO public.sesiones_trabajo (
   id, orden_id, partida_id, programacion_id, operador_id, estado_sesion, fecha_inicio

@@ -4,6 +4,13 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { prepararSuiteSupabaseLocal } from '../utilidades/entorno-supabase';
 
+/** Fecha de negocio: la jornada se calcula en America/Tijuana, no en UTC. */
+function fechaNegocio(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Tijuana', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+}
+
 // B4: contratos reales de corridas integradas y material del cliente.
 const { describir: suite, crearClienteServicio } = prepararSuiteSupabaseLocal(
   'B4 corridas integradas y material del cliente',
@@ -168,7 +175,7 @@ suite('B4: corridas integradas y material del cliente', () => {
     const recursoId = await crearRecurso();
     const programacion = await admin.from('programacion_areas').insert({
       orden_id: ordenId, partida_id: it01, recurso_id: recursoId,
-      fecha_programada: new Date().toISOString().slice(0, 10), turno: 'matutino',
+      fecha_programada: fechaNegocio(), turno: 'matutino',
       horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       meta_proceso_id: corteIt01,
     }).select('id').single();
@@ -293,12 +300,12 @@ suite('B4: corridas integradas y material del cliente', () => {
     const programaciones = await admin.from('programacion_areas').insert([
       {
         orden_id: ordenId, partida_id: partidaId, recurso_id: await crearRecurso(),
-        fecha_programada: new Date().toISOString().slice(0, 10), turno: 'matutino',
+        fecha_programada: fechaNegocio(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       },
       {
         orden_id: ordenId, partida_id: partidaId, recurso_id: await crearRecurso(),
-        fecha_programada: new Date().toISOString().slice(0, 10), turno: 'matutino',
+        fecha_programada: fechaNegocio(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 2, estado_planeacion: 'en_proceso',
       },
     ]).select('id');

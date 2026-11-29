@@ -72,7 +72,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-00000000b310', '00000000-0000-4000-8000-00000000b30a',
   '00000000-0000-4000-8000-00000000b30b', '00000000-0000-4000-8000-00000000b30f',
-  current_date, 'matutino', 2, 1, 'en_proceso',
+  (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1, 'en_proceso',
   (SELECT valor FROM b4 WHERE clave = 'corte_it01')
 );
 
