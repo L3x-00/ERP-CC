@@ -304,6 +304,18 @@ test.describe.serial('corridas y calidad de producción (SII-B6 ola 2)', () => {
       p_actor_id: caso.administradorId,
     });
     if (errorCorrida) throw new Error(errorCorrida.message);
+    const { data: corridaCreada } = await caso.admin.from('corridas')
+      .select('id, codigo').eq('orden_id', caso.ordenId).single();
+    const { error: errorLog } = await caso.admin.from('logs').insert({
+      usuario_id: caso.administradorId,
+      nombre_usuario: caso.correoAdministrador,
+      rol: 'admin',
+      accion: 'crear_corrida',
+      modulo: 'produccion',
+      recurso_id: corridaCreada?.id ?? '',
+      detalles: { ordenId: caso.ordenId, codigo: corridaCreada?.codigo ?? null, origen: 'e2e_rpc' },
+    });
+    if (errorLog) throw new Error(errorLog.message);
     await expect(panelCorridas.getByTestId('crear-corrida')).toHaveCount(0);
 
     await expect.poll(async () => {
