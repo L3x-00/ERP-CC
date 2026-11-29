@@ -98,11 +98,11 @@ SELECT ok(EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_class r ON r.oid = c.con
 SELECT ok(EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_class r ON r.oid = c.conrelid
   WHERE r.relname = 'reservas_material' AND c.conname = 'reservas_material_estado_check'), 'Existe reservas_material_estado_check');
 
--- 25. Las dos restricciones financieras conservan el grandfathering (NOT VALID).
+-- 25. Las dos restricciones financieras quedan validadas (DB-02, 2026-11-29).
 SELECT ok(
   (SELECT count(*) FROM pg_constraint
-   WHERE conname IN ('cuentas_por_cobrar_mxn_tc_uno', 'pagos_ar_mxn_tc_uno') AND NOT convalidated) = 2,
-  'Las restricciones MXN/TC se agregan NOT VALID, como en el repositorio');
+   WHERE conname IN ('cuentas_por_cobrar_mxn_tc_uno', 'pagos_ar_mxn_tc_uno') AND convalidated) = 2,
+  'Las restricciones MXN/TC quedan validadas (DB-02)');
 
 -- 26. La FK de inventario queda validada.
 SELECT ok(

@@ -110,3 +110,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | Joins y cascadas de facturas, compras, pipeline, notas de entrega y retrabajos hacen Seq Scan; el cierre de una orden puede bloquearse contra el material | Las columnas FK no tenían índice líder en ningún entorno (142 FKs sin índice con metodología de índice no parcial); en `retrabajos_produccion` se indexaba la columna legacy `material_id` en vez de `catalogo_material_id`, que es la usada por costeo | DB-01 crea 8 índices concurrentes, uno por migración. Un `CREATE INDEX CONCURRENTLY` por archivo: con dos, el CLI de CI falla con SQLSTATE 25001 (run `46312541227`). Verificar `indisvalid=true`; si queda inválido, `DROP INDEX CONCURRENTLY` en archivo propio y, si se aplicó con `psql`, reparar el ledger |
+
+## 18. Constraint NOT VALID sin validar tras comprobar 0 violaciones
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Restores o importaciones masivas pueden introducir inconsistencias sin detección; un reporte financiero confía en MXN con tipo de cambio 1 | Los constraints seguían NOT VALID aunque no había violaciones en local ni en remoto. El review adversarial detectó que una consulta «natural» no cubría horas_estimadas<=0, motivos vacíos/cortos ni URLs con espacio final | DB-02 valida los 13 con guarda DO previa y row_security=off. No hay rollback a NOT VALID en PG17: revertir exige DROP+ADD ... NOT VALID con ACCESS EXCLUSIVE. Re-validar tras Fase 2/3 |
