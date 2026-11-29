@@ -75,3 +75,11 @@ Ciclo 2: verificación corta del plan corregido con el mismo modelo antes de esc
 ## 5. Reglas intocables
 
 CRIT-2, P6/P7, P10, lotes de 2+ ítems y flujos de PR #345–#355. DB-01 no cambia código, constraints ni políticas.
+
+## 6. Reparación del ledger remoto (ejecutada 2026-11-29)
+
+- Operación autorizada por el PO con la skill `dangerous-actions`: INSERT de 6 filas en `supabase_migrations.schema_migrations` del remoto vía `supabase db query --linked`. No se re-ejecutó ninguna migración ni se tocó datos de negocio.
+- Versiones: `20261128100000` … `20261128150000`, con `name` tomado de los archivos locales y `statements='{}'` (solo metadato). `ON CONFLICT DO NOTHING`; el ledger remoto pasó de 277 a **283** filas.
+- Huella verificada antes del INSERT: 2 tablas nuevas con RLS y columna `reasignacion_correlation_id`; md5 normalizado (sin comentarios ni espacios) de las **5** RPC implicadas idéntico en local y remoto; índice `idx_reclamos_reasignacion_correlation`, comentarios, constraints y DML de `20261128130000` verificados por el revisor adversarial.
+- Quedan **10 migraciones pendientes en remoto** (`20261129230000`…`20261129232000`), que son los PR #360/#361/#362 y deben aplicarse por el PO. `supabase db push --linked --dry-run` no pudo ejecutarse: falta `SUPABASE_DB_PASSWORD` para conexión directa 5432.
+- Rollback: `DELETE FROM supabase_migrations.schema_migrations WHERE version BETWEEN '20261128100000' AND '20261128150000'` (solo si se decide revertir el registro).
