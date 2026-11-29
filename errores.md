@@ -86,6 +86,12 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | En O-1126_17 se podía elegir DOB antes de CORTE LASER, cambiar horas ya capturadas y volver a elegir la partida | El selector de operaciones listaba todas las metas sin filtrar por piezas previas; la regla de disponibilidad solo se aplicaba al guardar y fallaba abierta; el formulario conservaba campos libres del alta por partida anterior a C9.0 | El selector deshabilita operaciones posteriores sin piezas del previo, con el nombre real de la operación anterior; una operación pedida por el operador (C22) se respeta. La disponibilidad se consulta con `service_role` y se pasa al formulario; si falla, se bloquea. Horas son fijas cuando hay duración válida y solo se capturan si el ruteo no la tiene. El selector de partida aparece únicamente en el alta genérica sin preselección |
 
+## 15. El alta libre de corridas permitía lotes inventados
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El panel de Producción ofrecía «Nueva corrida» con cualquier proceso del catálogo y cantidades editables, aunque la orden solo tuviera dos procesos capturados | Era un formulario administrativo genérico anterior a C9.0: tomaba procesos globales y calculaba pendientes del avance físico, sin usar las sugerencias de lote ni las metas | Se retira el alta libre; el historial de corridas se conserva. La creación de lotes vive en Planeación: el servidor detecta 2+ ítems con mismo material/calibre/proceso inicial, sin sesión, reclamo ni lote, con horas y recurso válidos. Una RPC con permiso de Planeación crea la corrida y programa cada ítem en la misma transacción; la idempotencia usa correlación. El flujo del operador y el trabajo independiente no cambian |
+
 ## Regla de diseño acordada para este ajuste
 
 - En **Aprobada** la orden sigue visible con sus ítems; el ítem agrupado muestra «En lote X» y un enlace **«Ver lote»** que abre el modal del lote.

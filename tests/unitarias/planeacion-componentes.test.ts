@@ -663,6 +663,51 @@ describe('operación de Planeación en cliente', () => {
     expect(selector.options[2]!.textContent).toContain('sin piezas de Corte');
   });
 
+  it('ofrece crear el lote detectado por el servidor', async () => {
+    const partida = {
+      ordenId: '33333333-3333-4333-8333-333333333333',
+      partidaId: '55555555-5555-4555-8555-555555555555',
+      etiqueta: 'OP-000001 · PIEZA-E2E',
+      secuenciaSugerida: 1,
+      operaciones: [{
+        metaProcesoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        secuencia: 1,
+        nombre: 'CORTE LASER',
+        programada: false,
+        materialId: 'material-1',
+        materialCodigo: 'LAM-CR-16',
+        espesorMm: 1.6,
+        pendientePiezas: 100,
+        horasEstimadasSugeridas: 0.5,
+        recursoIdSugerido: DATOS.recursos[0].id,
+        fechaProgramadaSugerida: '2026-11-30',
+      }],
+    } satisfies PartidaProgramablePlaneacion;
+    const onCrearLote = vi.fn(async () => null);
+    render(
+      createElement(PanelAsignacionPlaneacion, {
+        recursos: DATOS.recursos,
+        partidasProgramables: [partida],
+        onEnviar: async () => ({ exito: true as const }),
+        onCrearLote,
+        sugerenciasLote: [{
+          clave: 'orden-1|material-1|1.6|corte',
+          ordenId: partida.ordenId,
+          procesoNombre: 'CORTE LASER',
+          materialCodigo: 'LAM-CR-16',
+          espesorMm: 1.6,
+          items: [{ partidaId: partida.partidaId, etiqueta: partida.etiqueta, cantidad: 100 }],
+          mensaje: '2 ítems comparten CORTE LASER',
+        }],
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Partida'), { target: { value: partida.partidaId } });
+    const boton = screen.getByTestId(/crear-lote-planeacion-/u);
+    fireEvent.click(boton);
+    await waitFor(() => expect(onCrearLote).toHaveBeenCalledTimes(1));
+  });
+
   it('al elegir una operación completa los datos confirmados del ruteo y el compromiso comercial', () => {
     const avisoFecha = vi.fn();
     const partida = {
