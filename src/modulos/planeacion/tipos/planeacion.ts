@@ -134,6 +134,15 @@ export interface OperacionProgramablePartida {
   piezasDisponibles?: number | null;
   /** La consulta de disponibilidad falló: no se puede afirmar que haya piezas. */
   disponibilidadError?: boolean;
+  /** Identificadores y calibre del material, para detectar lotes posibles. */
+  materialId?: string | null;
+  materialCodigo?: string | null;
+  espesorMm?: number | null;
+  /** Piezas pendientes de la meta, bases para la cantidad del lote. */
+  pendientePiezas?: number;
+  sesionActiva?: boolean;
+  reclamada?: boolean;
+  loteId?: string | null;
 }
 
 /**

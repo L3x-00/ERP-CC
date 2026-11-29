@@ -16,6 +16,7 @@ import {
   type HuecoDisponible,
 } from '@/modulos/planeacion/servicios/indice';
 import { InsigniaSaturacion } from '@/modulos/planeacion/componentes/insignia-saturacion';
+import type { SugerenciaLotePlaneacion } from '@/modulos/planeacion/utilidades/sugerencias-lote-planeacion';
 import { BotonGuiaCapacidad } from '@/modulos/planeacion/componentes/dialogo-capacidad-sin-configurar';
 import {
   DialogoErrorPlaneacion,
@@ -178,6 +179,10 @@ export interface PropsPanelAsignacionPlaneacion {
   onAbrirProduccion?: () => void;
   /** Libera una preparación atrasada que nunca inició sesión. */
   onLiberarPreparacion?: () => Promise<ResultadoAsignacionPlaneacion>;
+  /** Lotes posibles detectados por el servidor para la orden visible. */
+  sugerenciasLote?: readonly SugerenciaLotePlaneacion[];
+  /** Crea el lote y programa su primera operación en una sola acción. */
+  onCrearLote?: (sugerencia: SugerenciaLotePlaneacion) => Promise<string | null>;
 }
 
 const MENSAJE_ERROR_GENERICO = 'No se pudo guardar la programación';
@@ -224,6 +229,8 @@ export function PanelAsignacionPlaneacion({
   preseleccion,
   onAbrirProduccion,
   onLiberarPreparacion,
+  sugerenciasLote = [],
+  onCrearLote,
 }: PropsPanelAsignacionPlaneacion) {
   const hoy = hoyIso();
   const recursosActivos = recursos.filter((recurso) => recurso.activo);
@@ -231,6 +238,8 @@ export function PanelAsignacionPlaneacion({
   const [recursoId, setRecursoId] = useState(programacion?.recursoId ?? '');
   // Reprogramar obliga a elegir fecha: nunca se hereda la de la programación.
   const [fechaProgramada, setFechaProgramada] = useState('');
+  const [creandoLote, setCreandoLote] = useState(false);
+  const [errorLote, setErrorLote] = useState<string | null>(null);
   const [turno, setTurno] = useState<TurnoPlaneacion>(programacion?.turno ?? 'matutino');
   const [responsableId, setResponsableId] = useState<string | null | undefined>(undefined);
   const [horasEstimadas, setHorasEstimadas] = useState(
@@ -904,6 +913,44 @@ export function PanelAsignacionPlaneacion({
       aria-label={programacion ? 'Reprogramar partida' : 'Programar partida'}
       noValidate
     >
+      {!programacion && onCrearLote ? (() => {
+        const ordenActual = partidasProgramables.find(
+          (partida) => partida.partidaId === partidaId,
+        )?.ordenId ?? null;
+        const visibles = sugerenciasLote.filter((sugerencia) => sugerencia.ordenId === ordenActual);
+        if (visibles.length === 0) return null;
+        return (
+          <section
+            className="flex flex-col gap-2 rounded-base border border-acento/40 bg-acento/5 p-3"
+            data-testid="sugerencia-lote-planeacion"
+          >
+            <p className="text-xs text-texto-secundario">
+              El sistema detectó trabajo que se puede agrupar en un lote.
+            </p>
+            {visibles.map((sugerencia) => (
+              <div key={sugerencia.clave} className="flex flex-col gap-1">
+                <p className="text-xs text-texto-primario">{sugerencia.mensaje}</p>
+                <Button
+                  type="button"
+                  disabled={creandoLote}
+                  data-testid={`crear-lote-planeacion-${sugerencia.clave}`}
+                  onClick={() => {
+                    setCreandoLote(true);
+                    setErrorLote(null);
+                    void onCrearLote(sugerencia).then((error) => {
+                      if (error) setErrorLote(error);
+                      setCreandoLote(false);
+                    });
+                  }}
+                >
+                  Crear lote y programar
+                </Button>
+              </div>
+            ))}
+            {errorLote ? <p className="text-xs text-peligro-texto">{errorLote}</p> : null}
+          </section>
+        );
+      })() : null}
       {programacion?.esContinuacion ? (
         <p
           className="rounded-base border border-acento/40 bg-acento/5 p-3 text-xs text-texto-secundario"

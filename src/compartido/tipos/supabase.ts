@@ -7416,6 +7416,16 @@ export type Database = {
         }
         Returns: Json
       }
+      crear_lote_y_programar_planeacion: {
+        Args: {
+          p_actor_id: string
+          p_correlation_id: string
+          p_items: Json
+          p_orden_id: string
+          p_proceso_id: string
+        }
+        Returns: Json
+      }
       iniciar_corrida: {
         Args: {
           p_actor_id: string

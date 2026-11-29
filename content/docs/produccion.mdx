@@ -136,15 +136,13 @@ Si no aparece la sugerencia en la ficha, suele deberse a que el proceso no es el
 
 ### Crear el lote
 
-![Ventana Nueva corrida con las partidas pendientes y la regla para agruparlas](/manual/capturas/produccion-lote-nuevo.png)
-
-1. En la ficha del ítem, revisa las piezas propuestas y haz clic en **Crear Lote**.
-2. Revisa la ventana **Confirmar creación de lote**: muestra los ítems, el material, el calibre y el área. Haz clic en **Confirmar Lote**; si cancelas, no se crea nada.
-3. El sistema crea el lote en estado **Planificada**, lo coloca en **Bandeja** e incluye esas piezas. Las cantidades salen de lo que falta por producir: se pueden bajar, pero nunca subir.
+1. En la terminal del operador, abre la ficha del ítem y haz clic en **Crear Lote** cuando aparezca la sugerencia; confirma en **Confirmar Lote**.
+2. En Planeación, al abrir **Programar operación** de una orden con ítems agrupables, el sistema muestra la sugerencia y el botón **Crear lote y programar**. El lote se crea con las cantidades pendientes y queda programado en su primera operación.
+3. El sistema crea el lote en estado **Planificada**, lo coloca en **Bandeja** e incluye esas piezas. Las cantidades salen de lo que falta por producir.
 4. El lote pasa a **En proceso** solo cuando abres su ficha y lo inicias con el checklist.
 5. No se pueden crear dos lotes con las mismas piezas y el mismo proceso. Si ya hay uno en curso, abre ese lote para continuar.
 
-Pueden crear lotes quienes tienen permiso para operar en piso o para gestionar producción. En la ficha de la orden, la sección **Corridas** permite revisar las piezas compatibles y crear el lote desde el panel con **Nueva corrida**.
+Pueden crear lotes quienes tienen permiso para operar en piso, gestionar producción o gestionar Planeación. En la ficha de la orden, la sección **Corridas** solo consulta el historial: ya no incluye el alta libre **Nueva corrida**.
 
 ### Operar el lote
 

@@ -294,17 +294,29 @@ test.describe.serial('corridas y calidad de producción (SII-B6 ola 2)', () => {
       .select('id').eq('codigo', 'LASER_FIBRA').single();
     if (!procesoLaser) throw new Error('Falta el proceso LASER_FIBRA sembrado en el catálogo');
 
-    // Alta de corrida: el proceso Láser fibra es compatible con la partida.
-    const botonCrear = panelCorridas.getByTestId('crear-corrida');
-    await expect(botonCrear).toBeEnabled();
-    await botonCrear.click();
-    const dialogoCrear = page.getByTestId('dialogo-crear-corrida');
-    await expect(dialogoCrear).toBeVisible();
-    await dialogoCrear.getByTestId('proceso-corrida').selectOption(procesoLaser.id);
-    const casillaPartida = dialogoCrear.getByTestId(`partida-corrida-${caso.partidaId}`);
-    await expect(casillaPartida).toBeEnabled();
-    await casillaPartida.check();
-    await dialogoCrear.getByTestId('confirmar-crear-corrida').click();
+    // El alta administrativa libre ya no existe: la corrida se crea desde
+    // Planeación cuando hay sugerencia de lote. Esta E2E conserva la cobertura
+    // del ciclo creando la fila con la RPC directamente.
+    const { error: errorCorrida } = await caso.admin.rpc('crear_corrida', {
+      p_orden_id: caso.ordenId,
+      p_proceso_id: procesoLaser.id,
+      p_items: [{ partida_id: caso.partidaId }],
+      p_actor_id: caso.administradorId,
+    });
+    if (errorCorrida) throw new Error(errorCorrida.message);
+    const { data: corridaCreada } = await caso.admin.from('corridas')
+      .select('id, codigo').eq('orden_id', caso.ordenId).single();
+    const { error: errorLog } = await caso.admin.from('logs').insert({
+      usuario_id: caso.administradorId,
+      nombre_usuario: caso.correoAdministrador,
+      rol: 'admin',
+      accion: 'crear_corrida',
+      modulo: 'produccion',
+      recurso_id: corridaCreada?.id ?? '',
+      detalles: { ordenId: caso.ordenId, codigo: corridaCreada?.codigo ?? null, origen: 'e2e_rpc' },
+    });
+    if (errorLog) throw new Error(errorLog.message);
+    await expect(panelCorridas.getByTestId('crear-corrida')).toHaveCount(0);
 
     await expect.poll(async () => {
       const { data } = await caso.admin.from('corridas').select('codigo').eq('orden_id', caso.ordenId).maybeSingle();

@@ -16,6 +16,11 @@ import {
   proponerPlanMultidiaAccion,
   reprogramarPartidaRecursoAccion,
 } from '@/modulos/planeacion/acciones/indice';
+import { crearLoteDesdePlaneacionAccion } from '@/modulos/planeacion/acciones/crear-lote-desde-planeacion';
+import {
+  sugerenciasLotePlaneacion,
+  type SugerenciaLotePlaneacion,
+} from '@/modulos/planeacion/utilidades/sugerencias-lote-planeacion';
 import { CalendarioPlaneacion } from '@/modulos/planeacion/componentes/calendario-planeacion';
 import {
   DialogoErrorPlaneacion,
@@ -143,6 +148,10 @@ export function OperacionPlaneacion({
 }: PropsOperacionPlaneacion) {
   const clienteConsultas = useQueryClient();
   const enrutador = useRouter();
+  const sugerenciasLote = useMemo(
+    () => sugerenciasLotePlaneacion(partidasProgramables),
+    [partidasProgramables],
+  );
   const seleccionarProgramacion = usarTiendaPlaneacion(
     (estado) => estado.seleccionarProgramacion,
   );
@@ -570,6 +579,42 @@ export function OperacionPlaneacion({
     enrutador.refresh();
   }, [enrutador]);
 
+  const crearLote = useCallback(async (sugerencia: SugerenciaLotePlaneacion): Promise<string | null> => {
+    const items: {
+      partidaId: string; metaProcesoId: string; cantidad: number;
+      fecha: string; turno: 'matutino' | 'vespertino' | 'nocturno';
+      recursoId: string; horas: number;
+    }[] = [];
+    for (const item of sugerencia.items) {
+      const partida = partidasProgramables.find((entrada) => entrada.partidaId === item.partidaId);
+      const operacion = partida?.operaciones.find((entrada) => (
+        entrada.secuencia === 1 && entrada.nombre === sugerencia.procesoNombre
+      ));
+      if (!operacion?.metaProcesoId || !operacion.recursoIdSugerido
+          || !operacion.fechaProgramadaSugerida || !operacion.horasEstimadasSugeridas) {
+        return `Faltan datos de programación para ${item.etiqueta}. Actualiza el ruteo y vuelve a intentarlo.`;
+      }
+      items.push({
+        partidaId: item.partidaId,
+        metaProcesoId: operacion.metaProcesoId,
+        cantidad: item.cantidad,
+        fecha: operacion.fechaProgramadaSugerida,
+        turno: 'matutino',
+        recursoId: operacion.recursoIdSugerido,
+        horas: operacion.horasEstimadasSugeridas,
+      });
+    }
+    const resultado = await crearLoteDesdePlaneacionAccion({
+      ordenId: sugerencia.ordenId,
+      procesoNombre: sugerencia.procesoNombre,
+      items,
+      correlationId: crypto.randomUUID(),
+    });
+    if (!resultado.exito) return resultado.error;
+    refrescarEstructuraOperacion();
+    return null;
+  }, [partidasProgramables, refrescarEstructuraOperacion]);
+
   // PLA-05: asignar una sugerencia reutiliza la RPC transaccional; PostgreSQL
   // revalida capacidad y candados aunque la vista previa dijera que cabía.
   const asignarSugerencia = useCallback(async (sugerencia: SugerenciaBolsa) => {
@@ -824,6 +869,8 @@ export function OperacionPlaneacion({
                   : undefined
               }
               preseleccion={preseleccion}
+              sugerenciasLote={sugerenciasLote}
+              onCrearLote={crearLote}
             />
             )}
             {programacionSeleccionada ? (

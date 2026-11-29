@@ -194,7 +194,7 @@ export default async function PaginaPlaneacion({
       dividirEnLotes((ordenesVigentes ?? []).map((orden) => orden.id)).map((lote) =>
         cliente
           .from('partidas_orden_produccion')
-          .select('id, orden_id, propuesta_item_id, creado_en')
+          .select('id, orden_id, propuesta_item_id, catalogo_material_id, creado_en')
           .in('orden_id', lote)
           .order('creado_en', { ascending: false }),
       ),
@@ -278,7 +278,7 @@ export default async function PaginaPlaneacion({
       dividirEnLotes(idsDesglose).map((lote) =>
         cliente
           .from('metas_proceso_partida')
-          .select('id, partida_id, secuencia, nombre')
+          .select('id, partida_id, secuencia, nombre, meta_piezas')
           .in('partida_id', lote)
           .order('secuencia', { ascending: true }),
       ),
@@ -346,10 +346,15 @@ export default async function PaginaPlaneacion({
     ]),
   );
 
-  const metasPorPartida = new Map<string, { id: string; secuencia: number; nombre: string }[]>();
+  const metasPorPartida = new Map<string, { id: string; secuencia: number; nombre: string; metaPiezas: number }[]>();
   for (const meta of metasPartidas) {
     const lista = metasPorPartida.get(meta.partida_id) ?? [];
-    lista.push({ id: meta.id, secuencia: Number(meta.secuencia), nombre: meta.nombre });
+    lista.push({
+      id: meta.id,
+      secuencia: Number(meta.secuencia),
+      nombre: meta.nombre,
+      metaPiezas: Number(meta.meta_piezas),
+    });
     metasPorPartida.set(meta.partida_id, lista);
   }
   const idsMetasCubiertas = new Set(
@@ -361,6 +366,88 @@ export default async function PaginaPlaneacion({
     admin,
     metasPartidas.map((meta) => meta.id),
   );
+  // Datos de elegibilidad para lotes: material/calibre, avance por meta y
+  // ausencia de sesión, reclamo o lote en la operación inicial.
+  const idsMateriales = [...new Set(
+    partidasVigentes
+      .map((partida) => partida.catalogo_material_id)
+      .filter((id): id is string => id !== null),
+  )];
+  const [materiales, espesores, avances, reclamosActivos, programacionesPorMeta, itemsCorrida] =
+    await Promise.all([
+      idsMateriales.length > 0
+        ? admin.from('catalogo_materiales').select('id, codigo').in('id', idsMateriales)
+        : Promise.resolve({ data: [], error: null }),
+      idsMateriales.length > 0
+        ? admin.from('catalogo_espesores').select('material_id, espesor_mm').in('material_id', idsMateriales)
+        : Promise.resolve({ data: [], error: null }),
+      metasPartidas.length > 0
+        ? admin.from('registros_avance_partida')
+            .select('meta_proceso_id, cantidad_producida')
+            .in('meta_proceso_id', metasPartidas.map((meta) => meta.id))
+        : Promise.resolve({ data: [], error: null }),
+      metasPartidas.length > 0
+        ? admin.from('reclamos_proceso_operador')
+            .select('meta_proceso_id')
+            .in('meta_proceso_id', metasPartidas.map((meta) => meta.id))
+            .eq('estado', 'activo')
+        : Promise.resolve({ data: [], error: null }),
+      metasPartidas.length > 0
+        ? admin.from('programacion_areas')
+            .select('id, meta_proceso_id')
+            .in('meta_proceso_id', metasPartidas.map((meta) => meta.id))
+        : Promise.resolve({ data: [], error: null }),
+      idsPartidasProgramables.length > 0
+        ? admin.from('corrida_items').select('partida_id, corrida_id').in('partida_id', idsPartidasProgramables)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+  for (const respuesta of [materiales, espesores, avances, reclamosActivos, programacionesPorMeta, itemsCorrida]) {
+    if (respuesta.error) throw new Error('No se pudieron cargar los datos de elegibilidad de lotes');
+  }
+  const materialPorId = new Map((materiales.data ?? []).map((fila) => [fila.id, fila]));
+  const espesoresPorMaterial = new Map<string, number>();
+  const materialesConVariosEspesores = new Set<string>();
+  for (const fila of espesores.data ?? []) {
+    if (espesoresPorMaterial.has(fila.material_id)) {
+      materialesConVariosEspesores.add(fila.material_id);
+    } else {
+      espesoresPorMaterial.set(fila.material_id, Number(fila.espesor_mm));
+    }
+  }
+  const hechoPorMeta = new Map<string, number>();
+  for (const fila of avances.data ?? []) {
+    if (!fila.meta_proceso_id) continue;
+    hechoPorMeta.set(
+      fila.meta_proceso_id,
+      (hechoPorMeta.get(fila.meta_proceso_id) ?? 0) + Number(fila.cantidad_producida ?? 0),
+    );
+  }
+  const metasReclamadas = new Set(
+    (reclamosActivos.data ?? []).map((fila) => fila.meta_proceso_id).filter((id): id is string => id !== null),
+  );
+  const idsProgramacionesMeta = (programacionesPorMeta.data ?? []).map((fila) => fila.id);
+  const metaPorProgramacion = new Map(
+    (programacionesPorMeta.data ?? []).map((fila) => [fila.id, fila.meta_proceso_id]),
+  );
+  const sesionesActivas = idsProgramacionesMeta.length > 0
+    ? await admin.from('sesiones_trabajo')
+        .select('programacion_id')
+        .in('programacion_id', idsProgramacionesMeta)
+        .in('estado_sesion', ['activa', 'pausada'])
+    : { data: [], error: null };
+  if (sesionesActivas.error) throw new Error('No se pudieron cargar las sesiones de las operaciones');
+  const metasConSesion = new Set(
+    (sesionesActivas.data ?? [])
+      .map((fila) => metaPorProgramacion.get(fila.programacion_id))
+      .filter((id): id is string => id !== null),
+  );
+  const idsCorridas = (itemsCorrida.data ?? []).map((fila) => fila.corrida_id);
+  const corridasActivas = idsCorridas.length > 0
+    ? await admin.from('corridas').select('id').in('id', idsCorridas)
+        .in('estado', ['PLANIFICADA', 'EN_PROCESO', 'PAUSADA'])
+    : { data: [], error: null };
+  if (corridasActivas.error) throw new Error('No se pudieron cargar las corridas activas');
+  const corridasActivasIds = new Set((corridasActivas.data ?? []).map((fila) => fila.id));
   const partidasConOperaciones: PartidaProgramablePlaneacion[] = partidasPreparadas.map(
     (partida) => ({
       ordenId: partida.ordenId,
@@ -386,6 +473,22 @@ export default async function PaginaPlaneacion({
               horas !== null && Number.isFinite(horas) && horas > 0 && horas <= 24 ? horas : null,
             piezasDisponibles: disponibilidadOperaciones.get(meta.id)?.disponibles ?? null,
             disponibilidadError: disponibilidadOperaciones.get(meta.id)?.error ?? true,
+            materialId: partidaOrigen?.catalogo_material_id ?? null,
+            materialCodigo: partidaOrigen?.catalogo_material_id
+              ? materialPorId.get(partidaOrigen.catalogo_material_id)?.codigo ?? null
+              : null,
+            espesorMm: partidaOrigen?.catalogo_material_id
+              && !materialesConVariosEspesores.has(partidaOrigen.catalogo_material_id)
+              ? espesoresPorMaterial.get(partidaOrigen.catalogo_material_id) ?? null
+              : null,
+            pendientePiezas: Math.max(meta.metaPiezas - (hechoPorMeta.get(meta.id) ?? 0), 0),
+            sesionActiva: metasConSesion.has(meta.id),
+            reclamada: metasReclamadas.has(meta.id),
+            loteId: (itemsCorrida.data ?? []).some((item) => (
+              item.partida_id === partida.partidaId
+              && item.corrida_id
+              && corridasActivasIds.has(item.corrida_id)
+            )) ? meta.id : null,
           };
         },
       ),

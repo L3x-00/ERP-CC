@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/compartido/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/compartido/componentes/ui/dialog';
-import { Input, Select } from '@/compartido/componentes/ui/input';
+import { Input } from '@/compartido/componentes/ui/input';
 import { EstadoVacio } from '@/compartido/componentes/retroalimentacion/estado-vacio';
 import { Skeleton } from '@/compartido/componentes/retroalimentacion/skeleton';
 import { BadgeEstado } from '@/compartido/componentes/diseno/badge-estado';
@@ -15,7 +15,7 @@ import type { VerificacionInicio } from '@/modulos/produccion/tipos/indice';
 import type { OrdenTableroProduccion } from '@/modulos/produccion/servicios/indice';
 import type { CatalogosPiso } from '@/modulos/produccion/acciones/consultas-b6';
 
-import { crearCorridaAccion, iniciarCorridaAccion, completarCorridaAccion, cancelarCorridaAccion } from '../acciones/indice';
+import { iniciarCorridaAccion, completarCorridaAccion, cancelarCorridaAccion } from '../acciones/indice';
 import { obtenerCorridasOrdenAccion } from '../acciones/consultas-b6';
 import { DialogoChecklistInicio } from './dialogo-checklist-inicio';
 import { CLAVE_CORRIDAS_ORDEN } from './claves-consulta';
@@ -40,10 +40,6 @@ export function PanelCorridasProduccion({
   onOperarCorrida: () => void;
 }) {
   const clienteConsultas = useQueryClient();
-  const [dialogoCrear, setDialogoCrear] = useState(false);
-  const [procesoId, setProcesoId] = useState('');
-  const [partidasMarcadas, setPartidasMarcadas] = useState<Record<string, boolean>>({});
-  const [cantidades, setCantidades] = useState<Record<string, string>>({});
   const [checklistCorrida, setChecklistCorrida] = useState<string | null>(null);
   const [cancelar, setCancelar] = useState<string | null>(null);
   const [motivoCancelar, setMotivoCancelar] = useState('');
@@ -63,91 +59,6 @@ export function PanelCorridasProduccion({
     enabled: orden !== null,
   });
   const corridas = consulta.data ?? [];
-
-  const procesoSeleccionado = catalogos?.procesos.find((proceso) => proceso.id === procesoId)
-    ?? catalogos?.procesos[0]
-    ?? null;
-
-  const partidasCompatibles = useMemo(() => orden?.partidas.map((partida) => {
-    const pendiente = Math.max(0, Number(partida.cantidadSolicitada) - Number(partida.cantidadProducida));
-    const compatible = !procesoSeleccionado
-      ? false
-      : !partida.procesos || partida.procesos.length === 0
-        || partida.procesos.some((valor) => {
-          const texto = valor.trim().toLowerCase();
-          return texto === procesoSeleccionado.nombre.trim().toLowerCase()
-            || texto === procesoSeleccionado.codigo.trim().toLowerCase();
-        });
-    return { partida, pendiente, compatible };
-  }) ?? [], [orden, procesoSeleccionado]);
-
-  function alternarPartida(partidaId: string): void {
-    const marcada = partidasMarcadas[partidaId] === true;
-    if (!marcada) {
-      const compatible = partidasCompatibles.find(({ partida }) => partida.id === partidaId);
-      if (compatible) {
-        setCantidades((actuales) => ({ ...actuales, [partidaId]: String(compatible.pendiente) }));
-      }
-    }
-    setPartidasMarcadas((previas) => ({ ...previas, [partidaId]: !marcada }));
-  }
-
-  const totalLote = partidasCompatibles.reduce((suma, { partida, pendiente }) => {
-    if (partidasMarcadas[partida.id] !== true) return suma;
-    const capturada = Number(cantidades[partida.id] ?? String(pendiente));
-    return Number.isFinite(capturada) && capturada > 0 ? suma + capturada : suma;
-  }, 0);
-
-  async function crearCorrida(): Promise<void> {
-
-    if (procesando || !orden || !procesoSeleccionado) return;
-    const seleccionadas = partidasCompatibles
-      .filter(({ partida, compatible, pendiente }) =>
-        compatible && pendiente > 0 && partidasMarcadas[partida.id] === true);
-    if (seleccionadas.length === 0) {
-      setMensaje({ texto: 'Selecciona al menos una partida compatible con pendiente', tipo: 'error' });
-      return;
-    }
-    const items = seleccionadas.map(({ partida, pendiente }) => ({
-      partidaId: partida.id,
-      cantidad: Number(cantidades[partida.id] ?? String(pendiente)),
-      pendiente,
-    }));
-    if (items.some((item) => !Number.isFinite(item.cantidad) || item.cantidad <= 0 || item.cantidad > item.pendiente)) {
-      setMensaje({
-        texto: 'Revisa las cantidades: cada una debe ser mayor a cero y no superar lo pendiente de su ítem.',
-        tipo: 'error',
-      });
-      return;
-    }
-    setProcesando(true);
-    setDialogoCrear(false);
-
-    try {
-      const resultado = await crearCorridaAccion({
-        ordenId: orden.id,
-        procesoId: procesoSeleccionado.id,
-        items: items.map(({ partidaId, cantidad }) => ({ partidaId, cantidad })),
-      });
-
-      if (!resultado.exito) {
-        setMensaje({ texto: resultado.error, tipo: 'error' });
-        return;
-      }
-
-      setMensaje({ texto: 'Corrida creada correctamente', tipo: 'estado' });
-      setPartidasMarcadas({});
-      setCantidades({});
-
-      await clienteConsultas.invalidateQueries({
-        queryKey: CLAVE_CORRIDAS_ORDEN,
-      });
-    } catch {
-      setMensaje({ texto: 'No se pudo crear la corrida. Comprueba el resultado antes de volver a intentarlo.', tipo: 'error' });
-    } finally {
-      setProcesando(false);
-    }
-  }
 
   async function confirmarInicioCorrida(verificacion: VerificacionInicio): Promise<{ exito: true } | { exito: false; error: string }> {
     if (!checklistCorrida) return { exito: false, error: 'Corrida inválida' };
@@ -202,15 +113,6 @@ export function PanelCorridasProduccion({
     <section className="rounded-lg border border-borde bg-superficie p-4" data-testid="panel-corridas">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-texto-primario">Corridas</h2>
-        <Button
-          type="button"
-          tamano="sm"
-          disabled={procesando || !orden || !catalogos || catalogos.procesos.length === 0}
-          onClick={() => { setMensaje(null); setDialogoCrear(true); }}
-          data-testid="crear-corrida"
-        >
-          Nueva corrida
-        </Button>
       </div>
 
       {!orden && <p className="mt-2 text-sm text-texto-secundario">Selecciona una orden del Kanban.</p>}
@@ -313,88 +215,6 @@ export function PanelCorridasProduccion({
           ))}
         </ul>
       )}
-
-      <Dialog open={dialogoCrear} onOpenChange={(valor) => !procesando && setDialogoCrear(valor)}>
-        <DialogContent aria-label="Nueva corrida" data-testid="dialogo-crear-corrida">
-          <DialogHeader>
-            <DialogTitle>Nueva corrida</DialogTitle>
-            <DialogDescription>
-              Se agrupan ítems de una misma orden con el mismo material, calibre y proceso inicial.
-              Ajusta la cantidad de cada ítem si no quieres procesar todo lo pendiente.
-            </DialogDescription>
-          </DialogHeader>
-          <label className="grid gap-1 text-sm font-medium" htmlFor="corrida-proceso">
-            Proceso
-            <Select
-              id="corrida-proceso"
-              data-testid="proceso-corrida"
-              value={procesoSeleccionado?.id ?? ''}
-              onChange={(evento) => { setProcesoId(evento.target.value); setPartidasMarcadas({}); setCantidades({}); }}
-            >
-              {(catalogos?.procesos ?? []).map((proceso) => (
-                <option key={proceso.id} value={proceso.id}>{proceso.nombre} · {proceso.prefijoCorrida}</option>
-              ))}
-            </Select>
-          </label>
-          <fieldset className="grid gap-1 rounded-md border border-borde p-2">
-            <legend className="px-1 text-sm font-medium">Partidas (cantidad pendiente)</legend>
-            {partidasCompatibles.length === 0 && (
-              <p className="text-sm text-texto-secundario">La orden no tiene partidas.</p>
-            )}
-            {partidasCompatibles.map(({ partida, pendiente, compatible }) => (
-              <div key={partida.id} className="flex flex-col gap-1">
-                <label
-                  className="flex items-center justify-between gap-2 text-sm"
-                  htmlFor={`corrida-partida-${partida.id}`}
-                >
-                  <span className="flex items-center gap-2">
-                    <input
-                      id={`corrida-partida-${partida.id}`}
-                      data-testid={`partida-corrida-${partida.id}`}
-                      type="checkbox"
-                      disabled={!compatible || pendiente <= 0}
-                      checked={partidasMarcadas[partida.id] === true}
-                      onChange={() => alternarPartida(partida.id)}
-                    />
-                    {partida.codigoPieza}
-                  </span>
-                  <span className="text-xs text-texto-secundario">
-                    {pendiente > 0 ? `${formatearNumero(pendiente, 0)} pend` : 'sin pendiente'}
-                    {!compatible ? ' · incompatible con el proceso' : ''}
-                  </span>
-                </label>
-                {partidasMarcadas[partida.id] === true ? (
-                  <Input
-                    className="h-9"
-                    type="number"
-                    min="1"
-                    max={pendiente}
-                    step="1"
-                    aria-label={`Piezas de ${partida.codigoPieza}`}
-                    data-testid={`cantidad-corrida-${partida.id}`}
-                    value={cantidades[partida.id] ?? String(pendiente)}
-                    onChange={(evento) => setCantidades((actuales) => ({
-                      ...actuales,
-                      [partida.id]: evento.target.value,
-                    }))}
-                  />
-                ) : null}
-              </div>
-            ))}
-          </fieldset>
-          <p data-testid="total-lote" className="text-sm font-medium">
-            Total de piezas del lote: {formatearNumero(totalLote, 0)}
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variante="contorno" disabled={procesando} onClick={() => setDialogoCrear(false)}>
-              Cerrar
-            </Button>
-            <Button type="button" disabled={procesando} data-testid="confirmar-crear-corrida" onClick={() => void crearCorrida()}>
-              {procesando ? 'Creando…' : 'Crear Lote'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <DialogoChecklistInicio
         abierto={checklistCorrida !== null}
