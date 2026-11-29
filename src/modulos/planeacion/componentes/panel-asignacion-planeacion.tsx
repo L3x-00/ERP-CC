@@ -182,11 +182,21 @@ export interface PropsPanelAsignacionPlaneacion {
 
 const MENSAJE_ERROR_GENERICO = 'No se pudo guardar la programación';
 
-/** C9.0: preselecciona la primera operación pendiente del ruteo (o la primera). */
+/** Una operación posterior solo es elegible si el previo produjo piezas. */
+function sinPiezasPrevias(operacion: OperacionProgramablePartida): boolean {
+  if (operacion.secuencia <= 1) return false;
+  if (operacion.disponibilidadError) return true;
+  return (operacion.piezasDisponibles ?? 0) <= 0;
+}
+
+/** C9.0: preselecciona la primera operación pendiente y elegible del ruteo. */
 function operacionInicial(partida?: PartidaProgramablePlaneacion): string {
   const operaciones = partida?.operaciones ?? [];
-  const pendiente = operaciones.find((operacion) => !operacion.programada);
-  return (pendiente ?? operaciones[0])?.metaProcesoId ?? '';
+  const pendiente = operaciones.find(
+    (operacion) => !operacion.programada && !sinPiezasPrevias(operacion),
+  );
+  return (pendiente ?? operaciones.find((operacion) => !operacion.programada)
+    ?? operaciones[0])?.metaProcesoId ?? '';
 }
 
 /**
@@ -425,6 +435,14 @@ export function PanelAsignacionPlaneacion({
     setHorasEstimadas(horasSugeridas !== null ? String(horasSugeridas) : '');
     limpiarEstadoBuscador();
   }
+
+  // Las horas vienen del ruteo (alta) o de la fila guardada (reprogramación).
+  // Solo se capturan a mano cuando no hay duración válida: es la única vía en
+  // partidas heredadas o con ruteo sin horas por operación.
+  const horasSugeridasValidas = horasRuteoValidas(operacionElegida?.horasEstimadasSugeridas);
+  const horasFijas = programacion
+    ? horasRuteoValidas(programacion.horasEstimadas) !== null
+    : horasSugeridasValidas !== null;
 
   const recursoSugeridoActual = recursoSugeridoParaOperacion(operacionElegida);
   const recursoSeleccionado = recursosActivos.find((recurso) => recurso.id === recursoId) ?? null;
@@ -967,12 +985,25 @@ export function PanelAsignacionPlaneacion({
                 }}
               >
                 <option value="">Selecciona una operación</option>
-                {operacionesDePartida.map((operacion) => (
-                  <option key={operacion.metaProcesoId} value={operacion.metaProcesoId}>
-                    {operacion.secuencia} · {operacion.nombre}
-                    {operacion.programada ? ' (ya programada)' : ''}
-                  </option>
-                ))}
+                {operacionesDePartida.map((operacion) => {
+                  // C22: una solicitud del operador identifica su operación y se
+                  // respeta; en los demás casos se bloquea sin piezas previas.
+                  const solicitada = preseleccion?.metaProcesoId === operacion.metaProcesoId;
+                  const bloqueada = !solicitada && sinPiezasPrevias(operacion);
+                  return (
+                    <option
+                      key={operacion.metaProcesoId}
+                      value={operacion.metaProcesoId}
+                      disabled={bloqueada}
+                    >
+                      {operacion.secuencia} · {operacion.nombre}
+                      {operacion.programada ? ' (ya programada)' : ''}
+                      {bloqueada ? ` (sin piezas de ${operacionesDePartida
+                        .find((actual) => actual.secuencia === operacion.secuencia - 1)?.nombre
+                        ?? 'la operación anterior'})` : ''}
+                    </option>
+                  );
+                })}
               </Select>
             </div>
           ) : (
@@ -1150,16 +1181,31 @@ export function PanelAsignacionPlaneacion({
 
         <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor="planeacion-horas">Horas estimadas</Label>
-          <Input
-            id="planeacion-horas"
-            type="number"
-            min="0.25"
-            max="24"
-            step="0.25"
-            inputMode="decimal"
-            value={horasEstimadas}
-            onChange={(evento) => setHorasEstimadas(evento.target.value)}
-          />
+          {horasFijas ? (
+            <p
+              id="planeacion-horas"
+              data-testid="planeacion-horas-fijas"
+              className="rounded-sm border border-borde bg-superficie-2 px-3 py-2 text-sm"
+            >
+              {horasEstimadas} h <span className="text-texto-tenue">(capturadas en el ruteo)</span>
+            </p>
+          ) : (
+            <>
+              <Input
+                id="planeacion-horas"
+                type="number"
+                min="0.25"
+                max="24"
+                step="0.25"
+                inputMode="decimal"
+                value={horasEstimadas}
+                onChange={(evento) => setHorasEstimadas(evento.target.value)}
+              />
+              <span className="text-[11px] text-advertencia-texto">
+                El ruteo no tiene duración por operación: captura las horas de esta operación.
+              </span>
+            </>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-1">
@@ -1192,33 +1238,38 @@ export function PanelAsignacionPlaneacion({
               onChange={(evento) => setOrdenPrioridad(evento.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="planeacion-partida">Partida</Label>
-            <Select
-              id="planeacion-partida"
-              value={partidaId}
-              onChange={(evento) => {
-                const nuevaPartidaId = evento.target.value;
-                setPartidaId(nuevaPartidaId);
-                const partidaElegida = partidasProgramables.find(
-                  (partida) => partida.partidaId === nuevaPartidaId,
-                );
-                const operacionInicialId = operacionInicial(partidaElegida);
-                setOperacionId(operacionInicialId);
-                setSecuencia(String(partidaElegida?.secuenciaSugerida ?? 1));
-                aplicarSugerenciasOperacion(
-                  partidaElegida?.operaciones.find(
-                    (operacion) => operacion.metaProcesoId === operacionInicialId,
-                  ),
-                );
-              }}
-            >
-              <option value="">Selecciona una partida</option>
-              {partidasProgramables.map((partida) => (
-                <option key={partida.partidaId} value={partida.partidaId}>{partida.etiqueta}</option>
-              ))}
-            </Select>
-          </div>
+          {/* El alta genérica no trae preselección: es el único caso en que
+              elegir partida tiene sentido. Compromisos, bolsa y reprogramación
+              ya vienen con la partida y no deben repetir el dato. */}
+          {!programacion && !preseleccion ? (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="planeacion-partida">Partida</Label>
+              <Select
+                id="planeacion-partida"
+                value={partidaId}
+                onChange={(evento) => {
+                  const nuevaPartidaId = evento.target.value;
+                  setPartidaId(nuevaPartidaId);
+                  const partidaElegida = partidasProgramables.find(
+                    (partida) => partida.partidaId === nuevaPartidaId,
+                  );
+                  const operacionInicialId = operacionInicial(partidaElegida);
+                  setOperacionId(operacionInicialId);
+                  setSecuencia(String(partidaElegida?.secuenciaSugerida ?? 1));
+                  aplicarSugerenciasOperacion(
+                    partidaElegida?.operaciones.find(
+                      (operacion) => operacion.metaProcesoId === operacionInicialId,
+                    ),
+                  );
+                }}
+              >
+                <option value="">Selecciona una partida</option>
+                {partidasProgramables.map((partida) => (
+                  <option key={partida.partidaId} value={partida.partidaId}>{partida.etiqueta}</option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
         </details>
       </div>
 

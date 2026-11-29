@@ -80,6 +80,12 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | En O-1126_17 se reasignó IT01 a alex, pero la orden no aparecía en su panel ni en Bandeja | La reasignación solo cambiaba `operador_asignado_id` y cerraba reclamos; no creaba reserva. El panel y el Kanban se alimentan de reclamos/programaciones, no del responsable. Además la RPC cerraba **todos** los reclamos activos de la partida, rompiendo CRIT-2 | La reasignación crea una reserva para el operador elegido en la primera operación pendiente, cerrando solo el reclamo del responsable anterior en esa operación (y el heredado sin meta). La reserva se vincula a la programación existente y lleva la correlación de la reasignación. Un historial de correlaciones hace idempotente cualquier replay, incluso tras A→B→C. Una orden en borrador con esa reserva pasa a Bandeja; sin ella conserva Aprobada. `reasignada_en` no se borra: es auditoría. Bitácora y evento se escriben en la misma transacción |
 
+## 14. El modal de programación permitía saltarse el ruteo
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| En O-1126_17 se podía elegir DOB antes de CORTE LASER, cambiar horas ya capturadas y volver a elegir la partida | El selector de operaciones listaba todas las metas sin filtrar por piezas previas; la regla de disponibilidad solo se aplicaba al guardar y fallaba abierta; el formulario conservaba campos libres del alta por partida anterior a C9.0 | El selector deshabilita operaciones posteriores sin piezas del previo, con el nombre real de la operación anterior; una operación pedida por el operador (C22) se respeta. La disponibilidad se consulta con `service_role` y se pasa al formulario; si falla, se bloquea. Horas son fijas cuando hay duración válida y solo se capturan si el ruteo no la tiene. El selector de partida aparece únicamente en el alta genérica sin preselección |
+
 ## Regla de diseño acordada para este ajuste
 
 - En **Aprobada** la orden sigue visible con sus ítems; el ítem agrupado muestra «En lote X» y un enlace **«Ver lote»** que abre el modal del lote.
