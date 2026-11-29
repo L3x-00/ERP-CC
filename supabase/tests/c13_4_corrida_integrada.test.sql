@@ -62,7 +62,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-0000000f0112', '00000000-0000-4000-8000-0000000f0107',
   '00000000-0000-4000-8000-0000000f0108', '00000000-0000-4000-8000-0000000f0111',
-  current_date, 'matutino', 2, 1, 'en_proceso'
+  (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1, 'en_proceso'
 );
 INSERT INTO public.corridas (
   id, orden_id, codigo, proceso_id, estado, cantidad_planificada, creado_por

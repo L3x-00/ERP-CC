@@ -35,7 +35,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-0000000a2050', '00000000-0000-4000-8000-0000000a2020',
   '00000000-0000-4000-8000-0000000a2030', '00000000-0000-4000-8000-0000000a2040',
-  1, 'bloqueada', current_date, 'matutino', 4
+  1, 'bloqueada', (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 4
 );
 INSERT INTO public.sesiones_trabajo (
   id, orden_id, partida_id, programacion_id, operador_id, estado_sesion, fecha_fin,

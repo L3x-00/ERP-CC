@@ -40,10 +40,10 @@ INSERT INTO public.programacion_areas (id, orden_id, partida_id, recurso_id, sec
   fecha_programada, turno, horas_estimadas, meta_proceso_id)
 VALUES
  ('00000000-0000-4000-8000-0000c31a1109','00000000-0000-4000-8000-0000c31a1106','00000000-0000-4000-8000-0000c31a1107',
-  '00000000-0000-4000-8000-0000c31a1108',1,'en_proceso',current_date,'matutino',1.5,
+  '00000000-0000-4000-8000-0000c31a1108',1,'en_proceso',(now() AT TIME ZONE 'America/Tijuana')::date,'matutino',1.5,
   (SELECT id FROM metas_proceso_partida WHERE partida_id='00000000-0000-4000-8000-0000c31a1107' AND secuencia=1)),
  ('00000000-0000-4000-8000-0000c31a110a','00000000-0000-4000-8000-0000c31a1106','00000000-0000-4000-8000-0000c31a1107',
-  '00000000-0000-4000-8000-0000c31a1108',2,'programada',current_date,'matutino',1.5,
+  '00000000-0000-4000-8000-0000c31a1108',2,'programada',(now() AT TIME ZONE 'America/Tijuana')::date,'matutino',1.5,
   (SELECT id FROM metas_proceso_partida WHERE partida_id='00000000-0000-4000-8000-0000c31a1107' AND secuencia=2));
 
 INSERT INTO public.corridas (id, orden_id, codigo, proceso_id, estado, cantidad_planificada, creado_por)
