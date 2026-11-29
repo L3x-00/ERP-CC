@@ -4,6 +4,13 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { prepararSuiteSupabaseLocal } from '../utilidades/entorno-supabase';
 
+/** Fecha de negocio: la jornada se calcula en America/Tijuana, no en UTC. */
+function fechaNegocio(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Tijuana', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+}
+
 // B2: contratos reales de PostgREST para AUD-01, AUD-02 y AUD-04.
 const { describir: suite, crearClienteServicio } = prepararSuiteSupabaseLocal(
   'B2 producción y calidad',
@@ -105,12 +112,12 @@ suite('B2: producción, retrabajo y calidad', () => {
     const programaciones = await admin.from('programacion_areas').insert([
       {
         orden_id: ordenId, partida_id: partidaConMaterial, recurso_id: recursoUno,
-        fecha_programada: new Date().toISOString().slice(0, 10), turno: 'matutino',
+        fecha_programada: fechaNegocio(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       },
       {
         orden_id: ordenId, partida_id: partidaSinMaterial, recurso_id: recursoDos,
-        fecha_programada: new Date().toISOString().slice(0, 10), turno: 'matutino',
+        fecha_programada: fechaNegocio(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       },
     ]).select('id, partida_id');

@@ -38,13 +38,13 @@ INSERT INTO public.programacion_areas (
 ) VALUES
   ('00000000-0000-4000-8000-0000000c14b6', '00000000-0000-4000-8000-0000000c14b3',
    '00000000-0000-4000-8000-0000000c14b4', '00000000-0000-4000-8000-0000000c14b5',
-   current_date, 'matutino', 2, 1,
+   (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1,
    (SELECT id FROM public.metas_proceso_partida
     WHERE partida_id = '00000000-0000-4000-8000-0000000c14b4' AND nombre = 'Corte laser'),
    'programada'),
   ('00000000-0000-4000-8000-0000000c14b7', '00000000-0000-4000-8000-0000000c14b3',
    '00000000-0000-4000-8000-0000000c14b4', '00000000-0000-4000-8000-0000000c14b5',
-   current_date, 'matutino', 2, 1,
+   (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1,
    (SELECT id FROM public.metas_proceso_partida
     WHERE partida_id = '00000000-0000-4000-8000-0000000c14b4' AND nombre = 'DOBLADO_CNC'),
    'en_proceso');
