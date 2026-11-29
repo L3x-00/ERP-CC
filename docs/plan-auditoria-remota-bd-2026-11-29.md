@@ -83,3 +83,11 @@ CRIT-2, P6/P7, P10, lotes de 2+ ítems y flujos de PR #345–#355. DB-01 no camb
 - Huella verificada antes del INSERT: 2 tablas nuevas con RLS y columna `reasignacion_correlation_id`; md5 normalizado (sin comentarios ni espacios) de las **5** RPC implicadas idéntico en local y remoto; índice `idx_reclamos_reasignacion_correlation`, comentarios, constraints y DML de `20261128130000` verificados por el revisor adversarial.
 - Quedan **10 migraciones pendientes en remoto** (`20261129230000`…`20261129232000`), que son los PR #360/#361/#362 y deben aplicarse por el PO. `supabase db push --linked --dry-run` no pudo ejecutarse: falta `SUPABASE_DB_PASSWORD` para conexión directa 5432.
 - Rollback: `DELETE FROM supabase_migrations.schema_migrations WHERE version BETWEEN '20261128100000' AND '20261128150000'` (solo si se decide revertir el registro).
+
+## 7. Aplicación remota y sincronización final (2026-11-29)
+
+- El PO autorizó aplicar en remoto todas las migraciones pendientes. `supabase db push --linked` sigue sin conexión directa (falta `SUPABASE_DB_PASSWORD`), así que se aplicó cada archivo con `supabase db query --linked --file`, que sí funciona.
+- Orden aplicado: 8 migraciones DB-01 (una sentencia `CREATE INDEX CONCURRENTLY` por archivo), DB-02 (13 `VALIDATE CONSTRAINT` con guardas) y DB-03 (`REVOKE ALL` + re-otorgamiento de columnas y defaults). Después se registraron las 10 versiones en `supabase_migrations` con su `name` y `statements='{}'`.
+- Verificación remota: 8 índices `idx_db01_*` con `indisvalid=true`; 0 constraints `NOT VALID`; 0 privilegios peligrosos para `anon`/`authenticated`; `SELECT` de `authenticated` en las mismas 4 tablas; 8 columnas de `usuarios` con SELECT y `pin_operador` sin él.
+- Ledger: local 293 / remoto 293, con el **mismo conjunto de versiones** (sin diferencias en ningún sentido). Catálogo comparado 14/14 métricas iguales; FKs sin índice líder bajaron de 142 a 134 en ambos entornos.
+- Rollback de los INSERT de ledger: `DELETE FROM supabase_migrations.schema_migrations WHERE version >= '20261129230000'`. Los cambios de esquema no se revierten automáticamente.
