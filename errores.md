@@ -116,3 +116,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | Restores o importaciones masivas pueden introducir inconsistencias sin detección; un reporte financiero confía en MXN con tipo de cambio 1 | Los constraints seguían NOT VALID aunque no había violaciones en local ni en remoto. El review adversarial detectó que una consulta «natural» no cubría horas_estimadas<=0, motivos vacíos/cortos ni URLs con espacio final | DB-02 valida los 13 con guarda DO previa y row_security=off. No hay rollback a NOT VALID en PG17: revertir exige DROP+ADD ... NOT VALID con ACCESS EXCLUSIVE. Re-validar tras Fase 2/3 |
+
+## 19. Privilegios peligrosos heredados y ACLs divergentes
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| anon/authenticated podían TRUNCATE/REFERENCES/TRIGGER/MAINTAIN en 10 tablas y el remoto tenía además INSERT/UPDATE/DELETE y SELECT en 5 tablas más | Los grants por defecto de `postgres` y `supabase_admin` en `public` heredaban `Dxtm`/`arwdDxtm`; RLS no cubre TRUNCATE ni REFERENCES | DB-03 hace `REVOKE ALL` en 10 tablas y re-otorga SELECT solo a las 4 que lo necesitan; en `usuarios` re-otorga 8 columnas (nunca `pin_operador`). Revocar ALL de tabla elimina también privilegios por columna: verificar con `column_privileges`. Los defaults de `supabase_admin` requieren membership y se omiten si el rol no la tiene; queda registrado para el PO |
