@@ -122,3 +122,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | anon/authenticated podían TRUNCATE/REFERENCES/TRIGGER/MAINTAIN en 10 tablas y el remoto tenía además INSERT/UPDATE/DELETE y SELECT en 5 tablas más | Los grants por defecto de `postgres` y `supabase_admin` en `public` heredaban `Dxtm`/`arwdDxtm`; RLS no cubre TRUNCATE ni REFERENCES | DB-03 hace `REVOKE ALL` en 10 tablas y re-otorga SELECT solo a las 4 que lo necesitan; en `usuarios` re-otorga 8 columnas (nunca `pin_operador`). Revocar ALL de tabla elimina también privilegios por columna: verificar con `column_privileges`. Los defaults de `supabase_admin` requieren membership y se omiten si el rol no la tiene; queda registrado para el PO |
+
+## 20. Ledger remoto desincronizado sin deriva de esquema
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| `supabase_migrations` remoto tenía 277 filas y local 283; las 6 últimas del 28/11 parecían pendientes | El PO había aplicado las migraciones por otro medio y el historial no se registró; objetos, funciones, índices y DML ya existían en remoto | No re-ejecutar migraciones: verificar huella y registrar con `migration repair --status applied` o INSERT controlado vía `db query --linked`. Nunca marcar como aplicadas las migraciones de PRs aún no desplegados |
