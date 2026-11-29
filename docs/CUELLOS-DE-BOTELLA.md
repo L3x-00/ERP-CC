@@ -1,6 +1,6 @@
 # Cuellos de botella — errores que no se deben repetir
 
-Lectura obligatoria para todo agente de IA (Codex, Claude Code u otro) antes de implementar, depurar CI o aplicar migraciones. Cada entrada es un caso real que costó horas o ciclos de CI entre el 2026-10-06 y el 2026-10-09. Si aparece un caso nuevo, agregarlo aquí con síntoma, causa y regla.
+Lectura obligatoria para todo agente de IA antes de implementar, depurar CI o aplicar migraciones. Cada entrada es un caso real que costó horas o ciclos de CI entre el 2026-10-06 y el 2026-10-09. Si aparece un caso nuevo, agregarlo aquí con síntoma, causa y regla.
 
 ## 0. Regla de codificación de texto
 
