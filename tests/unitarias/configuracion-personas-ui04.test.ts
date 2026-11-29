@@ -206,10 +206,12 @@ describe('PestanaUsuarios — alta de usuario en modal', () => {
 });
 
 describe('PestanaOperadores — alta y retiro en modal (UI-04)', () => {
-  it('avisa que los PIN anteriores deben reemitirse', () => {
+  it('ya no muestra el aviso de reemitir PIN antiguos', () => {
+    // El aviso se retiró cuando todos los PIN quedaron en 6 dígitos; mantenerlo
+    // era ruido permanente. La prueba fija esa decisión.
     envolver(createElement(PestanaOperadores, { operadores: OPERADORES, onCambio: vi.fn(), onIrAAreas: vi.fn() }));
 
-    expect(screen.getByTestId('aviso-pin-seis-digitos').textContent).toContain('6 dígitos');
+    expect(screen.queryByTestId('aviso-pin-seis-digitos')).toBeNull();
   });
 
   it('abre el alta en modal y crea el operador con PIN', async () => {
