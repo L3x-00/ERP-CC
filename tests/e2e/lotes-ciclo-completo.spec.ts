@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { expect, test } from '@playwright/test';
 import type { Database } from '@/compartido/tipos/supabase';
+import { diaDeJornada } from './utilidades/dias';
 
 test.skip(
   process.env.E2E_HABILITAR_PRUEBAS_REMOTAS !== 'si',
@@ -276,6 +277,11 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
 
     await expect(page.getByTestId('dialogo-detalle-lote')).toBeVisible();
     await expect(page.getByTestId('item-lote-' + contexto.partidaIds[0])).toBeVisible();
+    // Día laboral explícito: en fin de semana el día de hoy no admite el inicio.
+    await page
+      .getByTestId('dialogo-detalle-lote')
+      .getByLabel('Día de la jornada')
+      .fill(diaDeJornada());
     await page.getByTestId('iniciar-corrida-lote').click();
 
     const checklist = page.getByTestId('checklist-inicio');

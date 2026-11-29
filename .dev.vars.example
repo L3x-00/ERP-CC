@@ -1,0 +1,20 @@
+# Plantilla versionable de variables para Cloudflare Workers.
+# Copiar como `.dev.vars` (ignorado por git) y rellenar los valores reales.
+# En producción, los valores marcados como secreto van con
+# `npx wrangler secret put <NOMBRE>`.
+
+NEXT_PUBLIC_SUPABASE_URL=""
+NEXT_PUBLIC_SUPABASE_ANON_KEY=""
+SUPABASE_SERVICE_ROLE_KEY=""
+
+SECRETO_SESION_OPERADOR=""
+
+NEXT_PUBLIC_SITIO_URL="http://localhost:8787"
+
+OPENROUTER_API_KEY=""
+OPENROUTER_MODEL="google/gemma-4-26b-a4b-it:free"
+
+BREVO_API_KEY=""
+CORREO_REMITENTE=""
+CORREO_REMITENTE_NOMBRE="ORCA MFG ERP"
+BREVO_WEBHOOK_TOKEN=""

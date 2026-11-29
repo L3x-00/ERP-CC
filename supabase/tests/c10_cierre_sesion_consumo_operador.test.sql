@@ -4,6 +4,18 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 SELECT plan(10);
 
+-- CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado, así que un cierre
+-- anclado a `now()` exige autorización de horas extra si CI corre en fin de
+-- semana. Se ancla la sesión al último día laboral (L-V) y se declara su fin.
+CREATE TEMP TABLE ancla_prueba AS
+SELECT
+  (now() AT TIME ZONE 'America/Tijuana')::date
+    - CASE extract(isodow FROM (now() AT TIME ZONE 'America/Tijuana'))::int
+        WHEN 6 THEN 1
+        WHEN 7 THEN 2
+        ELSE 0
+      END AS dia;
+
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-00000000c701', 'c70-operador@prueba.local'),
   ('00000000-0000-4000-8000-00000000c702', 'c70-admin@prueba.local');
@@ -57,7 +69,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-00000000c709', '00000000-0000-4000-8000-00000000c706',
   '00000000-0000-4000-8000-00000000c707', '00000000-0000-4000-8000-00000000c708',
-  (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1, 'en_proceso'
+  (SELECT dia FROM ancla_prueba), 'matutino', 2, 1, 'en_proceso'
 );
 INSERT INTO public.sesiones_trabajo (
   id, orden_id, partida_id, programacion_id, operador_id, fecha_inicio

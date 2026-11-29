@@ -226,9 +226,18 @@ export const esquemaMotivoPropuesta = z
   .object({ revisionId: uuid, motivo, actualizadoEn })
   .strict();
 
-/** Generación/regeneración del PDF de una revisión lista para enviar. */
+/**
+ * Generación/regeneración del PDF de una revisión lista para enviar.
+ *
+ * Sin `contenidoPdf` la acción devuelve el documento a imprimir; con él, recibe
+ * los bytes compuestos en el navegador (Cloudflare Workers no puede compilar el
+ * WASM que `@react-pdf/layout` necesita para maquetar).
+ */
 export const esquemaGenerarPdfRevision = z
-  .object({ revisionId: uuid })
+  .object({
+    revisionId: uuid,
+    contenidoPdf: z.string().trim().min(1).max(4_000_000).optional(),
+  })
   .strict();
 
 /** Envío atómico de la revisión (congela en SENT). */

@@ -1,7 +1,17 @@
+# OpenNext copia node_modules dentro de .open-next y esbuild no puede leer los
+# symlinks de pnpm en Windows («Access is denied» al leer react/styled-jsx).
+# Con el layout plano el build de Cloudflare funciona igual en Windows y Linux.
+nodeLinker: hoisted
+
 allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - '@cloudflare/workers-utils@0.59.0'
+  - miniflare@5.20261127.1-beta
+  - wrangler@4.169.1
 overrides:
   brace-expansion@1.1.15: 1.1.18
   js-yaml@4.3.0: 4.3.2

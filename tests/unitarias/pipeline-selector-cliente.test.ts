@@ -322,6 +322,48 @@ describe('FormularioProspecto con selector de cliente (RFQ-02/03)', () => {
     expect(screen.getByRole('dialog')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Cambiar cliente' })).toBeNull();
   });
+
+  it('un dato único duplicado ofrece seleccionar el cliente existente', async () => {
+    crearClienteMock.mockResolvedValue({
+      exito: false,
+      codigo: 'correo',
+      error:
+        'El correo ana@metanor.mx ya está registrado en el cliente CLI-0001 · Metales del Norte SA de CV.',
+      conflicto: {
+        campo: 'correo',
+        cliente: {
+          id: CLIENTE_ID,
+          folio: 'CLI-0001',
+          razonSocial: 'Metales del Norte SA de CV',
+          nombreComercial: 'Metanor',
+          rfc: 'MNO120101AB1',
+          contacto: 'Ana Pérez',
+          correo: 'ana@metanor.mx',
+          telefono: '664 000 0000',
+          condicionesPago: '30_dias',
+          estado: 'activo',
+        },
+      },
+    });
+    renderizarFormulario();
+
+    fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Urge cotizar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo cliente' }));
+    fireEvent.change(await screen.findByLabelText(/Razón social/), {
+      target: { value: 'Otra empresa' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Crear y usar en la RFQ' }));
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toContain('El correo ana@metanor.mx ya está registrado');
+    fireEvent.click(screen.getByRole('button', { name: 'Seleccionar este cliente' }));
+
+    // El cliente existente queda ligado a la RFQ, sin crear un duplicado…
+    expect(await screen.findByRole('button', { name: 'Cambiar cliente' })).toBeDefined();
+    expect(crearClienteMock).toHaveBeenCalledTimes(1);
+    // …y la captura previa del borrador se conserva.
+    expect(screen.getByLabelText('Descripción')).toHaveProperty('value', 'Urge cotizar');
+  });
 });
 
 describe('FormularioProspecto — alta durable sin PO ni horas (C1.2a, DC-01/DC-03)', () => {

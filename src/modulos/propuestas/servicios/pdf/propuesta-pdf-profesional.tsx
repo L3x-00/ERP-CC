@@ -1,58 +1,34 @@
+'use client';
+
 /* eslint-disable jsx-a11y/alt-text -- `Image` es el componente de @react-pdf/renderer, no un <img> HTML. */
-import { readFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
-import {
-  Document,
-  Image,
-  Page,
-  StyleSheet,
-  Text,
-  View,
-  renderToBuffer,
-} from '@react-pdf/renderer';
+import { pdf, Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 
 import { LOGO_EMPRESA_RUTA, resolverLogoDocumento } from '@/compartido/constantes/marca';
 import { formatearMoneda } from '@/compartido/utilidades/formatear';
 import type { DocumentoPropuesta } from './documento-propuesta';
 
-const cacheLogo = new Map<string, string | null>();
-
 /**
- * Logo del documento: usa el configurado por la empresa y cae al institucional
- * incluido con la aplicación. Las rutas relativas se incrustan como data URI
- * para que el PDF no dependa de la red; las absolutas las resuelve react-pdf.
+ * Logo del documento: usa el configurado por la empresa y cae al institucional.
+ *
+ * El PDF se compone en el navegador, así que una ruta relativa se resuelve
+ * contra el origen actual (igual que la nota de entrega). Fuera del navegador
+ * se usa `NEXT_PUBLIC_SITIO_URL`; si no hay base, el documento sale sin logo en
+ * lugar de fallar.
  */
 export function logoInstitucional(configurado?: string | null): string | null {
-  const destino = resolverLogoDocumento(configurado || LOGO_EMPRESA_RUTA);
-  const guardado = cacheLogo.get(destino);
-  if (guardado !== undefined) return guardado;
+  const destino = resolverLogoDocumento(configurado || LOGO_EMPRESA_RUTA).trim();
+  if (/^(?:https?:|data:)/iu.test(destino)) return destino;
 
-  let resultado: string | null;
-  if (/^https?:\/\//iu.test(destino)) {
-    resultado = destino;
-  } else {
-    const relativo = destino.replace(/^\/+/u, '');
-    if (relativo.split(/[\\/]/u).includes('..') || /^[a-zA-Z]:/u.test(relativo)) {
-      cacheLogo.set(destino, null);
-      return null;
-    }
-    try {
-      const bytes = readFileSync(join(process.cwd(), 'public', relativo));
-      const extension = extname(relativo).slice(1).toLowerCase();
-      const mime = extension === 'svg'
-        ? 'image/svg+xml'
-        : extension === 'webp'
-          ? 'image/webp'
-          : extension === 'jpg' || extension === 'jpeg'
-            ? 'image/jpeg'
-            : 'image/png';
-      resultado = `data:${mime};base64,${bytes.toString('base64')}`;
-    } catch {
-      resultado = null;
-    }
+  const base =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : process.env.NEXT_PUBLIC_SITIO_URL?.trim();
+  if (!base) return null;
+  try {
+    return new URL(destino, base).href;
+  } catch {
+    return null;
   }
-  cacheLogo.set(destino, resultado);
-  return resultado;
 }
 
 const azul = '#16395f';
@@ -96,7 +72,7 @@ function moneda(valor: number, codigo: DocumentoPropuesta['moneda']): string {
   return formatearMoneda(valor, codigo);
 }
 
-function PropuestaPdf({ documento }: { documento: DocumentoPropuesta }) {
+export function PropuestaPdf({ documento }: { documento: DocumentoPropuesta }) {
   const empresa = documento.empresa;
   const nombreEmpresa = empresa.razonSocial || empresa.nombre;
   const fecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' })
@@ -170,6 +146,16 @@ function PropuestaPdf({ documento }: { documento: DocumentoPropuesta }) {
   );
 }
 
-export async function generarPdfPropuestaProfesional(documento: DocumentoPropuesta): Promise<Buffer> {
-  return Buffer.from(await renderToBuffer(<PropuestaPdf documento={documento} />));
+/**
+ * Compone el PDF en el navegador y devuelve sus bytes.
+ *
+ * Cloudflare Workers no puede compilar el WASM de `yoga-layout`, que
+ * `@react-pdf/layout` necesita para maquetar, así que el render no puede vivir
+ * en el servidor. La acción recibe estos bytes ya compuestos.
+ */
+export async function generarPdfPropuestaProfesional(
+  documento: DocumentoPropuesta,
+): Promise<Uint8Array> {
+  const blob = await pdf(<PropuestaPdf documento={documento} />).toBlob();
+  return new Uint8Array(await blob.arrayBuffer());
 }

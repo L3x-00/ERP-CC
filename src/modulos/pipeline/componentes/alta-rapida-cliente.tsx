@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { crearClienteAccion } from '@/modulos/clientes/acciones/crear-cliente';
+import type { ConflictoAltaCliente } from '@/modulos/clientes/tipos/indice';
 import { clienteRfqDesdeAlta } from '@/modulos/pipeline/servicios/cliente-rfq-alta';
 import type { ClienteRfq, CondicionesPago } from '@/modulos/pipeline/tipos/indice';
 import { Button } from '@/compartido/componentes/ui/button';
@@ -51,10 +52,12 @@ export function AltaRapidaCliente({
   const [telefono, setTelefono] = useState(telefonoSugerido);
   const [condicionesPago, setCondicionesPago] = useState<CondicionesPago | ''>('');
   const [error, setError] = useState<string | null>(null);
+  const [conflicto, setConflicto] = useState<ConflictoAltaCliente | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   async function crear(): Promise<void> {
     setError(null);
+    setConflicto(null);
     setEnviando(true);
     try {
       const respuesta = await crearClienteAccion({
@@ -72,6 +75,7 @@ export function AltaRapidaCliente({
 
       if (!respuesta.exito) {
         setError(respuesta.error);
+        setConflicto(respuesta.conflicto ?? null);
         return;
       }
       if (!respuesta.datos) {
@@ -98,6 +102,33 @@ export function AltaRapidaCliente({
     } finally {
       setEnviando(false);
     }
+  }
+
+  /**
+   * El dato capturado ya pertenece a un cliente del catálogo: se usa ESE
+   * cliente en la RFQ en lugar de crear un duplicado. No se pierde la captura
+   * del borrador porque el padre la conserva.
+   */
+  function usarClienteExistente(): void {
+    if (!conflicto) return;
+    const { cliente } = conflicto;
+    void clienteConsultas.invalidateQueries({ queryKey: ['clientes'] });
+    onCreado({
+      id: cliente.id,
+      razonSocial: cliente.razonSocial,
+      nombreComercial: cliente.nombreComercial,
+      rfc: cliente.rfc,
+      contacto: cliente.contacto,
+      correo: cliente.correo,
+      telefono: cliente.telefono,
+      condicionesPago: cliente.condicionesPago,
+      estado: cliente.estado,
+    });
+  }
+
+  function corregirDatos(): void {
+    setError(null);
+    setConflicto(null);
   }
 
   return (
@@ -176,9 +207,27 @@ export function AltaRapidaCliente({
       </div>
 
       {error !== null && (
-        <p role="alert" className="text-xs text-peligro-texto">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-col gap-2 rounded-lg border border-peligro/30 bg-peligro-suave px-3 py-2"
+        >
+          <p className="text-xs text-peligro-texto">{error}</p>
+          {conflicto !== null && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" tamano="sm" onClick={usarClienteExistente}>
+                Seleccionar este cliente
+              </Button>
+              <Button
+                type="button"
+                variante="contorno"
+                tamano="sm"
+                onClick={corregirDatos}
+              >
+                Corregir datos
+              </Button>
+            </div>
+          )}
+        </div>
       )}
 
       <div className="flex items-center gap-2">

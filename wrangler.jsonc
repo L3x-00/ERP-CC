@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erp-cc",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-29",
+  // Necesario para Next.js: polyfills de node:* (buffer, crypto, stream, async_hooks).
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Logs y trazas en el panel de Cloudflare.
+  "observability": {
+    "enabled": true
+  },
+  "upload_source_maps": true
+}

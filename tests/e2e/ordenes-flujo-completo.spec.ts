@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { expect, test } from '@playwright/test';
 import type { Database } from '@/compartido/tipos/supabase';
+import { diaDeJornada } from './utilidades/dias';
 
 /** Carga solo pares simples de `.env.local`; no registra ningún secreto. */
 function cargarEntornoLocal(): void {
@@ -391,6 +392,8 @@ test.describe.serial('flujo completo de órdenes de producción', () => {
     await expect(detalle.getByTestId('reclamar-detalle')).toHaveCount(0);
 
     // La fecha de inicio se autocompleta con el día del dispositivo.
+    // Día laboral explícito: en fin de semana el día de hoy no admite el inicio.
+    await detalle.getByLabel('Día de la jornada').fill(diaDeJornada());
     await detalle.getByTestId('iniciar-detalle').click();
     const checklist = page.getByTestId('checklist-inicio');
     await expect(checklist).toBeVisible();

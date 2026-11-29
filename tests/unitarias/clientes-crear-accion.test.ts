@@ -93,6 +93,70 @@ describe('crearClienteAccion', () => {
     expect(registrarLogMock).not.toHaveBeenCalled();
   });
 
+  it('nombra el campo exacto y devuelve el cliente existente', async () => {
+    rpcMock.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'cliente_duplicado',
+        details: JSON.stringify({
+          campo: 'correo',
+          cliente: {
+            id: 'c-9',
+            folio: 'CLI-0043',
+            razonSocial: 'Aceros y Estructuras Tijuana S. de R.L. de C.V.',
+            nombreComercial: 'Aceros Tijuana',
+            rfc: 'AET190214C77',
+            contacto: null,
+            correo: 'compras@clientedemo.com',
+            telefono: null,
+            condicionesPago: 'contado',
+            estado: 'activo',
+          },
+        }),
+      },
+    });
+
+    const respuesta = await crearClienteAccion({
+      ...ENTRADA_VALIDA,
+      correo: 'compras@clientedemo.com',
+    });
+
+    expect(respuesta.exito).toBe(false);
+    if (!respuesta.exito) {
+      expect(respuesta.codigo).toBe('correo');
+      expect(respuesta.error).toContain(
+        'El correo compras@clientedemo.com ya está registrado en el cliente CLI-0043 · Aceros y Estructuras Tijuana S. de R.L. de C.V.',
+      );
+      expect(respuesta.conflicto).toEqual({
+        campo: 'correo',
+        cliente: expect.objectContaining({
+          id: 'c-9',
+          folio: 'CLI-0043',
+          estado: 'activo',
+          condicionesPago: 'contado',
+        }),
+      });
+    }
+    expect(registrarLogMock).not.toHaveBeenCalled();
+  });
+
+  it('no confunde una colisión de folio con un cliente duplicado', async () => {
+    rpcMock.mockResolvedValue({
+      data: null,
+      error: { message: 'folio_no_disponible', details: null },
+    });
+
+    const respuesta = await crearClienteAccion(ENTRADA_VALIDA);
+
+    expect(respuesta.exito).toBe(false);
+    if (!respuesta.exito) {
+      expect(respuesta.codigo).toBe('folio_no_disponible');
+      expect(respuesta.error).toContain('No se pudo asignar un folio');
+      expect(respuesta.conflicto).toBeUndefined();
+    }
+    expect(registrarLogMock).not.toHaveBeenCalled();
+  });
+
   it('convierte el contacto legado (texto) en contacto principal atómico', async () => {
     await crearClienteAccion({ ...ENTRADA_VALIDA, contacto: 'Laura Compras' });
 

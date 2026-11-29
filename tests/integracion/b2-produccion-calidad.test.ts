@@ -11,6 +11,20 @@ function fechaNegocio(): string {
   }).format(new Date());
 }
 
+/**
+ * CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado, y el cierre compara
+ * las horas del día contra la jornada de la programación. Programar "hoy" en fin
+ * de semana hace fallar el cierre con `horas_extra_sin_autorizacion`, así que la
+ * programación se ancla al último día laboral (lunes a viernes).
+ */
+function fechaJornadaLaboral(): string {
+  const fecha = new Date(`${fechaNegocio()}T12:00:00Z`);
+  while (fecha.getUTCDay() === 0 || fecha.getUTCDay() === 6) {
+    fecha.setUTCDate(fecha.getUTCDate() - 1);
+  }
+  return fecha.toISOString().slice(0, 10);
+}
+
 // B2: contratos reales de PostgREST para AUD-01, AUD-02 y AUD-04.
 const { describir: suite, crearClienteServicio } = prepararSuiteSupabaseLocal(
   'B2 producción y calidad',
@@ -112,12 +126,12 @@ suite('B2: producción, retrabajo y calidad', () => {
     const programaciones = await admin.from('programacion_areas').insert([
       {
         orden_id: ordenId, partida_id: partidaConMaterial, recurso_id: recursoUno,
-        fecha_programada: fechaNegocio(), turno: 'matutino',
+        fecha_programada: fechaJornadaLaboral(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       },
       {
         orden_id: ordenId, partida_id: partidaSinMaterial, recurso_id: recursoDos,
-        fecha_programada: fechaNegocio(), turno: 'matutino',
+        fecha_programada: fechaJornadaLaboral(), turno: 'matutino',
         horas_estimadas: 2, secuencia: 1, estado_planeacion: 'en_proceso',
       },
     ]).select('id, partida_id');

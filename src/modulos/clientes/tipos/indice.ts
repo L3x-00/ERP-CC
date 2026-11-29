@@ -66,6 +66,45 @@ export type Cliente = {
   actualizadoEn: string;
 };
 
+/** Campo único que impidió dar de alta a un cliente. */
+export type CampoDuplicadoCliente = 'rfc' | 'correo' | 'razon_social';
+
+/** Datos mínimos del cliente existente que chocó con un alta. */
+export type ClienteEnConflicto = Pick<
+  Cliente,
+  | 'id'
+  | 'folio'
+  | 'razonSocial'
+  | 'nombreComercial'
+  | 'rfc'
+  | 'contacto'
+  | 'correo'
+  | 'telefono'
+  | 'condicionesPago'
+  | 'estado'
+>;
+
+/**
+ * Conflicto de alta: qué dato único chocó y con qué cliente. Permite a la UI
+ * explicar la causa exacta y ofrecer usar el cliente existente en lugar de
+ * bloquear la captura con un mensaje genérico.
+ */
+export type ConflictoAltaCliente = {
+  campo: CampoDuplicadoCliente;
+  cliente: ClienteEnConflicto;
+};
+
+/** Resultado de `crearClienteAccion` (alta de cliente). */
+export type ResultadoCrearCliente =
+  | { exito: true; datos: { id: string; folio: string | null } }
+  | {
+      exito: false;
+      error: string;
+      codigo?: string;
+      /** Presente solo cuando el rechazo es por un dato único duplicado. */
+      conflicto?: ConflictoAltaCliente;
+    };
+
 /** Documento del cliente en el modelo único `archivos` (metadata versionada). */
 export type DocumentoCliente = {
   id: string;

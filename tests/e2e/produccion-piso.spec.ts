@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { expect, test } from '@playwright/test';
 import type { Database } from '@/compartido/tipos/supabase';
+import { diaDeJornada } from './utilidades/dias';
 
 function cargarEntornoLocal(): void {
   if (!existsSync('.env.local')) return;
@@ -444,7 +445,12 @@ test.describe.serial('piso de Producción y entregas', () => {
       await expect(page.getByTestId('resumen-carga-semanal')).toBeVisible();
       await page.getByTestId('carga-modo-dia').click();
       await expect(page.getByTestId('carga-modo-dia')).toHaveAttribute('aria-pressed', 'true');
-      const diasCarga = page.locator('[data-testid^="carga-dia-"]');
+      const diasCarga = page
+        .getByRole('group', { name: 'Día de la semana' })
+        .getByRole('button');
+      // CUELLOS §9: en fin de semana el día de hoy está cerrado y la vista
+      // añade el aviso `carga-dia-cerrado`, que también empieza por
+      // `carga-dia-`. Se cuentan los botones del grupo, no los testids.
       await expect(diasCarga).toHaveCount(7);
       // El domingo siempre está cerrado y el lunes siempre tiene jornada: así el
       // caso no depende del día real en que corre la suite.
@@ -470,7 +476,9 @@ test.describe.serial('piso de Producción y entregas', () => {
       await expect(detalle).toContainText('Planos y archivos');
 
       // Iniciar desde el espacio reserva el recurso y abre la sesión real.
-      // La fecha de inicio se autocompleta con el día del dispositivo.
+      // CUELLOS §9: el día se autocompleta con hoy; en fin de semana hay que
+      // elegir un día laboral o el inicio se rechaza por jornada cerrada.
+      await detalle.getByLabel('Día de la jornada').fill(diaDeJornada());
       await detalle.getByTestId('iniciar-detalle').click();
       await confirmarChecklistInicio(page);
       await expect(page.getByTestId('aviso-espacio')).toContainText('Sesión iniciada');
