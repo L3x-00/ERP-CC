@@ -693,3 +693,9 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | `opennextjs-cloudflare build` aborta al empaquetar el servidor con `X [ERROR] Cannot read directory ".open-next/server-functions/default/node_modules/.pnpm/next@.../node_modules/react": Access is denied` y luego `Could not resolve "styled-jsx"`; `wrangler deploy --dry-run` remata con `Could not resolve "./server-functions/default/handler.mjs"` (es consecuencia: el build previo no terminó) | OpenNext copia `node_modules` dentro de `.open-next` y esbuild lo recorre. Con el layout de symlinks por defecto de pnpm, en Windows esas entradas no se pueden leer y el bundle falla. Con el layout plano de npm el mismo build pasaba, lo que confirmaba la causa | `pnpm-workspace.yaml` → `nodeLinker: hoisted`. Es la única configuración que hace que `pnpm preview`, `upload` y `deploy` funcionen igual en Windows y en Linux; no cambia el lockfile ni la resolución. Verificar con `npx opennextjs-cloudflare build` **y** `npx wrangler deploy --dry-run` (el build solo no basta: el dry-run es el que revela el bundle incompleto). Medición con este layout: `Total Upload` 19.15 MiB |
+
+## 89. CREATE INDEX CONCURRENTLY dentro de una migración de Supabase
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| CREATE INDEX CONCURRENTLY ... falla con cannot run inside a transaction block o queda con indisvalid=false | Supabase CLI envuelve cada migración en una transacción y PostgreSQL prohíbe construir índices concurrentes dentro de ella | Poner -- supabase:disable-transaction como **primera línea** del archivo. Verificado con CLI 2.109.0: una migración con 8 CREATE INDEX CONCURRENTLY se aplicó con supabase migration up --local y los 8 quedaron indisvalid=true. No usar IF NOT EXISTS en reintentos: ocultaría un índice inválido |
