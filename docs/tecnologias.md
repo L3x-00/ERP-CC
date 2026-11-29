@@ -54,7 +54,7 @@ Versiones tomadas de `package.json` al 2026-11-16. La fuente de verdad es el pro
 - **Node.js 24** y **pnpm 11**.
 - **Supabase CLI + Docker** para el stack local.
 - **GitHub Actions** con jobs `cambios`, `verificacion` y `e2e-local`.
-- **Vercel** para previews y despliegue de la aplicación.
+- **Cloudflare Workers** para la aplicación (DNS y despliegue; `https://erp-cc.cc-manufacturing.workers.dev/`). El ERP no se despliega en Vercel.
 - **PowerShell** en Windows para los scripts locales (`scripts/dev-local.ps1`).
 
 ## Variables de entorno principales
@@ -70,4 +70,4 @@ Versiones tomadas de `package.json` al 2026-11-16. La fuente de verdad es el pro
 | `BREVO_API_KEY` / `CORREO_REMITENTE` / `BREVO_WEBHOOK_TOKEN` | Correo transaccional |
 | `NEXT_PUBLIC_SITIO_URL` | Enlaces absolutos en correos |
 
-Nunca se versionan `.env` reales; la plantilla es `.env.example`.
+Nunca se versionan `.env` reales. La plantilla para el servidor local es `.env.example`; la del Worker es `.dev.vars.example`. `NEXT_PUBLIC_SITIO_URL` debe apuntar al dominio final de Cloudflare antes de compilar, porque se inlinea en el build y es la única fuente de enlaces absolutos en correos.

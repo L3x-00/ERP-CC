@@ -56,15 +56,7 @@ export function construirEnlaceEntidad(
 /** URL pública del ERP para enlaces en correos; `null` si aún no está configurada. */
 export function resolverSitioPublico(): string | null {
   const configurado = process.env.NEXT_PUBLIC_SITIO_URL?.trim();
-  if (configurado) return configurado.replace(/\/+$/, '');
-
-  const vercel = process.env.VERCEL_URL?.trim();
-  if (vercel) {
-    const host = vercel.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-    return host ? `https://${host}` : null;
-  }
-
-  return null;
+  return configurado ? configurado.replace(/\/+$/, '') : null;
 }
 
 /** Construye asunto, HTML y texto del aviso de mención (escapado, sin HTML libre). */

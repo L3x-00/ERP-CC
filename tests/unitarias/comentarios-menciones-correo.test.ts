@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   construirCorreoMencion,
   construirEnlaceEntidad,
   notificarMencionesPorCorreo,
+  resolverSitioPublico,
   type ClienteComentarios,
 } from '@/modulos/comentarios/servicios/indice';
 
@@ -32,6 +33,28 @@ function opciones(fetchImpl: FetchStub) {
     fetchImpl,
   };
 }
+
+describe('resolverSitioPublico', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('usa solo NEXT_PUBLIC_SITIO_URL y recorta las barras finales', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITIO_URL', 'https://erp-cc.cc-manufacturing.workers.dev///');
+    expect(resolverSitioPublico()).toBe('https://erp-cc.cc-manufacturing.workers.dev');
+  });
+
+  it('ignora VERCEL_URL: la plataforma retirada ya no define la URL pública', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITIO_URL', '');
+    vi.stubEnv('VERCEL_URL', 'erp-cc-flame.vercel.app');
+    expect(resolverSitioPublico()).toBeNull();
+  });
+
+  it('sin configuración devuelve null', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITIO_URL', '');
+    expect(resolverSitioPublico()).toBeNull();
+  });
+});
 
 describe('correo de menciones en comentarios', () => {
   it('construye el enlace interno por tipo de entidad', () => {

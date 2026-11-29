@@ -693,3 +693,10 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | `opennextjs-cloudflare build` aborta al empaquetar el servidor con `X [ERROR] Cannot read directory ".open-next/server-functions/default/node_modules/.pnpm/next@.../node_modules/react": Access is denied` y luego `Could not resolve "styled-jsx"`; `wrangler deploy --dry-run` remata con `Could not resolve "./server-functions/default/handler.mjs"` (es consecuencia: el build previo no terminó) | OpenNext copia `node_modules` dentro de `.open-next` y esbuild lo recorre. Con el layout de symlinks por defecto de pnpm, en Windows esas entradas no se pueden leer y el bundle falla. Con el layout plano de npm el mismo build pasaba, lo que confirmaba la causa | `pnpm-workspace.yaml` → `nodeLinker: hoisted`. Es la única configuración que hace que `pnpm preview`, `upload` y `deploy` funcionen igual en Windows y en Linux; no cambia el lockfile ni la resolución. Verificar con `npx opennextjs-cloudflare build` **y** `npx wrangler deploy --dry-run` (el build solo no basta: el dry-run es el que revela el bundle incompleto). Medición con este layout: `Total Upload` 19.15 MiB |
+
+## 90. Retirada de Vercel: URL inlinada y clave de rate limit
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Los correos de mención salen sin enlace tras migrar a Cloudflare | Se borró el fallback VERCEL_URL pero nadie exportó NEXT_PUBLIC_SITIO_URL al compilar; las variables NEXT_PUBLIC_* se inlinan y .dev.vars/secrets no las cambian en runtime | scripts/verificar-sitio-url.mjs encabeza preview/deploy/upload y falla si falta la URL o no es https (salvo localhost) |
+| Un IP bloqueado por exceso de intentos vuelve a intentar sin bloqueo tras el despliegue | La clave de intentos_login cambió de x-vercel-forwarded-for a cf-connecting-ip; las filas antiguas quedan huérfanas | Reset aceptado como decisión de plataforma: no se migra la clave legacy. x-real-ip no es fijada por Cloudflare y se rechaza como fuente |
