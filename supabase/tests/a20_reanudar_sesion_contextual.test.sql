@@ -3,6 +3,19 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 SELECT plan(15);
 
+-- CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado. Si la operación se
+-- programa con la fecha de hoy, un cierre en fin de semana exige autorización de
+-- horas extra y la prueba depende del día en que corre CI. Se ancla la
+-- programación al último día laboral (L-V).
+CREATE TEMP TABLE ancla_prueba AS
+SELECT
+  (now() AT TIME ZONE 'America/Tijuana')::date
+    - CASE extract(isodow FROM (now() AT TIME ZONE 'America/Tijuana'))::int
+        WHEN 6 THEN 1
+        WHEN 7 THEN 2
+        ELSE 0
+      END AS dia;
+
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-4000-8000-0000000a2001', 'a20-operador@prueba.local', '{"nombre_completo":"Operador A20"}'::jsonb),
   ('00000000-0000-4000-8000-0000000a2002', 'a20-otro@prueba.local', '{"nombre_completo":"Otro A20"}'::jsonb);
@@ -35,7 +48,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-0000000a2050', '00000000-0000-4000-8000-0000000a2020',
   '00000000-0000-4000-8000-0000000a2030', '00000000-0000-4000-8000-0000000a2040',
-  1, 'bloqueada', (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 4
+  1, 'bloqueada', (SELECT dia FROM ancla_prueba), 'matutino', 4
 );
 INSERT INTO public.sesiones_trabajo (
   id, orden_id, partida_id, programacion_id, operador_id, estado_sesion, fecha_fin,

@@ -4,6 +4,19 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 SELECT plan(5);
 
+-- CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado. Si la operación se
+-- programa con la fecha de hoy, un cierre en fin de semana exige autorización de
+-- horas extra y la prueba depende del día en que corre CI. Se ancla la
+-- programación al último día laboral (L-V).
+CREATE TEMP TABLE ancla_prueba AS
+SELECT
+  (now() AT TIME ZONE 'America/Tijuana')::date
+    - CASE extract(isodow FROM (now() AT TIME ZONE 'America/Tijuana'))::int
+        WHEN 6 THEN 1
+        WHEN 7 THEN 2
+        ELSE 0
+      END AS dia;
+
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-0000c31a1101', 'c31a11-op@prueba.local'),
   ('00000000-0000-4000-8000-0000c31a1102', 'c31a11-admin@prueba.local');
@@ -40,10 +53,10 @@ INSERT INTO public.programacion_areas (id, orden_id, partida_id, recurso_id, sec
   fecha_programada, turno, horas_estimadas, meta_proceso_id)
 VALUES
  ('00000000-0000-4000-8000-0000c31a1109','00000000-0000-4000-8000-0000c31a1106','00000000-0000-4000-8000-0000c31a1107',
-  '00000000-0000-4000-8000-0000c31a1108',1,'en_proceso',(now() AT TIME ZONE 'America/Tijuana')::date,'matutino',1.5,
+  '00000000-0000-4000-8000-0000c31a1108',1,'en_proceso',(SELECT dia FROM ancla_prueba),'matutino',1.5,
   (SELECT id FROM metas_proceso_partida WHERE partida_id='00000000-0000-4000-8000-0000c31a1107' AND secuencia=1)),
  ('00000000-0000-4000-8000-0000c31a110a','00000000-0000-4000-8000-0000c31a1106','00000000-0000-4000-8000-0000c31a1107',
-  '00000000-0000-4000-8000-0000c31a1108',2,'programada',(now() AT TIME ZONE 'America/Tijuana')::date,'matutino',1.5,
+  '00000000-0000-4000-8000-0000c31a1108',2,'programada',(SELECT dia FROM ancla_prueba),'matutino',1.5,
   (SELECT id FROM metas_proceso_partida WHERE partida_id='00000000-0000-4000-8000-0000c31a1107' AND secuencia=2));
 
 INSERT INTO public.corridas (id, orden_id, codigo, proceso_id, estado, cantidad_planificada, creado_por)

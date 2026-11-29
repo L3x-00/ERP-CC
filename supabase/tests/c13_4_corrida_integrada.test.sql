@@ -5,6 +5,19 @@ SET LOCAL search_path = public, extensions;
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 SELECT plan(11);
 
+-- CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado. Si la operación se
+-- programa con la fecha de hoy, un cierre en fin de semana exige autorización de
+-- horas extra y la prueba depende del día en que corre CI. Se ancla la
+-- programación al último día laboral (L-V).
+CREATE TEMP TABLE ancla_prueba AS
+SELECT
+  (now() AT TIME ZONE 'America/Tijuana')::date
+    - CASE extract(isodow FROM (now() AT TIME ZONE 'America/Tijuana'))::int
+        WHEN 6 THEN 1
+        WHEN 7 THEN 2
+        ELSE 0
+      END AS dia;
+
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-0000000f0101', 'c134-operador@prueba.local'),
   ('00000000-0000-4000-8000-0000000f0102', 'c134-admin@prueba.local');
@@ -62,7 +75,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-0000000f0112', '00000000-0000-4000-8000-0000000f0107',
   '00000000-0000-4000-8000-0000000f0108', '00000000-0000-4000-8000-0000000f0111',
-  (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1, 'en_proceso'
+  (SELECT dia FROM ancla_prueba), 'matutino', 2, 1, 'en_proceso'
 );
 INSERT INTO public.corridas (
   id, orden_id, codigo, proceso_id, estado, cantidad_planificada, creado_por

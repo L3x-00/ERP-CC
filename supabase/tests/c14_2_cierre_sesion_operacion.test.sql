@@ -7,6 +7,19 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 SELECT plan(8);
 
+-- CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado. Si la operación se
+-- programa con la fecha de hoy, un cierre en fin de semana exige autorización de
+-- horas extra y la prueba depende del día en que corre CI. Se ancla la
+-- programación al último día laboral (L-V).
+CREATE TEMP TABLE ancla_prueba AS
+SELECT
+  (now() AT TIME ZONE 'America/Tijuana')::date
+    - CASE extract(isodow FROM (now() AT TIME ZONE 'America/Tijuana'))::int
+        WHEN 6 THEN 1
+        WHEN 7 THEN 2
+        ELSE 0
+      END AS dia;
+
 -- -----------------------------------------------------------------------------
 -- Fixtures: operador, orden, partida con dos procesos y una sesión activa.
 -- -----------------------------------------------------------------------------
@@ -38,13 +51,13 @@ INSERT INTO public.programacion_areas (
 ) VALUES
   ('00000000-0000-4000-8000-0000000c14b6', '00000000-0000-4000-8000-0000000c14b3',
    '00000000-0000-4000-8000-0000000c14b4', '00000000-0000-4000-8000-0000000c14b5',
-   (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1,
+   (SELECT dia FROM ancla_prueba), 'matutino', 2, 1,
    (SELECT id FROM public.metas_proceso_partida
     WHERE partida_id = '00000000-0000-4000-8000-0000000c14b4' AND nombre = 'Corte laser'),
    'programada'),
   ('00000000-0000-4000-8000-0000000c14b7', '00000000-0000-4000-8000-0000000c14b3',
    '00000000-0000-4000-8000-0000000c14b4', '00000000-0000-4000-8000-0000000c14b5',
-   (now() AT TIME ZONE 'America/Tijuana')::date, 'matutino', 2, 1,
+   (SELECT dia FROM ancla_prueba), 'matutino', 2, 1,
    (SELECT id FROM public.metas_proceso_partida
     WHERE partida_id = '00000000-0000-4000-8000-0000000c14b4' AND nombre = 'DOBLADO_CNC'),
    'en_proceso');

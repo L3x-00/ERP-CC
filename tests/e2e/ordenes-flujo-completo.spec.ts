@@ -20,6 +20,21 @@ function cargarEntornoLocal(): void {
 
 cargarEntornoLocal();
 
+/**
+ * CUELLOS §9: la jornada es 0 h el domingo y 4 h el sábado, así que iniciar una
+ * sesión en un día cerrado se rechaza (`proceso_excede_jornada`). El operador
+ * puede elegir el día de la jornada, así que la prueba usa el siguiente día
+ * laboral en vez de depender de cuándo corre CI.
+ */
+function diaDeJornada(): string {
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tijuana' }).format(new Date());
+  const fecha = new Date(`${hoy}T12:00:00Z`);
+  while (fecha.getUTCDay() === 0 || fecha.getUTCDay() === 6) {
+    fecha.setUTCDate(fecha.getUTCDate() + 1);
+  }
+  return fecha.toISOString().slice(0, 10);
+}
+
 type ContextoE2E = {
   admin: SupabaseClient<Database>;
   correoAdministrador: string;
@@ -391,6 +406,8 @@ test.describe.serial('flujo completo de órdenes de producción', () => {
     await expect(detalle.getByTestId('reclamar-detalle')).toHaveCount(0);
 
     // La fecha de inicio se autocompleta con el día del dispositivo.
+    // Día laboral explícito: en fin de semana el día de hoy no admite el inicio.
+    await detalle.getByLabel('Día de la jornada').fill(diaDeJornada());
     await detalle.getByTestId('iniciar-detalle').click();
     const checklist = page.getByTestId('checklist-inicio');
     await expect(checklist).toBeVisible();
