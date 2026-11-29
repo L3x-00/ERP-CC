@@ -74,6 +74,12 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | En Planeación, O-1126_15 mostraba «6 ítems» y O-1126_16 «3 ítems», aunque cada orden tiene 2 ítems con 2 procesos | La badge usa `items.length` (`tarjeta-orden-planeacion.tsx:135`) e `items` son filas de `programacion_areas`, no partidas. O-1126_15 tiene 4 filas por operación y **2 filas heredadas** con `meta_proceso_id = NULL`, sin sesiones ni reclamos, creadas por el reclamo antiguo antes de C9.0; conviven porque los índices únicos son distintos para heredada y por operación. O-1126_16 sí tiene 4 filas correctas, pero IT01/CORTE LASER está fechada el 27/11 y el calendario filtra por día, por eso el 28 muestra 3 | El contador debe reflejar **partidas/ítems distintos**, nunca filas de programación; la fila heredada no debe pintarse cuando la misma partida ya tiene programación por operación **en esa fecha** (el filtro es por día, no global). Las 2 filas huérfanas de O-1126_15 se dieron de baja lógicas a `cancelada` con evidencia en `logs`, previa autorización del PO; son reversibles. No se toca el flujo de corridas ni el de operaciones por ítem. Origen: **PR #72 (C9.0)**, no las corridas posteriores |
 
+## 13. Reasignar responsable no hacía aparecer la orden al operador
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| En O-1126_17 se reasignó IT01 a alex, pero la orden no aparecía en su panel ni en Bandeja | La reasignación solo cambiaba `operador_asignado_id` y cerraba reclamos; no creaba reserva. El panel y el Kanban se alimentan de reclamos/programaciones, no del responsable. Además la RPC cerraba **todos** los reclamos activos de la partida, rompiendo CRIT-2 | La reasignación crea una reserva para el operador elegido en la primera operación pendiente, cerrando solo el reclamo del responsable anterior en esa operación (y el heredado sin meta). La reserva se vincula a la programación existente y lleva la correlación de la reasignación. Un historial de correlaciones hace idempotente cualquier replay, incluso tras A→B→C. Una orden en borrador con esa reserva pasa a Bandeja; sin ella conserva Aprobada. `reasignada_en` no se borra: es auditoría. Bitácora y evento se escriben en la misma transacción |
+
 ## Regla de diseño acordada para este ajuste
 
 - En **Aprobada** la orden sigue visible con sus ítems; el ítem agrupado muestra «En lote X» y un enlace **«Ver lote»** que abre el modal del lote.

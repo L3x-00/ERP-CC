@@ -35,6 +35,7 @@ function crearReclamo(
     partidaId: 'partida-1',
     metaProcesoId: 'meta-1',
     programacionId: null,
+    reasignacionCorrelationId: null,
     operadorId: 'operador-1',
     fecha: '2026-10-26',
     turno: 'matutino',
@@ -119,6 +120,7 @@ describe('derivarColumnaProceso', () => {
     sesionPausada: false,
     pendienteActualizacionAvance: false,
     programacionEstado: null,
+    reclamoReasignado: false,
   };
 
   it('manda a Lista el proceso terminado o la orden completada', () => {
@@ -153,6 +155,19 @@ describe('derivarColumnaProceso', () => {
 
   it('deja en Bandeja el resto, sin inventar columnas', () => {
     expect(derivarColumnaProceso(base)).toBe('bandeja');
+  });
+
+  it('pone en Bandeja una orden en borrador reservada por reasignación', () => {
+    expect(derivarColumnaProceso({
+      ...base,
+      estadoOrden: 'borrador',
+      estadoSii: 'CONFIRMADA',
+      reclamoReasignado: true,
+    })).toBe('bandeja');
+  });
+
+  it('no mueve a Bandeja una reserva que no viene de reasignación', () => {
+    expect(derivarColumnaProceso({ ...base, estadoOrden: 'borrador' })).toBe('aprobada');
   });
 });
 

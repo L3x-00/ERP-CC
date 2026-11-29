@@ -46,6 +46,8 @@ export interface ReclamoProcesoOperador {
   partidaId: string;
   metaProcesoId: string | null;
   programacionId: string | null;
+  /** Reserva creada por una reasignación administrativa. */
+  reasignacionCorrelationId: string | null;
   operadorId: string;
   fecha: string;
   turno: string;
@@ -64,6 +66,7 @@ export function filaAReclamoProceso(
     partidaId: fila.partida_id,
     metaProcesoId: fila.meta_proceso_id,
     programacionId: fila.programacion_id,
+    reasignacionCorrelationId: fila.reasignacion_correlation_id,
     operadorId: fila.operador_id,
     fecha: fila.fecha,
     turno: fila.turno,
@@ -591,6 +594,8 @@ type EntradaColumnaProceso = {
   /** C20: pausa automática pendiente de declarar piezas y hora real. */
   pendienteActualizacionAvance: boolean;
   programacionEstado: EstadoPlaneacion | null;
+  /** El operador que ve el tablero tiene una reserva creada por reasignación. */
+  reclamoReasignado: boolean;
 };
 
 /**
@@ -611,6 +616,7 @@ export function derivarColumnaProceso(
   ) {
     return 'pausada';
   }
+  if (entrada.reclamoReasignado) return 'bandeja';
   if (entrada.estadoOrden === 'borrador' || entrada.estadoSii === 'CONFIRMADA') return 'aprobada';
   return 'bandeja';
 }

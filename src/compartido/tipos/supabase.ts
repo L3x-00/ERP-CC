@@ -3670,6 +3670,7 @@ export type Database = {
           orden_id: string
           partida_id: string
           programacion_id: string | null
+          reasignacion_correlation_id: string | null
           turno: string
         }
         Insert: {
@@ -3684,6 +3685,7 @@ export type Database = {
           orden_id: string
           partida_id: string
           programacion_id?: string | null
+          reasignacion_correlation_id?: string | null
           turno?: string
         }
         Update: {
@@ -3698,6 +3700,7 @@ export type Database = {
           orden_id?: string
           partida_id?: string
           programacion_id?: string | null
+          reasignacion_correlation_id?: string | null
           turno?: string
         }
         Relationships: [

@@ -14,7 +14,7 @@ export function mensajeReasignacionPartida(
   if (resultado.yaAplicado) {
     return `${partidaCodigo} ya había sido reasignada a ${nuevo} por ${actor}. No se registró ningún cambio nuevo.`;
   }
-  return `${partidaCodigo} reasignada a ${nuevo} por ${actor}. ${resultado.reclamosLiberados} reclamo(s) anterior(es) se cerraron.`;
+  return `${partidaCodigo} reasignada a ${nuevo} por ${actor}. Su reserva ya está creada y aparece en su panel y en Bandeja. ${resultado.reclamosLiberados} reclamo(s) anterior(es) se cerraron.`;
 }
 
 /** C31/A2: texto exacto al reabrir una operación bloqueada sin sesión. */

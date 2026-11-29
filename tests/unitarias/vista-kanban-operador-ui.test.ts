@@ -16,6 +16,7 @@ function reclamoDe(operadorId = 'operador-1') {
     partidaId: 'partida-1',
     metaProcesoId: 'meta-1',
     programacionId: null,
+    reasignacionCorrelationId: null,
     operadorId,
     fecha: '2026-10-26',
     turno: 'matutino',

@@ -84,6 +84,7 @@ describe('C31/A9 — derivación visible de la operación posterior', () => {
       sesionPausada: false,
       pendienteActualizacionAvance: false,
       programacionEstado: null,
+      reclamoReasignado: false,
     });
     expect(columnaDoblado).not.toBe('en_proceso');
     const proceso = {
