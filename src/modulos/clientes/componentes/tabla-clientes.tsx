@@ -347,6 +347,10 @@ export function TablaClientes({
                 refrescar();
               }}
               onCancelar={() => setFormularioAbierto(false)}
+              onAbrirClienteExistente={(id) => {
+                setFormularioAbierto(false);
+                setClienteVer(id);
+              }}
             />
           </div>
         </div>

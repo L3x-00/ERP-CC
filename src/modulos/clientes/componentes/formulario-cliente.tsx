@@ -8,6 +8,7 @@ import { actualizarClienteAccion } from '@/modulos/clientes/acciones/actualizar-
 import { crearClienteSupabase } from '@/nucleo/supabase/cliente';
 import type {
   Cliente,
+  ConflictoAltaCliente,
   Direccion,
   MonedaCliente,
 } from '@/modulos/clientes/tipos/indice';
@@ -90,6 +91,11 @@ type Props = {
   puedeFinanzas?: boolean;
   onExito: () => void;
   onCancelar: () => void;
+  /**
+   * Abre la ficha del cliente que ya usa el dato capturado. Si no se pasa, el
+   * conflicto solo explica la causa y permite corregir los datos.
+   */
+  onAbrirClienteExistente?: (clienteId: string) => void;
 };
 
 /**
@@ -105,6 +111,7 @@ export function FormularioCliente({
   puedeFinanzas = false,
   onExito,
   onCancelar,
+  onAbrirClienteExistente,
 }: Props) {
   const edicion = cliente !== undefined;
 
@@ -133,6 +140,7 @@ export function FormularioCliente({
   );
 
   const [error, setError] = useState<string | null>(null);
+  const [conflicto, setConflicto] = useState<ConflictoAltaCliente | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   // Obs. cliente 2026-10-12: en edición se precarga el contacto principal
@@ -175,6 +183,7 @@ export function FormularioCliente({
   async function manejarEnvio(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
     setError(null);
+    setConflicto(null);
     setEnviando(true);
 
     const direccionFiscal = aDireccionONull(fiscal);
@@ -258,6 +267,7 @@ export function FormularioCliente({
         });
         if (!respuesta.exito) {
           setError(respuesta.error);
+          setConflicto(respuesta.conflicto ?? null);
           return;
         }
       }
@@ -418,9 +428,35 @@ export function FormularioCliente({
       )}
 
       {error !== null && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-col gap-2 rounded-base border border-peligro/30 bg-peligro-suave px-3 py-2"
+        >
+          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          {conflicto !== null && (
+            <div className="flex flex-wrap items-center gap-2">
+              {onAbrirClienteExistente && (
+                <button
+                  type="button"
+                  className={CLASE_BOTON_PRIMARIO}
+                  onClick={() => onAbrirClienteExistente(conflicto.cliente.id)}
+                >
+                  Abrir cliente existente
+                </button>
+              )}
+              <button
+                type="button"
+                className={CLASE_BOTON_SECUNDARIO}
+                onClick={() => {
+                  setError(null);
+                  setConflicto(null);
+                }}
+              >
+                Corregir datos
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       <div className="flex justify-end gap-2">

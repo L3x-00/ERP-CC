@@ -5,7 +5,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(76);
+SELECT plan(78);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-0000000b2a01', 'sii-b2-admin@prueba.local'),
@@ -237,6 +237,40 @@ SELECT throws_ok($$
     '00000000-0000-4000-8000-0000000b2a01'
   )
 $$, '23505', 'cliente_duplicado', 'duplicado por correo');
+
+-- El DETAIL del rechazo nombra el campo exacto y devuelve el cliente existente
+-- para que la UI pueda ofrecer "seleccionar este cliente" en lugar de bloquear.
+CREATE OR REPLACE FUNCTION pg_temp.detalle_duplicado_correo() RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_detalle text;
+BEGIN
+  BEGIN
+    PERFORM public.crear_cliente_con_contacto(
+      jsonb_build_object(
+        'nombre_comercial', 'Detalle Correo',
+        'razon_social', 'Detalle Correo B2 SA',
+        'correo', 'contacto@acmeb2.mx'
+      ),
+      '00000000-0000-4000-8000-0000000b2a01'
+    );
+  EXCEPTION WHEN unique_violation THEN
+    GET STACKED DIAGNOSTICS v_detalle = PG_EXCEPTION_DETAIL;
+  END;
+  RETURN v_detalle::jsonb;
+END;
+$$;
+
+SELECT is(
+  pg_temp.detalle_duplicado_correo()->>'campo',
+  'correo',
+  'el rechazo por correo indica el campo exacto'
+);
+SELECT ok(
+  (pg_temp.detalle_duplicado_correo()->'cliente')->>'folio' LIKE 'CLI-%',
+  'el rechazo incluye el folio del cliente existente'
+);
+DROP FUNCTION pg_temp.detalle_duplicado_correo();
 
 SELECT throws_ok($$
   SELECT public.crear_cliente_con_contacto(
