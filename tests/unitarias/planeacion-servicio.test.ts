@@ -319,19 +319,48 @@ describe('servicios transaccionales de Planeación', () => {
     expect(compromisos).toEqual([]);
   });
 
-  it('expone la disponibilidad por meta y marca fallo cerrado cuando la RPC falla', async () => {
-    const rpc = vi.fn(async (nombre: string, args: { p_meta_proceso_id: string }) => {
-      if (nombre !== 'obtener_piezas_disponibles_proceso') throw new Error('rpc inesperada');
-      if (args.p_meta_proceso_id === 'meta-falla') {
-        return { data: null, error: { message: 'sin servicio' } };
-      }
-      return { data: { secuencia: 2, nombre: 'Doblez', disponibles: 0 }, error: null };
+  it('consulta todas las metas en una sola RPC y mapea la disponibilidad', async () => {
+    const rpc = vi.fn(async (nombre: string, args: { p_meta_proceso_ids: string[] }) => {
+      if (nombre !== 'obtener_piezas_disponibles_procesos') throw new Error('rpc inesperada');
+      return {
+        data: args.p_meta_proceso_ids
+          .filter((id) => id !== 'meta-falla')
+          .map((id) => ({ meta_proceso_id: id, disponibles: id === 'meta-sin-previo' ? null : 0 })),
+        error: null,
+      };
     });
     const cliente = { rpc } as unknown as SupabaseClient<Database>;
 
-    const resultado = await obtenerDisponibilidadOperacionesServicio(cliente, ['meta-1', 'meta-falla']);
+    const resultado = await obtenerDisponibilidadOperacionesServicio(
+      cliente,
+      ['meta-1', 'meta-sin-previo', 'meta-falla'],
+    );
+
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('obtener_piezas_disponibles_procesos', {
+      p_meta_proceso_ids: ['meta-1', 'meta-sin-previo', 'meta-falla'],
+    });
     expect(resultado.get('meta-1')).toEqual({ disponibles: 0, error: false });
+    expect(resultado.get('meta-sin-previo')).toEqual({ disponibles: null, error: false });
     expect(resultado.get('meta-falla')).toEqual({ disponibles: null, error: true });
+  });
+
+  it('marca fallo cerrado en todas las metas cuando la RPC de disponibilidad falla', async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: { message: 'sin servicio' } }));
+    const cliente = { rpc } as unknown as SupabaseClient<Database>;
+
+    const resultado = await obtenerDisponibilidadOperacionesServicio(cliente, ['meta-1', 'meta-2']);
+    expect(resultado.get('meta-1')).toEqual({ disponibles: null, error: true });
+    expect(resultado.get('meta-2')).toEqual({ disponibles: null, error: true });
+  });
+
+  it('no consulta la RPC de disponibilidad cuando no hay metas', async () => {
+    const rpc = vi.fn();
+    const cliente = { rpc } as unknown as SupabaseClient<Database>;
+
+    const resultado = await obtenerDisponibilidadOperacionesServicio(cliente, []);
+    expect(resultado.size).toBe(0);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('falla cerrado si no se puede verificar el proceso previo al programar', async () => {

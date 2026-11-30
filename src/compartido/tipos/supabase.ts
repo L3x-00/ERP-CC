@@ -6118,6 +6118,13 @@ export type Database = {
         Args: { p_meta_proceso_id: string }
         Returns: Json
       }
+      obtener_piezas_disponibles_procesos: {
+        Args: { p_meta_proceso_ids: string[] }
+        Returns: {
+          disponibles: number
+          meta_proceso_id: string
+        }[]
+      }
       obtener_carga_capacidad_diaria: {
         Args: { p_fecha_fin: string; p_fecha_inicio: string }
         Returns: {
