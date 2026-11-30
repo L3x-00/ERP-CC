@@ -1313,7 +1313,7 @@ export function DetalleProcesoOperador({
           }],
         });
       } else if (resultado.codigo !== 'primera_pieza_pendiente') {
-        const guia = describirErrorProduccion(resultado.codigo ?? 'desconocido');
+        const guia = describirErrorProduccion(resultado.codigo ?? 'desconocido', fecha);
         setErrorCierre({
           titulo: guia.accion,
           mensaje: resultado.error,

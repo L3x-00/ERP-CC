@@ -1,3 +1,5 @@
+import { horasJornadaDia } from '@/modulos/planeacion/utilidades/horario-laboral';
+
 /**
  * C31/A11: traducción de errores de Producción a lenguaje de piso.
  *
@@ -115,7 +117,36 @@ function fraseDesdeCodigo(codigo: string): string {
     : `${raiz}. Revisa los datos y vuelve a intentarlo.`;
 }
 
-export function describirErrorProduccion(codigo: string): DescripcionError {
+/**
+ * Obs. 2026-11-30: `proceso_excede_jornada` se lanzaba incluso con operaciones
+ * de 15 min porque la fecha caía en domingo (jornada 0). El texto genérico
+ * hablaba de «más de 8 h» y daba una pista falsa. Se decide por la jornada real
+ * del día, no por el código. `capacidad_diaria_insuficiente` es ambiguo entre
+ * horas ajenas y duración propia, así que se responde con un texto neutro.
+ */
+export function describirErrorJornada(codigo: string, fecha?: string): string | null {
+  if (!['proceso_excede_jornada', 'capacidad_diaria_insuficiente', 'jornada_cerrada'].includes(codigo)) {
+    return null;
+  }
+  if (!fecha) {
+    return 'Ese día no tiene jornada suficiente para esta operación. Revisa la fecha o pide a Planeación que la reprograme.';
+  }
+  const horas = horasJornadaDia(fecha);
+  if (horas === 0) {
+    return 'La empresa no labora el domingo. Si la operación ya tiene fecha asignada por Administración, pide que la reprograme; si no, elige un día de lunes a sábado.';
+  }
+  if (codigo === 'capacidad_diaria_insuficiente') {
+    return 'No hay capacidad suficiente ese día para esta reserva. Elige otra fecha o pide a Planeación dividir la operación.';
+  }
+  if (horas === 4) {
+    return 'El sábado hay solo 4 h de jornada y esta operación no cabe. Elige un día laboral o pide a Planeación dividirla.';
+  }
+  return 'Esta operación necesita más de 8 h y no cabe en un solo día. Pide a Planeación repartirla en varios días.';
+}
+
+export function describirErrorProduccion(codigo: string, fecha?: string): DescripcionError {
+  const jornada = describirErrorJornada(codigo, fecha);
+  if (jornada) return { mensaje: jornada, campo: 'fecha', accion: 'Revisar fecha' };
   return MENSAJES_ERROR_PRODUCCION[codigo] ?? {
     mensaje: fraseDesdeCodigo(codigo),
     accion: 'Revisar datos',

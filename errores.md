@@ -134,3 +134,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | «Iniciar proceso» abría la ficha «Gestionar proceso» y había que scrollear y pulsar de nuevo para llegar al checklist; el día de la jornada quedaba vacío aunque Planeación ya asignó fecha y operador | `onIniciar` solo abría el modal de detalle y el input inicializaba con `hoy`, ignorando la reserva/programación | El botón del panel prepara la jornada y abre el checklist directo; «Gestionar proceso» sigue abriendo la ficha. La fecha se elige del registro con `actualizadoEn` más reciente y nunca es pasada (el RPC sobrescribe la programación); el checklist muestra día/turno y no se cierra al fallar |
+
+## 22. Error de jornada explicado como «más de 8 h»
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Al iniciar O-1126_19 / IT01 (0.25 h) aparecía «El proceso requiere más de 8 h y no cabe en una jornada» | La fecha de negocio era domingo en Tijuana y `jornada_laboral_dia` devuelve 0 h; cualquier proceso dispara `proceso_excede_jornada`. El traductor era date-blind | `describirErrorJornada(codigo, fecha)` decide por jornada real: domingo cerrado, sábado 4 h, >8 h laborables, capacidad insuficiente (texto neutro porque el código es ambiguo). La fecha viaja en el contexto de `mensajeErrorSesion` en las tres acciones que la tienen |

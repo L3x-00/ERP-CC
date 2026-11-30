@@ -80,7 +80,7 @@ export async function reclamarProcesoAccion(
       fecha: analisis.data.fecha,
       metaProcesoId: analisis.data.metaProcesoId,
     }, correlationId);
-    return { exito: false, error: mensajeErrorSesion(error) };
+    return { exito: false, error: mensajeErrorSesion(error, { fecha: analisis.data.fecha }) };
   }
 }
 
@@ -117,7 +117,7 @@ export async function moverReclamoAccion(
       codigo,
       fecha: analisis.data.fecha,
     }, correlationId);
-    return { exito: false, error: mensajeErrorSesion(error) };
+    return { exito: false, error: mensajeErrorSesion(error, { fecha: analisis.data.fecha }) };
   }
 }
 
@@ -315,6 +315,6 @@ export async function iniciarProcesoDirectoAccion(
     await registrarLog(operador, 'inicio_proceso_directo_rechazado', 'produccion', datos.ordenId, {
       codigo: error instanceof ErrorProduccion ? error.codigo : 'desconocido',
     }, correlationId);
-    return { exito: false, error: mensajeErrorSesion(error) };
+    return { exito: false, error: mensajeErrorSesion(error, { fecha: datos.fecha }) };
   }
 }
