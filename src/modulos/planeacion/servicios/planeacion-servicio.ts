@@ -298,22 +298,60 @@ export interface DisponibilidadOperacionPlaneacion {
   error: boolean;
 }
 
-/** Expone al formulario la misma regla que valida el servicio al guardar. */
+/**
+ * Expone al formulario la misma regla que valida el servicio al guardar.
+ *
+ * Se consulta en una sola RPC por lote: con una llamada por operación la
+ * pantalla rebasaba el límite de 50 subpeticiones por invocación de Cloudflare
+ * Workers y no cargaba en producción (ver errores.md, caso 25).
+ */
 export async function obtenerDisponibilidadOperacionesServicio(
   admin: SupabaseClient<Database>,
   metaProcesoIds: readonly string[],
 ): Promise<Map<string, DisponibilidadOperacionPlaneacion>> {
-  const entradas = await Promise.all(metaProcesoIds.map(
-    async (metaProcesoId): Promise<readonly [string, DisponibilidadOperacionPlaneacion]> => {
-      const { data, error } = await admin.rpc('obtener_piezas_disponibles_proceso', {
-        p_meta_proceso_id: metaProcesoId,
-      });
-      if (error) return [metaProcesoId, { disponibles: null, error: true }] as const;
-      const info = (data ?? {}) as { disponibles?: number | null };
-      return [metaProcesoId, { disponibles: info.disponibles ?? null, error: false }] as const;
-    },
-  ));
-  return new Map(entradas);
+  const ids = [
+    ...new Set(
+      metaProcesoIds.filter(
+        (metaProcesoId): metaProcesoId is string =>
+          typeof metaProcesoId === 'string' && metaProcesoId.length > 0,
+      ),
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+
+  const { data, error } = await admin.rpc('obtener_piezas_disponibles_procesos', {
+    p_meta_proceso_ids: ids,
+  });
+  const resultado = new Map<string, DisponibilidadOperacionPlaneacion>();
+  if (error) {
+    // Un solo lote: si la llamada falla no hay dato para ninguna meta, así que
+    // todas quedan en fallo cerrado (antes solo caía la que fallaba).
+    for (const metaProcesoId of ids) {
+      resultado.set(metaProcesoId, { disponibles: null, error: true });
+    }
+    return resultado;
+  }
+
+  const disponiblesPorMeta = new Map<string, number | null>(
+    (data ?? []).map((fila) => {
+      const disponibles = fila.disponibles === null ? null : Number(fila.disponibles);
+      return [
+        String(fila.meta_proceso_id),
+        disponibles !== null && Number.isFinite(disponibles) ? disponibles : null,
+      ];
+    }),
+  );
+  for (const metaProcesoId of ids) {
+    if (!disponiblesPorMeta.has(metaProcesoId)) {
+      resultado.set(metaProcesoId, { disponibles: null, error: true });
+      continue;
+    }
+    resultado.set(metaProcesoId, {
+      disponibles: disponiblesPorMeta.get(metaProcesoId) ?? null,
+      error: false,
+    });
+  }
+  return resultado;
 }
 
 /** Programa una partida mediante la RPC que bloquea capacidad dentro de PostgreSQL. */
