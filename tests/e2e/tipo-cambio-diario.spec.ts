@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 import type { Database } from '@/compartido/tipos/supabase';
 
 type Credenciales = { correo: string; contrasena: string };
@@ -138,7 +139,7 @@ test.describe('Tipo de cambio diario (ACC-06)', () => {
       await vencerTipoCambio(admin, usuario.data.id);
       await iniciarSesion(page, acceso);
       await page.goto('/dashboard');
-      await expect(page.getByTestId('pagina-dashboard')).toBeVisible();
+      await expect(porTestIdVisible(page, 'pagina-dashboard')).toBeVisible();
       await expect(page.getByTestId('modal-tipo-cambio-diario')).toHaveCount(0);
       await expect(page.getByTestId('aviso-tipo-cambio-diario')).toHaveCount(0);
     } finally {

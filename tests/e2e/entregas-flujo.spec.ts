@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 import type { Database, Json } from '@/compartido/tipos/supabase';
 
 type Contexto = {
@@ -260,7 +261,7 @@ test.describe('Entregas SII-B7 ola 2: folio NE, parciales, evidencia y firma', (
     try {
       await iniciarSesion(page, contexto.correo, contexto.contrasena);
       await page.goto('/entregas');
-      await expect(page.getByTestId('cola-entregas')).toBeVisible();
+      await expect(porTestIdVisible(page, 'cola-entregas')).toBeVisible();
 
       // Cola de pendientes: la orden aparece con su folio SII.
       const filaPendiente = page.getByTestId(`fila-pendiente-${contexto.ordenFolioSii}`);
@@ -436,7 +437,7 @@ test.describe('Entregas SII-B7 ola 2: folio NE, parciales, evidencia y firma', (
     try {
       await iniciarSesion(page, contexto.correo, contexto.contrasena);
       await page.goto('/entregas');
-      await expect(page.getByTestId('cola-entregas')).toBeVisible();
+      await expect(porTestIdVisible(page, 'cola-entregas')).toBeVisible();
 
       // Entrega parcial de 1 de 2 piezas.
       const filaPendiente = page.getByTestId(`fila-pendiente-${contexto.ordenFolioSii}`);

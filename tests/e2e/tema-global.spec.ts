@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 
 type Credenciales = { correo: string; contrasena: string };
 
@@ -35,7 +36,7 @@ test.describe('Tema global claro/oscuro', () => {
 
     await iniciarSesion(page, acceso);
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByTestId('pagina-dashboard')).toBeVisible();
+    await expect(porTestIdVisible(page, 'pagina-dashboard')).toBeVisible();
 
     // El contexto arranca en claro (colorScheme: 'light').
     await expect(page.locator('html')).toHaveClass(/\blight\b/);
