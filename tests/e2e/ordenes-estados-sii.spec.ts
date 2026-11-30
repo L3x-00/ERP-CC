@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 import type { Database, Json } from '@/compartido/tipos/supabase';
 
 type Contexto = {
@@ -350,7 +351,7 @@ test.describe('Órdenes SII-B5 ola 2: estados derivados y acciones de negocio', 
       await page.reload();
       // La entrega total archiva la orden (OBS-21): sigue en la misma tabla, sin
       // cambiar de bandeja, y el cierre administrativo se ejecuta desde su ficha (C8.1).
-      await expect(page.getByTestId(`fila-orden-${folio}`)).toBeVisible();
+      await expect(porTestIdVisible(page, `fila-orden-${folio}`)).toBeVisible();
       await page.getByTestId(`abrir-ficha-${folio}`).click();
       await page.waitForURL((url) => url.pathname === `/ordenes/${contexto.ordenId}`);
       await expect(page.getByTestId('ficha-orden')).toBeVisible();
