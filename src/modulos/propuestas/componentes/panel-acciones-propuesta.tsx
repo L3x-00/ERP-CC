@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -35,21 +36,18 @@ import { fechaHoyLocal } from '@/modulos/rfq/utilidades/proxima-accion';
 import { CLASE_CAMPO_FALTANTE, CLASE_MENSAJE_FALTANTE } from '@/modulos/rfq/utilidades/faltantes';
 import { claveDetallePropuesta } from './claves-consulta';
 import type { DetallePropuestaFicha, RevisionConTotales } from '@/modulos/propuestas/acciones/obtener-propuesta';
+import type { DocumentoPropuesta } from '@/modulos/propuestas/servicios/pdf/documento-propuesta';
 
 type Formulario = 'ninguno' | 'enviar' | 'rechazar' | 'cerrar';
 
 /**
- * Convierte los bytes del PDF en base64 por trozos: `String.fromCharCode(...)`
- * con un array completo desborda la pila en documentos grandes.
+ * El motor de PDF (`@react-pdf/renderer` + `pdfkit`/`fontkit`) solo se usa en el
+ * navegador. Cargarlo con `ssr: false` lo deja fuera del handler del Worker (H2);
+ * antes del cambio aportaba ~2 MB al `handler.mjs` de 13 MB.
  */
-function bytesABase64(bytes: Uint8Array): string {
-  const trozo = 0x8000;
-  let binario = '';
-  for (let i = 0; i < bytes.length; i += trozo) {
-    binario += String.fromCharCode(...bytes.subarray(i, i + trozo));
-  }
-  return btoa(binario);
-}
+const MotorPdfPropuesta = dynamic(() => import('./motor-pdf-propuesta'), {
+  ssr: false,
+});
 
 /** Pestañas de la ficha a las que el aviso de «falta para validar» puede llevar. */
 export type DestinoFaltante = 'items' | 'ruteo' | 'archivos';
@@ -91,6 +89,8 @@ export function PanelAccionesPropuesta({
   // C4.1/DC-09: la fecha compromiso comercial se confirma al aceptar.
   const [fechaCompromiso, setFechaCompromiso] = useState('');
   const [motivo, setMotivo] = useState('');
+  // Documento en cola para que el motor de PDF lo componga en el navegador.
+  const [pdfPendiente, setPdfPendiente] = useState<DocumentoPropuesta | null>(null);
 
   const estado = revision.estado;
   const esBorrador = estado === 'DRAFT';
@@ -228,39 +228,46 @@ export function PanelAccionesPropuesta({
   }
 
   /**
-   * Genera el PDF vigente de la revisión y refresca la ficha.
+   * Prepara el PDF vigente y deja el documento en cola para el motor de PDF.
    *
    * Dos fases: la acción devuelve el documento, el navegador compone el PDF
    * (Workers no puede compilar el WASM de `yoga-layout`) y la acción lo registra.
+   * `procesando` sigue activo hasta que termina la segunda fase.
    */
-  async function generarPdf(): Promise<void> {
+  async function prepararPdf(): Promise<void> {
     setProcesando(true);
     setMensaje(null);
     try {
       const preparacion = await generarPdfRevisionAccion({ revisionId: revision.id });
       if (!preparacion.exito) {
         setMensaje(preparacion.error);
+        setProcesando(false);
         return;
       }
       const datos = preparacion.datos;
       if (!datos) {
         setMensaje('No se pudo preparar el PDF');
+        setProcesando(false);
         return;
       }
       if (datos.estado === 'registrado') {
         await refrescar();
+        setProcesando(false);
         return;
       }
+      setPdfPendiente(datos.documento);
+    } catch {
+      setMensaje('No se pudo generar el PDF. Revisa la conexión e inténtalo de nuevo.');
+      setProcesando(false);
+    }
+  }
 
-      // Import dinámico: el motor de PDF solo se descarga al pulsar el botón.
-      const { generarPdfPropuestaProfesional } = await import(
-        '@/modulos/propuestas/servicios/pdf/propuesta-pdf-profesional'
-      );
-      const bytes = await generarPdfPropuestaProfesional(datos.documento);
-
+  /** Registra el PDF ya compuesto en el navegador y refresca la ficha. */
+  async function registrarPdf(contenidoPdf: string): Promise<void> {
+    try {
       const respuesta = await generarPdfRevisionAccion({
         revisionId: revision.id,
-        contenidoPdf: bytesABase64(bytes),
+        contenidoPdf,
       });
       if (!respuesta.exito) {
         setMensaje(respuesta.error);
@@ -270,8 +277,15 @@ export function PanelAccionesPropuesta({
     } catch {
       setMensaje('No se pudo generar el PDF. Revisa la conexión e inténtalo de nuevo.');
     } finally {
+      setPdfPendiente(null);
       setProcesando(false);
     }
+  }
+
+  function errorPdf(): void {
+    setPdfPendiente(null);
+    setProcesando(false);
+    setMensaje('No se pudo generar el PDF. Revisa la conexión e inténtalo de nuevo.');
   }
 
   /** Abre con URL firmada el PDF vigente (buckets privados). */
@@ -298,6 +312,9 @@ export function PanelAccionesPropuesta({
 
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-borde bg-superficie-2 p-3">
+      {pdfPendiente ? (
+        <MotorPdfPropuesta documento={pdfPendiente} onListo={registrarPdf} onError={errorPdf} />
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-xs font-semibold text-texto-secundario">Revisión {revision.letra}</span>
         <BadgeEstado
@@ -343,7 +360,7 @@ export function PanelAccionesPropuesta({
             variante={pdfVigente ? 'exito' : 'contorno'}
             onClick={() => {
               if (pdfVigente) return void verPdfGenerado(pdfVigente.archivoId);
-              return void generarPdf();
+              return void prepararPdf();
             }}
             disabled={procesando}
             data-testid="boton-pdf-propuesta"
