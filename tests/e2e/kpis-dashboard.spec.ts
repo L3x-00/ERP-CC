@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 import type { Database } from '@/compartido/tipos/supabase';
 
 type Contexto = {
@@ -68,12 +69,12 @@ test.describe('KPIs SII-B9: sección del dashboard por permiso de área', () => 
     try {
       await iniciarSesion(page, contexto.correoAdmin, contexto.contrasena);
       await page.goto('/dashboard');
-      await expect(page.getByTestId('seccion-kpis')).toBeVisible();
+      await expect(porTestIdVisible(page, 'seccion-kpis')).toBeVisible();
       for (const area of ['ventas', 'produccion', 'calidad', 'rentabilidad', 'cobranza']) {
-        await expect(page.getByTestId(`kpi-${area}`)).toBeVisible();
+        await expect(porTestIdVisible(page, `kpi-${area}`)).toBeVisible();
       }
-      await expect(page.getByTestId('kpi-vendido')).toBeVisible();
-      await expect(page.getByTestId('kpi-cobros')).toBeVisible();
+      await expect(porTestIdVisible(page, 'kpi-vendido')).toBeVisible();
+      await expect(porTestIdVisible(page, 'kpi-cobros')).toBeVisible();
 
       mkdirSync('test-results/evidencia/kpis-dashboard/visual', { recursive: true });
       for (const oscuro of [false, true]) {
@@ -92,7 +93,7 @@ test.describe('KPIs SII-B9: sección del dashboard por permiso de área', () => 
       await page.waitForURL((url) => url.pathname === '/iniciar-sesion');
       await iniciarSesion(page, contexto.correoVendedor, contexto.contrasena);
       await page.goto('/dashboard');
-      await expect(page.getByTestId('kpi-ventas')).toBeVisible();
+      await expect(porTestIdVisible(page, 'kpi-ventas')).toBeVisible();
       await expect(page.getByTestId('kpi-cobranza')).toHaveCount(0);
       await expect(page.getByTestId('kpi-produccion')).toHaveCount(0);
       await expect(page.getByTestId('kpi-rentabilidad')).toHaveCount(0);

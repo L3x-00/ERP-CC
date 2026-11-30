@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 import type { Database } from '@/compartido/tipos/supabase';
 import { hoyIso, sumarDias } from '@/modulos/planeacion/utilidades/fechas-planeacion';
 
@@ -1085,7 +1086,7 @@ test.describe.serial('SII-B4 ola 2 — propuestas por UI: PDF, envío, revisione
       await capturar(page, 'ficha-orden-creada');
       await page.goto('/ordenes');
       const folioOrden = ordenCreada.data!.folio_sii ?? ordenCreada.data!.folio;
-      await expect(page.getByTestId(`fila-orden-${folioOrden}`)).toBeVisible();
+      await expect(porTestIdVisible(page, `fila-orden-${folioOrden}`)).toBeVisible();
     } finally {
       await limpiarContexto(contexto);
     }

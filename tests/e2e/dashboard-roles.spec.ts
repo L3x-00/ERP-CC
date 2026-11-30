@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 
 type CredencialesDashboard = {
   correo: string;
@@ -33,7 +34,7 @@ async function verificarVistaResponsiveDashboard(page: Page): Promise<void> {
     await page.setViewportSize({ width: vista.width, height: vista.height });
     for (const oscuro of [false, true]) {
       await page.locator('html').evaluate((elemento, activar) => elemento.classList.toggle('dark', activar), oscuro);
-      await expect(page.getByTestId('pagina-dashboard')).toBeVisible();
+      await expect(porTestIdVisible(page, 'pagina-dashboard')).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (capturar) {
         await page.screenshot({
