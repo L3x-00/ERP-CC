@@ -99,6 +99,7 @@ export type {
   Corrida,
   CorridaReferencia,
   LoteTablero,
+  PausaLote,
   SesionLote,
   InspeccionCalidad,
   AutorizacionHoraExtra,
@@ -124,5 +125,6 @@ export type {
 export type {
   ItemCorrida,
   ItemIntegrado,
+  ConsumoItemIntegrado,
   TiempoItemIntegrado,
 } from '@/modulos/produccion/tipos/corrida-integrada';

@@ -187,7 +187,8 @@ export function DialogoDetalleLote({
                   </div>
                   {lote.items.some((item) => item.primeraPiezaPendiente) ? (
                     <p className="text-xs text-advertencia-texto">
-                      Hay ítems con primera pieza pendiente. Abre su ficha para liberarla antes de cerrar.
+                      Hay ítems con primera pieza pendiente. El formulario de cierre permite
+                      aprobarlas ítem por ítem antes de finalizar el lote.
                     </p>
                   ) : null}
                   {puedeOperar ? (
@@ -257,11 +258,15 @@ export function DialogoDetalleLote({
                         {onFinalizar ? (
                           <Button
                             type="button"
-                            disabled={procesando}
+                            disabled={procesando || lote.estado === 'PAUSADA'}
                             onClick={() => onFinalizar(lote)}
                             data-testid="finalizar-lote"
                           >
-                            {procesando ? 'Abriendo ficha…' : 'Finalizar sesión'}
+                            {procesando
+                              ? 'Abriendo formulario…'
+                              : lote.estado === 'PAUSADA'
+                                ? 'Continúa la sesión pausada'
+                                : 'Finalizar lote'}
                           </Button>
                         ) : null}
                         {lote.estado === 'PAUSADA' && onReanudar ? (
@@ -278,7 +283,9 @@ export function DialogoDetalleLote({
                       </div>
                       {onFinalizar ? (
                         <p className="text-xs text-texto-secundario">
-                          «Finalizar sesión» abre la ficha del ítem para registrar piezas, consumo y primera pieza.
+                          {lote.estado === 'PAUSADA'
+                            ? 'Continúa la sesión pausada para finalizar el lote.'
+                            : '«Finalizar lote» abre un solo formulario para capturar piezas, tiempo, primera pieza y consumo de cada ítem.'}
                         </p>
                       ) : null}
                     </div>

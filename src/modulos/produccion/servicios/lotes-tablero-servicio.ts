@@ -7,6 +7,7 @@ import type {
   CorridaReferencia,
   EstadoCorrida,
   LoteTablero,
+  PausaLote,
   SesionLote,
 } from '@/modulos/produccion/tipos/indice';
 
@@ -16,7 +17,7 @@ type Admin = SupabaseClient<Database>;
 const ESTADOS_LOTE_VISIBLE = ['PLANIFICADA', 'EN_PROCESO', 'PAUSADA'] as const;
 
 const COLUMNAS_SESION_LOTE =
-  'id, corrida_id, partida_id, programacion_id, fecha_inicio, fecha_fin, estado_sesion, horas_netas, operador_id, motivo_pausa_codigo, actualizado_en, pendiente_actualizacion_avance';
+  'id, corrida_id, partida_id, programacion_id, fecha_inicio, fecha_fin, estado_sesion, horas_netas, operador_id, motivo_pausa_codigo, motivo_pausa_nota, actualizado_en, pendiente_actualizacion_avance';
 
 type FilaSesionLote = {
   id: string;
@@ -29,6 +30,7 @@ type FilaSesionLote = {
   horas_netas: string | number;
   operador_id: string;
   motivo_pausa_codigo: string | null;
+  motivo_pausa_nota: string | null;
   actualizado_en: string;
   pendiente_actualizacion_avance: boolean;
 };
@@ -79,11 +81,11 @@ export async function obtenerLotesTableroServicio(
         .order('creado_en', { ascending: false })
         .order('id')
         .range(0, 999)),
-    enLotes<{ id: string; folio: string; folio_sii: string | null; cliente_id: string }>(
+    enLotes<{ id: string; folio: string; folio_sii: string | null; cliente_id: string; propuesta_revision_id: string | null }>(
       ordenIds,
       (lote) => cliente
         .from('ordenes_produccion')
-        .select('id, folio, folio_sii, cliente_id')
+        .select('id, folio, folio_sii, cliente_id, propuesta_revision_id')
         .in('id', lote)
         .range(0, 999),
     ),
@@ -128,14 +130,18 @@ export async function obtenerLotesTableroServicio(
   const [partidas, programaciones, sesiones] = await Promise.all([
     enLotes<{
       id: string;
+      orden_id: string;
+      codigo_item: string | null;
+      codigo_pieza: string | null;
       descripcion: string | null;
       cantidad_solicitada: string | number;
       cantidad_producida: string | number;
       material_id: string | null;
+      catalogo_material_id: string | null;
       area_trabajo_codigo: string | null;
     }>(partidaIds, (lote) => cliente
       .from('partidas_orden_produccion')
-      .select('id, descripcion, cantidad_solicitada, cantidad_producida, material_id, area_trabajo_codigo')
+      .select('id, orden_id, codigo_item, codigo_pieza, descripcion, cantidad_solicitada, cantidad_producida, material_id, catalogo_material_id, area_trabajo_codigo')
       .in('id', lote)
       .range(0, 999)),
     enLotes<{
@@ -159,10 +165,16 @@ export async function obtenerLotesTableroServicio(
   ]);
 
   const materialIds = [
-    ...new Set(partidas.map((partida) => partida.material_id).filter((id): id is string => id !== null)),
+    ...new Set(partidas.flatMap((partida) => (
+      [partida.catalogo_material_id, partida.material_id].filter((id): id is string => id !== null)
+    ))),
   ];
   const operadorIds = [...new Set(sesiones.map((sesion) => sesion.operador_id))];
-  const [materiales, operadores, primeraPiezaPendiente] = await Promise.all([
+  const propuestaIds = [
+    ...new Set(ordenes.map((orden) => orden.propuesta_revision_id)
+      .filter((id): id is string => id !== null)),
+  ];
+  const [materiales, operadores, primeraPiezaPendiente, materialCliente, consumos] = await Promise.all([
     enLotes<{
       id: string;
       codigo: string;
@@ -183,6 +195,22 @@ export async function obtenerLotesTableroServicio(
         .range(0, 999),
     ),
     obtenerCorridasConPrimeraPiezaPendiente(cliente, corridaIds),
+    enLotes<{ propuesta_revision_id: string; codigo_item: string }>(
+      propuestaIds,
+      (lote) => cliente
+        .from('material_cliente_item')
+        .select('propuesta_revision_id, codigo_item')
+        .in('propuesta_revision_id', lote)
+        .range(0, 999),
+    ),
+    enLotes<{ partida_id: string }>(
+      partidaIds,
+      (lote) => cliente
+        .from('registros_consumo_material')
+        .select('partida_id')
+        .in('partida_id', lote)
+        .range(0, 999),
+    ),
   ]);
 
   const materialesPorId = new Map(materiales.map((material) => [material.id, material] as const));
@@ -190,6 +218,11 @@ export async function obtenerLotesTableroServicio(
     operadores.map((operador) => [operador.id, operador.nombre_completo] as const),
   );
   const partidasPorId = new Map(partidas.map((partida) => [partida.id, partida] as const));
+  const ordenPorId = new Map(ordenes.map((orden) => [orden.id, orden] as const));
+  const consumosPorPartida = new Set(consumos.map((consumo) => consumo.partida_id));
+  const materialClientePorOrden = new Set(
+    materialCliente.map((material) => `${material.propuesta_revision_id}:${material.codigo_item}`),
+  );
   const horasPorPartida = new Map<string, number>();
   const tokenPorProgramacion = new Map<string, string>();
   for (const programacion of programaciones) {
@@ -231,10 +264,36 @@ export async function obtenerLotesTableroServicio(
     });
   }
 
+  const pausasPorCorrida = new Map<string, PausaLote[]>();
+  for (const sesion of sesiones) {
+    if (sesion.corrida_id === null || sesion.estado_sesion !== 'pausada') continue;
+    const actuales = pausasPorCorrida.get(sesion.corrida_id) ?? [];
+    actuales.push({
+      sesionId: sesion.id,
+      fechaInicio: sesion.fecha_inicio,
+      fechaFin: sesion.fecha_fin,
+      motivo: sesion.motivo_pausa_codigo,
+      nota: sesion.motivo_pausa_nota,
+      horasNetas: Number(sesion.horas_netas ?? 0),
+    });
+    pausasPorCorrida.set(sesion.corrida_id, actuales);
+  }
+  for (const pausas of pausasPorCorrida.values()) {
+    pausas.sort((primera, segunda) => primera.fechaInicio.localeCompare(segunda.fechaInicio));
+  }
+
   const itemsPorCorrida = new Map<string, CorridaItem[]>();
   for (const item of items) {
     const partida = partidasPorId.get(item.partida_id);
-    const material = partida?.material_id ? materialesPorId.get(partida.material_id) : undefined;
+    const materialIdVisible = partida?.catalogo_material_id ?? partida?.material_id ?? null;
+    const material = materialIdVisible ? materialesPorId.get(materialIdVisible) : undefined;
+    const orden = partida ? ordenPorId.get(partida.orden_id) : undefined;
+    const codigoItem = partida?.codigo_item ?? partida?.codigo_pieza ?? '';
+    const esMaterialCliente = Boolean(
+      orden?.propuesta_revision_id
+      && materialClientePorOrden.has(`${orden.propuesta_revision_id}:${codigoItem}`),
+    );
+    const consumoRegistrado = consumosPorPartida.has(item.partida_id);
     const actuales = itemsPorCorrida.get(item.corrida_id) ?? [];
     actuales.push({
       id: item.id,
@@ -252,6 +311,10 @@ export async function obtenerLotesTableroServicio(
       hechoPiezas: partida ? Number(partida.cantidad_producida) : null,
       horasEstimadas: horasPorPartida.get(item.partida_id) ?? null,
       primeraPiezaPendiente: false,
+      catalogoMaterialId: partida?.catalogo_material_id ?? null,
+      requiereConsumo: Boolean(partida?.catalogo_material_id) && !esMaterialCliente && !consumoRegistrado,
+      materialCliente: esMaterialCliente,
+      consumoRegistrado,
     });
     itemsPorCorrida.set(item.corrida_id, actuales);
   }
@@ -288,6 +351,7 @@ export async function obtenerLotesTableroServicio(
       items: corridaItems,
       creadoEn: corrida.creado_en,
       sesion: sesionPorCorrida.get(corrida.id) ?? null,
+      pausas: pausasPorCorrida.get(corrida.id) ?? [],
       limiteHoras: corridaItems.reduce((total, item) => total + (item.horasEstimadas ?? 0), 0),
     };
   });

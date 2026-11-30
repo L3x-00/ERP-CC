@@ -47,7 +47,25 @@ export type CorridaItem = {
   hechoPiezas?: number | null;
   horasEstimadas?: number | null;
   primeraPiezaPendiente?: boolean;
+  /** Material de catálogo de la partida; null en servicio o material del cliente. */
+  catalogoMaterialId?: string | null;
+  /** El cierre del ítem exige consumo valorizado de material propio. */
+  requiereConsumo?: boolean;
+  /** El cliente aporta el material: se controla por piezas, no se valoriza. */
+  materialCliente?: boolean;
+  /** Ya existe un consumo registrado para la partida. */
+  consumoRegistrado?: boolean;
 };
+
+/** Pausa histórica del lote, de solo lectura en el formulario de cierre. */
+export interface PausaLote {
+  sesionId: string;
+  fechaInicio: string;
+  fechaFin: string | null;
+  motivo: string | null;
+  nota: string | null;
+  horasNetas: number;
+}
 
 /** Sesión activa o pausada de la corrida; una corrida tiene una sola sesión. */
 export interface SesionLote {
@@ -110,6 +128,8 @@ export interface LoteTablero {
   creadoEn: string;
   /** null cuando la corrida todavía no se inició. */
   sesion?: SesionLote | null;
+  /** Pausas de la corrida, en orden cronológico; se muestran en el cierre. */
+  pausas?: PausaLote[];
   /** Suma de las horas estimadas de los ítems, para el contador en vivo. */
   limiteHoras?: number | null;
 }

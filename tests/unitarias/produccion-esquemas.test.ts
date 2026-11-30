@@ -125,13 +125,45 @@ describe('esquemas de Producción', () => {
     const items = Array.from({ length: 200 }, (_, indice) => ({
       partidaId: `00000000-0000-4000-8000-${String(indice + 1).padStart(12, '0')}`,
       piezas: 1,
-      minutos: null,
+      minutos: 10,
     }));
     expect(esquemaCerrarSesion.safeParse({
       sesionId: uuidSesion,
       piezasProducidas: 1,
       estadoDestino: 'finalizada',
       itemsIntegrados: items,
+    }).success).toBe(true);
+  });
+
+  it('exige los minutos de cada ítem y un consumo válido cuando se declara', () => {
+    const base = {
+      sesionId: uuidSesion,
+      piezasProducidas: 1,
+      estadoDestino: 'finalizada' as const,
+    };
+    expect(esquemaCerrarSesion.safeParse({
+      ...base,
+      itemsIntegrados: [
+        { partidaId: uuidSesion, piezas: 1, minutos: null },
+        { partidaId: uuidMaterial, piezas: 1, minutos: 5 },
+      ],
+    }).success).toBe(false);
+    expect(esquemaCerrarSesion.safeParse({
+      ...base,
+      itemsIntegrados: [
+        {
+          partidaId: uuidSesion,
+          piezas: 1,
+          minutos: 5,
+          consumo: {
+            materialId: uuidMaterial,
+            cantidadUsada: 1,
+            cantidadScrap: 0,
+            motivo: 'Corte del lote',
+          },
+        },
+        { partidaId: uuidMaterial, piezas: 1, minutos: 5 },
+      ],
     }).success).toBe(true);
   });
 
