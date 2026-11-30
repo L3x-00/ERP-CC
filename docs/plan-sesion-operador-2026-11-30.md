@@ -155,3 +155,7 @@ no es necesaria.»
 - Suite completa de unitarias → **386 archivos / 3230 pruebas en verde**.
 - Escaneo de mojibake sobre todos los archivos del diff → solo las menciones
   intencionales de `docs/CUELLOS-DE-BOTELLA.md` §0/§6, sin secuencias nuevas.
+- CI (run 46462907179): plan, tipos/lint/unitarias, pgTAP e integración y 3 de 4
+  shards E2E en verde. El shard 4 falló porque `produccion-piso.spec` volvía a
+  `/operador` esperando el teclado, que ya no aparece con sesión persistente; se
+  actualizó el spec para esperar la entrada directa al piso.
