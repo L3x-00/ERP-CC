@@ -6121,7 +6121,7 @@ export type Database = {
       obtener_piezas_disponibles_procesos: {
         Args: { p_meta_proceso_ids: string[] }
         Returns: {
-          disponibles: number
+          disponibles: number | null
           meta_proceso_id: string
         }[]
       }

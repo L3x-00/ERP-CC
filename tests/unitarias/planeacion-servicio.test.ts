@@ -363,6 +363,44 @@ describe('servicios transaccionales de Planeación', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('deduplica los identificadores antes de pedir la disponibilidad', async () => {
+    const rpc = vi.fn(async (_nombre: string, args: { p_meta_proceso_ids: string[] }) => ({
+      data: args.p_meta_proceso_ids.map((id) => ({ meta_proceso_id: id, disponibles: 3 })),
+      error: null,
+    }));
+    const cliente = { rpc } as unknown as SupabaseClient<Database>;
+
+    const resultado = await obtenerDisponibilidadOperacionesServicio(
+      cliente,
+      ['meta-1', 'meta-1', 'meta-2'],
+    );
+
+    expect(rpc).toHaveBeenCalledWith('obtener_piezas_disponibles_procesos', {
+      p_meta_proceso_ids: ['meta-1', 'meta-2'],
+    });
+    expect([...resultado.keys()]).toEqual(['meta-1', 'meta-2']);
+    expect(resultado.get('meta-1')).toEqual({ disponibles: 3, error: false });
+  });
+
+  it('convierte el numeric de PostgREST y no deja pasar un valor no numérico', async () => {
+    const rpc = vi.fn(async () => ({
+      data: [
+        { meta_proceso_id: 'meta-decimal', disponibles: '2.5' },
+        { meta_proceso_id: 'meta-raro', disponibles: 'no-es-numero' },
+      ],
+      error: null,
+    }));
+    const cliente = { rpc } as unknown as SupabaseClient<Database>;
+
+    const resultado = await obtenerDisponibilidadOperacionesServicio(
+      cliente,
+      ['meta-decimal', 'meta-raro'],
+    );
+
+    expect(resultado.get('meta-decimal')).toEqual({ disponibles: 2.5, error: false });
+    expect(resultado.get('meta-raro')).toEqual({ disponibles: null, error: false });
+  });
+
   it('falla cerrado si no se puede verificar el proceso previo al programar', async () => {
     const cliente = clienteConRpc(vi.fn(async () => ({ data: null, error: { message: 'sin servicio' } })));
     await expect(programarPartidaRecursoServicio(cliente, {

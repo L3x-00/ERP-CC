@@ -3,7 +3,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(4);
+SELECT plan(7);
 
 INSERT INTO public.clientes (id, razon_social, nombre_comercial, estado)
 VALUES ('00000000-0000-4000-8000-0000001a3a01', 'Cliente PLANLOTE SA de CV', 'PLANLOTE', 'activo');
@@ -52,6 +52,33 @@ SELECT is(
   )),
   0,
   'No inventa filas para identificadores inexistentes'
+);
+
+SELECT ok(
+  NOT has_function_privilege(
+    'anon',
+    'public.obtener_piezas_disponibles_procesos(uuid[])',
+    'EXECUTE'
+  ),
+  'anon no puede ejecutar la disponibilidad por lote'
+);
+
+SELECT ok(
+  NOT has_function_privilege(
+    'authenticated',
+    'public.obtener_piezas_disponibles_procesos(uuid[])',
+    'EXECUTE'
+  ),
+  'authenticated no puede ejecutar la disponibilidad por lote'
+);
+
+SELECT ok(
+  has_function_privilege(
+    'service_role',
+    'public.obtener_piezas_disponibles_procesos(uuid[])',
+    'EXECUTE'
+  ),
+  'service_role sí puede ejecutar la disponibilidad por lote'
 );
 
 SELECT * FROM finish();

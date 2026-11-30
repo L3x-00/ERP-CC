@@ -309,7 +309,14 @@ export async function obtenerDisponibilidadOperacionesServicio(
   admin: SupabaseClient<Database>,
   metaProcesoIds: readonly string[],
 ): Promise<Map<string, DisponibilidadOperacionPlaneacion>> {
-  const ids = [...new Set(metaProcesoIds)];
+  const ids = [
+    ...new Set(
+      metaProcesoIds.filter(
+        (metaProcesoId): metaProcesoId is string =>
+          typeof metaProcesoId === 'string' && metaProcesoId.length > 0,
+      ),
+    ),
+  ];
   if (ids.length === 0) return new Map();
 
   const { data, error } = await admin.rpc('obtener_piezas_disponibles_procesos', {
@@ -317,6 +324,8 @@ export async function obtenerDisponibilidadOperacionesServicio(
   });
   const resultado = new Map<string, DisponibilidadOperacionPlaneacion>();
   if (error) {
+    // Un solo lote: si la llamada falla no hay dato para ninguna meta, así que
+    // todas quedan en fallo cerrado (antes solo caía la que fallaba).
     for (const metaProcesoId of ids) {
       resultado.set(metaProcesoId, { disponibles: null, error: true });
     }
@@ -324,10 +333,13 @@ export async function obtenerDisponibilidadOperacionesServicio(
   }
 
   const disponiblesPorMeta = new Map<string, number | null>(
-    (data ?? []).map((fila) => [
-      String(fila.meta_proceso_id),
-      fila.disponibles === null ? null : Number(fila.disponibles),
-    ]),
+    (data ?? []).map((fila) => {
+      const disponibles = fila.disponibles === null ? null : Number(fila.disponibles);
+      return [
+        String(fila.meta_proceso_id),
+        disponibles !== null && Number.isFinite(disponibles) ? disponibles : null,
+      ];
+    }),
   );
   for (const metaProcesoId of ids) {
     if (!disponiblesPorMeta.has(metaProcesoId)) {
