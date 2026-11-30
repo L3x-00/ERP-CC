@@ -28,8 +28,8 @@ export function SincronizadorPisoRealtime({
   const bloquearHastaRef = useRef(0);
 
   useEffect(() => {
-    const eventos = new EventSource('/api/produccion-piso/sincronizacion');
     let desmontado = false;
+    let eventos: EventSource | null = null;
 
     function ejecutarRefresco(): void {
       temporizadorRef.current = null;
@@ -61,20 +61,37 @@ export function SincronizadorPisoRealtime({
       bloquearHastaRef.current = Date.now() + MS_GRACIA_OPERACION_LOCAL;
     }
 
-    eventos.addEventListener('cambio', programarRefresco);
+    function conectar(): void {
+      eventos?.close();
+      const fuente = new EventSource('/api/produccion-piso/sincronizacion');
+      fuente.addEventListener('cambio', programarRefresco);
+      fuente.addEventListener('open', programarRefresco);
+      fuente.addEventListener('sesion_expirada', () => {
+        router.replace(rutaAlExpirar);
+      });
+      eventos = fuente;
+    }
 
-    eventos.addEventListener('open', programarRefresco);
+    function alCambiarVisibilidad(): void {
+      if (document.visibilityState !== 'visible') return;
+      // Al dormir la tablet el stream puede haber quedado cerrado: se vuelve a
+      // abrir para no perder cambios hasta la siguiente recarga manual.
+      if (eventos === null || eventos.readyState === EventSource.CLOSED) {
+        conectar();
+      }
+      programarRefresco();
+    }
 
-    eventos.addEventListener('sesion_expirada', () => {
-      router.replace(rutaAlExpirar);
-    });
+    conectar();
     window.addEventListener(EVENTO_OPERACION_LOCAL, bloquearRefrescoPorOperacionLocal);
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
 
     return () => {
       desmontado = true;
-      eventos.removeEventListener('cambio', programarRefresco);
-      eventos.close();
+      eventos?.close();
+      eventos = null;
       window.removeEventListener(EVENTO_OPERACION_LOCAL, bloquearRefrescoPorOperacionLocal);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
       if (temporizadorRef.current !== null) {
         clearTimeout(temporizadorRef.current);
         temporizadorRef.current = null;

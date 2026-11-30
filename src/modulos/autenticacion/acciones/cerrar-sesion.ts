@@ -10,7 +10,7 @@ import {
 } from '@/modulos/autenticacion/tipos/indice';
 import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtener-usuario-servidor';
 import { registrarLog } from '@/nucleo/auditoria/registrar-log';
-import { COOKIE_SESION_OPERADOR } from '@/nucleo/autenticacion/constantes';
+import { COOKIE_SESION_OPERADOR, COOKIE_SESION_OPERADOR_RESPALDO } from '@/nucleo/autenticacion/constantes';
 import { deserializarSesionOperador } from '@/nucleo/autenticacion/sesion';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import { crearClienteSupabaseServidor } from '@/nucleo/supabase/servidor';
@@ -39,6 +39,7 @@ export async function cerrarSesionAccion(): Promise<never> {
     const supabase = await crearClienteSupabaseServidor();
     await supabase.auth.signOut();
     almacenCookies.delete(COOKIE_SESION_OPERADOR);
+    almacenCookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
 
     if (usuario) {
       await registrarLog(usuario, 'cerrar_sesion', 'autenticacion', usuario.id);

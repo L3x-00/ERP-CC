@@ -90,13 +90,14 @@ export type UsuarioAutenticado = Usuario & {
   permisos: string[];
 };
 
-/** Sesión corta de operador de piso (cookie httpOnly). */
+/** Sesión de operador de piso (cookie httpOnly firmada). */
 export type SesionOperador = {
   usuarioId: string;
   nombreUsuario: string;
   iniciadaEn: string; // ISO 8601
   ultimaActividadEn: string; // ISO 8601
-  timeoutMinutos: number; // 15, 30, etc.
+  /** Vigencia de la vista delegada; la terminal PIN no caduca por tiempo. */
+  timeoutMinutos: number; // 15 para la delegación
   /** Las cookies historicas sin modo se interpretan como acceso por PIN. */
   modo?: 'pin' | 'delegada';
   administradorId?: string;

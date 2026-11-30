@@ -42,7 +42,15 @@ export async function obtenerContextoSesionOperadorActiva(): Promise<ContextoSes
     .eq('activo', true)
     .maybeSingle();
 
-  if (error || !operador || sesionOperadorRevocadaPorPin(sesion, operador.pin_cambiado_en)) {
+  // Un fallo de consulta no es una sesión inválida: si se devolviera `null`, las
+  // páginas redirigirían al PIN por un corte transitorio. Se propaga el error
+  // para que la pantalla de piso reintente sin pedir credenciales.
+  if (error) {
+    console.error('[AUTENTICACION] No se pudo verificar la sesión del operador:', error);
+    throw new Error('No se pudo verificar la sesión del operador');
+  }
+
+  if (!operador || sesionOperadorRevocadaPorPin(sesion, operador.pin_cambiado_en)) {
     return null;
   }
 
@@ -72,16 +80,37 @@ export async function obtenerContextoSesionOperadorActiva(): Promise<ContextoSes
   return { operador: operadorAutenticado, sesion, administrador };
 }
 
+/**
+ * Identidad de piso para consumidores tolerantes a fallos (acciones que ya
+ * validan `null`). Un error de consulta devuelve `null` en vez de tumbar la
+ * acción: se puede reintentar sin expulsar al operador al teclado del PIN.
+ */
 export async function obtenerOperadorConSesionActiva(): Promise<UsuarioAutenticado | null> {
-  return (await obtenerContextoSesionOperadorActiva())?.operador ?? null;
+  try {
+    return (await obtenerContextoSesionOperadorActiva())?.operador ?? null;
+  } catch (error) {
+    console.error('[AUTENTICACION] No se pudo resolver la sesión de piso:', error);
+    return null;
+  }
 }
 
-/** Rechaza y audita cualquier escritura intentada desde una vista delegada. */
+/**
+ * Rechaza y audita cualquier escritura intentada desde una vista delegada.
+ *
+ * Un fallo transitorio de consulta devuelve `null` (la acción responde con un
+ * error reintentable) en vez de propagar un 500; no borra la cookie ni expulsa.
+ */
 export async function obtenerOperadorParaMutacion(
   accionSolicitada: string,
   recursoId: string,
 ): Promise<UsuarioAutenticado | null> {
-  const contexto = await obtenerContextoSesionOperadorActiva();
+  let contexto: ContextoSesionOperador | null;
+  try {
+    contexto = await obtenerContextoSesionOperadorActiva();
+  } catch (error) {
+    console.error('[AUTENTICACION] No se pudo verificar la sesión para mutar:', error);
+    return null;
+  }
   if (!contexto) return null;
 
   if (!sesionOperadorEsDelegada(contexto.sesion)) {

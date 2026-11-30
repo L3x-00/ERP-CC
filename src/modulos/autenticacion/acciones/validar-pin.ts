@@ -10,8 +10,10 @@ import { esquemaValidarPin } from '@/modulos/autenticacion/validaciones/esquemas
 import { registrarAccesoNoValido, registrarLog } from '@/nucleo/auditoria/registrar-log';
 import {
   COOKIE_SESION_OPERADOR,
+  COOKIE_SESION_OPERADOR_RESPALDO,
   TIMEOUT_SESION_OPERADOR_MINUTOS,
 } from '@/nucleo/autenticacion/constantes';
+import { crearOpcionesCookieSesionPin } from '@/nucleo/autenticacion/cookie-sesion-operador';
 import {
   estaBloqueado,
   limpiarIntentos,
@@ -32,8 +34,9 @@ const MENSAJE_BLOQUEADO = 'Demasiados intentos. Intenta de nuevo más tarde.';
  * registra el evento en auditoría. Mensajes de error genéricos: nunca revela
  * si el PIN existe.
  *
- * C10: la cookie es de sesión (sin `maxAge`), así que sobrevive mientras la
- * ventana siga abierta y desaparece al cerrarla; la sesión no vence por tiempo.
+ * C10: la cookie es persistente (400 días) para sobrevivir al cierre del
+ * navegador/tablet; la sesión no vence por tiempo y solo se revoca al rotar el
+ * PIN o desactivar la cuenta.
  *
  * @param entrada Datos sin validar ({ pin }).
  * @returns `{ exito: true, datos: { nombreUsuario } }` si el PIN es válido
@@ -82,12 +85,10 @@ export async function validarPinAccion(
 
     const valorCookie = await serializarSesionOperador(sesion);
     const almacenCookies = await cookies();
-    almacenCookies.set(COOKIE_SESION_OPERADOR, valorCookie, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      path: '/',
-    });
+    almacenCookies.set(COOKIE_SESION_OPERADOR, valorCookie, crearOpcionesCookieSesionPin());
+    // Un ingreso nuevo invalida cualquier respaldo de una vista delegada previa:
+    // jamás debe resucitar la sesión anterior de esta terminal.
+    almacenCookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
 
     const operadorAutenticado: UsuarioAutenticado = { ...operador, permisos: [] };
     try {

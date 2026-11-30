@@ -109,9 +109,10 @@ export async function deserializarSesionOperador(
  * Verifica si la sesión de operador expiró.
  *
  * C10: la terminal de piso no caduca por tiempo. El operador conserva su sesión
- * hasta que pulsa «Salir» o cierra la ventana (la cookie es de sesión del
- * navegador); la revocación sigue vigente al rotar el PIN o desactivar la
- * cuenta. La vista delegada de un administrador mantiene su vencimiento fijo.
+ * hasta que pulsa «Salir» o rota su PIN (la cookie persistente sobrevive al
+ * cierre del navegador); la revocación sigue vigente al rotar el PIN o
+ * desactivar la cuenta. La vista delegada de un administrador mantiene su
+ * vencimiento fijo.
  */
 export function sesionOperadorExpirada(sesion: SesionOperador, ahora: Date = new Date()): boolean {
   if (!sesionOperadorEsDelegada(sesion)) {
@@ -145,6 +146,57 @@ export function sesionOperadorVencidaAbsoluta(
     return true;
   }
   return ahora.getTime() > inicio + MAXIMO_SESION_OPERADOR_MINUTOS * 60 * 1000;
+}
+
+/** Estado de la revalidación periódica del relay SSE de piso. */
+export type RevalidacionPiso =
+  | {
+    rol: 'operador';
+    /** La consulta a `usuarios` falló: no se puede afirmar que la sesión cayó. */
+    errorConsulta: boolean;
+    ahoraMs: number;
+    /** Vencimiento fijo de la delegación; `Infinity` para la terminal PIN. */
+    expiraEnMs: number;
+    operadorActual: { pinCambiadoEn: string | null } | null;
+    pinCambiadoEn: string | null;
+    /** La sesión es delegada: además del operador, el administrador debe seguir vigente. */
+    administradorRequerido: boolean;
+    administradorVigente: boolean;
+  }
+  | {
+    rol: 'administrador';
+    /** La consulta al administrador falló: no se puede afirmar que la sesión cayó. */
+    errorConsulta: boolean;
+    administradorVigente: boolean;
+  };
+
+/**
+ * Decide si la revalidación periódica debe cerrar la terminal de piso.
+ *
+ * Un error transitorio de consulta no expulsa: la conexión se reconecta y la
+ * siguiente petición vuelve a validar (las mutaciones siguen bloqueadas por el
+ * servidor). Solo expulsa una fila ausente, un PIN rotado, una delegación
+ * vencida o un administrador requerido que dejó de ser válido.
+ */
+export function revalidacionPisoDebeExpirar(estado: RevalidacionPiso): boolean {
+  if (estado.errorConsulta) {
+    return false;
+  }
+
+  if (estado.rol === 'administrador') {
+    return !estado.administradorVigente;
+  }
+
+  if (estado.ahoraMs >= estado.expiraEnMs) {
+    return true;
+  }
+  if (estado.operadorActual === null) {
+    return true;
+  }
+  if ((estado.operadorActual.pinCambiadoEn ?? null) !== (estado.pinCambiadoEn ?? null)) {
+    return true;
+  }
+  return estado.administradorRequerido && !estado.administradorVigente;
 }
 
 /** Una rotación de PIN revoca las cookies emitidas con el PIN anterior. */

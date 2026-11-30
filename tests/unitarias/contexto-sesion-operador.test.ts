@@ -143,4 +143,19 @@ describe('contexto de sesion de operador', () => {
     await expect(obtenerActorProduccionParaMutacion('crear_corrida', OPERADOR.id))
       .resolves.toBeNull();
   });
+
+  it('propaga el error de consulta en vez de fingir una sesion revocada', async () => {
+    maybeSingleMock.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+
+    await expect(obtenerContextoSesionOperadorActiva()).rejects.toThrow(
+      'No se pudo verificar la sesión del operador',
+    );
+  });
+
+  it('una mutacion devuelve null (reintentable) ante un error de consulta', async () => {
+    maybeSingleMock.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+
+    await expect(obtenerOperadorParaMutacion('registrar_avance_partida', OPERADOR.id))
+      .resolves.toBeNull();
+  });
 });

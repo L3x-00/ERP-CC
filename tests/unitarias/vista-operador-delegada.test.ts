@@ -5,23 +5,37 @@ const {
   serializarMock,
   registrarLogMock,
   cookiesSetMock,
+  cookiesGetMock,
+  cookiesDeleteMock,
+  deserializarMock,
   maybeSingleMock,
 } = vi.hoisted(() => ({
   obtenerUsuarioMock: vi.fn(),
   serializarMock: vi.fn(),
   registrarLogMock: vi.fn(),
   cookiesSetMock: vi.fn(),
+  cookiesGetMock: vi.fn(),
+  cookiesDeleteMock: vi.fn(),
+  deserializarMock: vi.fn(),
   maybeSingleMock: vi.fn(),
 }));
 
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ set: cookiesSetMock }),
+  cookies: async () => ({
+    set: cookiesSetMock,
+    get: cookiesGetMock,
+    delete: cookiesDeleteMock,
+  }),
 }));
 vi.mock('@/modulos/autenticacion/servicios/obtener-usuario-servidor', () => ({
   obtenerUsuarioServidor: () => obtenerUsuarioMock(),
 }));
 vi.mock('@/nucleo/autenticacion/sesion', () => ({
   serializarSesionOperador: (...args: unknown[]) => serializarMock(...args),
+  deserializarSesionOperador: (...args: unknown[]) => deserializarMock(...args),
+  sesionOperadorEsDelegada: (sesion: { modo?: string }) => sesion.modo === 'delegada',
+  sesionOperadorExpirada: () => false,
+  sesionOperadorVencidaAbsoluta: () => false,
 }));
 vi.mock('@/nucleo/auditoria/registrar-log', () => ({
   registrarLog: (...args: unknown[]) => registrarLogMock(...args),
@@ -59,6 +73,8 @@ beforeEach(() => {
   obtenerUsuarioMock.mockResolvedValue(ADMIN);
   serializarMock.mockResolvedValue('cookie-firmada');
   registrarLogMock.mockResolvedValue(undefined);
+  cookiesGetMock.mockReturnValue(undefined);
+  deserializarMock.mockResolvedValue(null);
   maybeSingleMock.mockResolvedValue({
     data: {
       id: OPERADOR_ID,
@@ -125,6 +141,57 @@ describe('iniciarVistaOperadorAccion', () => {
         motivo: 'Revisar instrucciones del trabajo',
         expiraEn: '2026-10-10T12:15:00.000Z',
       }),
+    );
+  });
+
+  it('respalda la sesión PIN previa antes de escribir la vista delegada', async () => {
+    cookiesGetMock.mockImplementation((nombre: string) => (
+      nombre === 'sesion_operador' ? { value: 'cookie-pin-previa' } : undefined
+    ));
+    deserializarMock.mockResolvedValue({
+      usuarioId: OPERADOR_ID,
+      nombreUsuario: 'Operador Uno',
+      iniciadaEn: '2026-10-10T11:00:00.000Z',
+      ultimaActividadEn: '2026-10-10T11:00:00.000Z',
+      timeoutMinutos: 15,
+      modo: 'pin',
+    });
+
+    const respuesta = await iniciarVistaOperadorAccion({
+      operadorId: OPERADOR_ID,
+      motivo: 'Revisar instrucciones',
+    });
+
+    expect(respuesta.exito).toBe(true);
+    expect(cookiesSetMock).toHaveBeenCalledWith(
+      'sesion_operador_respaldo',
+      'cookie-pin-previa',
+      expect.objectContaining({ httpOnly: true, path: '/', maxAge: 400 * 24 * 60 * 60 }),
+    );
+  });
+
+  it('no respalda si la cookie previa ya era otra delegación', async () => {
+    cookiesGetMock.mockImplementation((nombre: string) => (
+      nombre === 'sesion_operador' ? { value: 'cookie-delegada-previa' } : undefined
+    ));
+    deserializarMock.mockResolvedValue({
+      usuarioId: OPERADOR_ID,
+      nombreUsuario: 'Operador Uno',
+      iniciadaEn: '2026-10-10T11:00:00.000Z',
+      ultimaActividadEn: '2026-10-10T11:00:00.000Z',
+      timeoutMinutos: 15,
+      modo: 'delegada',
+    });
+
+    await iniciarVistaOperadorAccion({
+      operadorId: OPERADOR_ID,
+      motivo: 'Revisar instrucciones',
+    });
+
+    expect(cookiesSetMock).not.toHaveBeenCalledWith(
+      'sesion_operador_respaldo',
+      expect.anything(),
+      expect.anything(),
     );
   });
 });

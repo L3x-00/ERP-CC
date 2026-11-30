@@ -1,5 +1,15 @@
-/** Minutos de inactividad antes de cerrar sesión de operador. */
+/** Minutos de vigencia de la vista delegada de un administrador en piso. */
 export const TIMEOUT_SESION_OPERADOR_MINUTOS = 15;
+
+/**
+ * Días que dura la cookie de la terminal PIN. La sesión no caduca por tiempo:
+ * el servidor solo la revoca al rotar el PIN o desactivar la cuenta. 400 es el
+ * tope que aceptan los navegadores basados en Chromium.
+ */
+export const DIAS_COOKIE_SESION_OPERADOR = 400;
+
+/** Segundos equivalentes a `DIAS_COOKIE_SESION_OPERADOR`. */
+export const SEGUNDOS_COOKIE_SESION_OPERADOR = DIAS_COOKIE_SESION_OPERADOR * 24 * 60 * 60;
 
 /**
  * Vigencia máxima absoluta de una sesión de operador, contada desde
@@ -28,6 +38,12 @@ export const BLOQUEO_LOGIN_MINUTOS = 15;
 
 /** Nombre de la cookie de sesión de operador (httpOnly). */
 export const COOKIE_SESION_OPERADOR = 'sesion_operador';
+
+/**
+ * Cookie que guarda la sesión PIN previa mientras un administrador usa la vista
+ * delegada en la misma terminal. Se restaura al cerrar o vencer la delegación.
+ */
+export const COOKIE_SESION_OPERADOR_RESPALDO = 'sesion_operador_respaldo';
 
 /** Rondas de sal para hash bcrypt del PIN. */
 export const RONDAS_SAL_BCRYPT = 10;

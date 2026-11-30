@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
 import { LogotipoEmpresa } from '@/compartido/componentes/diseno/logotipo-empresa';
 import { BotonTema } from '@/compartido/componentes/navegacion/boton-tema';
 import { TecladoPin } from '@/modulos/autenticacion/componentes/teclado-pin';
 import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtener-usuario-servidor';
+import { obtenerContextoSesionOperadorActiva } from '@/nucleo/autenticacion/obtener-operador-sesion';
 
 /**
  * Página de acceso de operadores de piso mediante PIN numérico.
@@ -13,6 +15,14 @@ import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtene
  * se ofrece el atajo al piso en solo lectura: ese rol no usa PIN.
  */
 export default async function PaginaOperador() {
+  // La terminal PIN no caduca por tiempo: si la cookie sigue vigente, entrar
+  // directo al piso en vez de mostrar el teclado. Un error de consulta se trata
+  // como "sin sesión" para no dejar la puerta en un bucle de error.
+  const contexto = await obtenerContextoSesionOperadorActiva().catch(() => null);
+  if (contexto) {
+    redirect('/produccion-piso');
+  }
+
   const usuario = await obtenerUsuarioServidor();
   const esAdmin = usuario?.rol === 'admin' && usuario.activo;
 

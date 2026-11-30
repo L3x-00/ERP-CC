@@ -146,3 +146,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | El aviso de «máquina ocupada» tardaba en aparecer y, cuando el otro operador cerraba la sesión, seguía visible hasta recargar | El sincronizador del piso solo hacía `router.refresh()` y no invalidaba `ocupacionDetalle`; además `mensajeOcupadoLocal` se fijaba al cambiar fecha/turno y nunca se descartaba, ganando al dato fresco | Invalidar solo `['produccion','ocupacion-inicio']` con throttle de 350 ms y gracia revaluada al ejecutar; el aviso local se ignora si el prop del servidor cambió en el mismo contexto (hoy/matutino); error sin dato previo = «no se pudo comprobar», nunca «libre» |
+
+## 24. La terminal pedía el PIN otra vez tras dejarla inactiva
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Tras dejar la tablet de piso sin usar un rato, la pantalla volvía al teclado del PIN aunque el operador seguía en su turno | El servidor ya no caducaba la sesión PIN por tiempo (C10), pero (a) la cookie se emitía sin `maxAge`/`expires`, así que era de sesión del navegador y se perdía al cerrar/despertar la tablet; (b) `obtenerContextoSesionOperadorActiva` convertía *cualquier* error de consulta en `null`, y las páginas/SSE lo interpretaban como sesión revocada; (c) la vista delegada de un administrador escribía la misma cookie con 15 min y la borraba al cerrar | La cookie PIN es persistente (400 días, tope de Chromium) y el servidor solo la revoca al rotar el PIN o desactivar la cuenta. Un error de consulta **no** es una sesión inválida: se propaga o se trata como transitorio, nunca como cierre. La vista delegada respalda la cookie PIN y la restaura al cerrar/vencer; «Salir» borra ambas. Cambiar de operador exige «Salir» |
