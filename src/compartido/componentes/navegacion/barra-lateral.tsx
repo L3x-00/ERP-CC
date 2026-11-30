@@ -50,10 +50,15 @@ function ContenidoNavegacion({
             )}
             {items.map((modulo) => {
               const activo = estaActivo(pathname, modulo.href);
+              // §2.1 (H4): cada prefetch de shell ejecuta el layout privado
+              // completo (auth + permisos + configuración) y el menú está
+              // siempre en viewport, así que Next precargaba las 12 rutas al
+              // abrir una pantalla. La navegación explícita no cambia.
               return (
                 <Link
                   key={modulo.href}
                   href={modulo.href}
+                  prefetch={false}
                   onClick={alNavegar}
                   aria-current={activo ? 'page' : undefined}
                   title={contraida ? modulo.etiqueta : undefined}

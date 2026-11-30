@@ -720,3 +720,9 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | En CI (`page.goto` + `expect(...).toBeVisible()`) el test falla con `strict mode violation: resolved to 2 elements` para contenedores que existen una sola vez: `pagina-dashboard`, `seccion-kpis`, `cola-entregas`, `fila-orden-*`. En local y con la traza ya asentada sólo hay un nodo | Next entrega la página como shell más segmentos de streaming dentro de un `<div hidden>`; hasta que la hidratación los revela, el mismo árbol está dos veces en el DOM (una copia visible y otra oculta) y un locator estricto cuenta las dos. La traza lo confirma: el segundo nodo vive bajo un ancestro `hidden` | Un `expect` sobre un contenedor que puede llegar por streaming usa la copia visible: `page.getByTestId(id).filter({ visible: true })` (helper `tests/e2e/utilidades/visibilidad-streaming.ts`). No usar `.first()`/`.last()`: el orden de la copia oculta no es estable. Las aserciones negativas (`toHaveCount(0)`) no lo necesitan |
+
+## 97. El menú lateral precargaba 12 shells y cada shell ejecuta el layout privado
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Abrir una pantalla costaba ~57 peticiones y 24 RSC de prefetch; cada shell resolvía sesión, usuario, permisos y configuración, y el sistema parecía caerse "justo al entrar" | Las 16 rutas del menú tienen `loading.tsx`, y Next precarga el shell de toda ruta dinámica con `loading`; el `<Link>` del menú, siempre en viewport, no llevaba `prefetch={false}` | El menú principal no precarga: los 12 enlaces de `barra-lateral.tsx` usan `prefetch={false}` y la navegación explícita sigue igual. El prefetch se reserva para enlaces contextuales donde el destino se visita de verdad. La prueba unitaria intercepta `next/link` y falla si algún módulo vuelve a precargar |
