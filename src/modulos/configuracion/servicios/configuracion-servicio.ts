@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { cache } from 'react';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import type { Database, Json } from '@/compartido/tipos/supabase';
 import {
@@ -123,6 +124,20 @@ export async function obtenerConfiguracionGeneral(
 }
 
 /**
+ * Lectura del singleton compartida por el layout y la página de la MISMA
+ * petición.
+ *
+ * `cache()` memoriza por identidad de argumentos, y el cliente admin por
+ * defecto es un objeto nuevo en cada llamada: por eso la función cacheada no
+ * recibe argumentos y crea el cliente por dentro. No se comparte entre
+ * peticiones (vive en el almacén del render), así que una configuración recién
+ * guardada se lee fresca en la siguiente petición. Dentro de la misma petición,
+ * quien necesite el valor posterior a una escritura debe leer con su propio
+ * cliente (`obtenerConfiguracionGeneral(cliente)`), que no pasa por aquí.
+ */
+const configuracionDeLaPeticion = cache(async () => obtenerConfiguracionGeneral());
+
+/**
  * Actualiza solo una sección bajo el lock de la RPC. `datos` es JSON para
  * secciones estructuradas y un número para tipo de cambio/IVA.
  */
@@ -151,9 +166,11 @@ export async function actualizarConfiguracionSeccion(
 
 /** Obtiene el tipo de cambio vigente con fallback defensivo. */
 export async function obtenerTipoCambioVigente(
-  cliente: ClienteConfiguracion = crearClienteSupabaseAdmin(),
+  cliente?: ClienteConfiguracion,
 ): Promise<number> {
-  const configuracion = await obtenerConfiguracionGeneral(cliente);
+  const configuracion = cliente
+    ? await obtenerConfiguracionGeneral(cliente)
+    : await configuracionDeLaPeticion();
   return configuracion.tipoCambioUsd;
 }
 
@@ -162,10 +179,12 @@ export async function obtenerTipoCambioVigente(
  * `actualizado_en`, que cambia con cualquier sección de configuración.
  */
 export async function obtenerEstadoTipoCambioDiario(
-  cliente: ClienteConfiguracion = crearClienteSupabaseAdmin(),
+  cliente?: ClienteConfiguracion,
   ahora: Date = new Date(),
 ): Promise<EstadoTipoCambioDiario> {
-  const configuracion = await obtenerConfiguracionGeneral(cliente);
+  const configuracion = cliente
+    ? await obtenerConfiguracionGeneral(cliente)
+    : await configuracionDeLaPeticion();
   return evaluarTipoCambioDiario({
     tipoCambioActualizadoEn: configuracion.tipoCambioActualizadoEn,
     tipoCambioUsd: configuracion.tipoCambioUsd,
