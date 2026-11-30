@@ -8,8 +8,8 @@ const { setTheme, estado } = vi.hoisted(() => ({
   estado: { tema: 'light' as 'light' | 'dark' | undefined },
 }));
 
-vi.mock('next-themes', () => ({
-  useTheme: () => ({ resolvedTheme: estado.tema, setTheme }),
+vi.mock('@/compartido/componentes/tema/proveedor-tema', () => ({
+  useTema: () => ({ resolvedTheme: estado.tema, setTheme }),
 }));
 vi.mock('@/modulos/comentarios/componentes/indice', () => ({
   CentroNotificacionesHeader: () => null,

@@ -5,8 +5,8 @@ import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('next-themes', () => ({
-  useTheme: () => ({ resolvedTheme: 'light', setTheme: vi.fn() }),
+vi.mock('@/compartido/componentes/tema/proveedor-tema', () => ({
+  useTema: () => ({ resolvedTheme: 'light', setTheme: vi.fn() }),
 }));
 vi.mock('@/modulos/comentarios/componentes/indice', () => ({
   CentroNotificacionesHeader: () => null,
