@@ -715,6 +715,18 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | --- | --- | --- |
 | El middleware se optimizó para verificar el JWT en el propio Worker (sin `GET /auth/v1/user`), pero en local seguía haciendo la llamada y las cuentas de peticiones no bajaban | El Supabase local firma con **HS256** (secreto compartido) y el proyecto remoto con **ES256** (clave asimétrica, `/.well-known/jwks.json` responde una clave `EC`). `getClaims()` solo verifica en local si el `alg` es asimétrico y hay `kid`; con HS256 cae a `getUser(token)` por diseño. El resultado es el mismo comportamiento que antes, sin error visible | 1) Comprueba el `alg` real del token (`header.alg` del access token) antes de prometer un ahorro por verificación local. 2) Prueba el camino asimétrico con un JWT firmado a mano contra el JWKS (WebCrypto `ECDSA`/P-256), no con el proyecto local. 3) En el middleware, `getClaims` debe ir en `try/catch` y caer a `getUser()`: un JWK con un algoritmo no soportado lanza en vez de devolver `error`. 4) `cache()` de React indexa por **identidad de argumentos**: si la función recibe `crearClienteSupabaseAdmin()` por defecto, cada llamada crea un cliente nuevo y nunca deduplica; la lectura compartida debe ser de cero argumentos. 5) Toda ruta con cliente `service_role` necesita su propia guardia RSC (`obtenerUsuarioServidor()`): el layout de `(piso)` no valida y el middleware no es autorización |
 
+## 94. El script inline de tema viajaba stringificado y el minificador le metió `__name`
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El tema claro/oscuro nunca se aplicaba en producción y la consola mostraba `ReferenceError: __name is not defined`; el `<html>` se quedaba sin clase y la elección no persistía tras recargar | `next-themes` serializa el script inicial con `Function.prototype.toString()` dentro de un `<script dangerouslySetInnerHTML>`. El build de Turbopack usa `keepNames` e inyecta `__name(fn, "fn")` al compilar la función de origen; ese texto viaja en el string pero el ayudante no existe en el navegador, y la llamada quedaba antes del `try` | 1) Un script inline que se construye por stringificación nunca debe depender de ayudantes del empaquetador. 2) Escribe el script como **texto literal** (ES5) e inyéctalo con `dangerouslySetInnerHTML`. 3) Que el estado de React lo sincronice un proveedor propio (`useSyncExternalStore`), no el paquete. 4) Regresión doble: unitaria que falla si `src` importa el paquete y verificador de build (`scripts/ci/verificar-tema-inline.mjs`) que falla si algún HTML generado contiene `__name(`. 5) El mismo patrón aplica a cualquier librería que serialice funciones a un `<script>` |
+
+## 95. El encabezado de la aplicación leía los cinco JSONB de la configuración en cada petición
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Cada navegación dentro del shell pagaba una lectura de `configuracion_sistema` con `select('*')` (≈1.5 KB y cinco JSONB) solo para decidir si el recordatorio del tipo de cambio estaba vencido | `obtenerEstadoTipoCambioDiario()` reutilizaba `obtenerConfiguracionGeneral()`, que mapea y valida empresa, tarifas, plantillas, tiers y categorías de gasto; el encabezado necesita dos columnas | El encabezado se lee con una proyección de dos columnas (`tipo_cambio_usd, tipo_cambio_actualizado_en`) en una `cache()` **sin argumentos**; la configuración completa conserva su lista explícita de columnas y los mismos fallbacks (`tipoCambioDiarioDesdeFila`). Lo que la pantalla no usa, no se pide |
+
 ## 96. E2E: el mismo `data-testid` aparece dos veces mientras la página termina de hidratar
 
 | Síntoma | Causa real | Regla |
