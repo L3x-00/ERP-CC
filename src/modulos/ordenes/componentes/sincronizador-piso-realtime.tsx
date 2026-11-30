@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+
+const CLAVE_OCUPACION_INICIO = ['produccion', 'ocupacion-inicio'] as const;
 
 const MS_AGRUPACION_RAFAGA = 350;
 const MS_GRACIA_OPERACION_LOCAL = 1_500;
@@ -20,21 +23,38 @@ export function SincronizadorPisoRealtime({
   rutaAlExpirar?: string;
 }) {
   const router = useRouter();
+  const clienteConsultas = useQueryClient();
   const temporizadorRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bloquearHastaRef = useRef(0);
 
   useEffect(() => {
     const eventos = new EventSource('/api/produccion-piso/sincronizacion');
+    let desmontado = false;
+
+    function ejecutarRefresco(): void {
+      temporizadorRef.current = null;
+      // La gracia puede haberse activado después de agendar el timer: se
+      // comprueba al ejecutar, no solo al programar.
+      const restante = bloquearHastaRef.current - Date.now();
+      if (restante > 0) {
+        programar(restante);
+        return;
+      }
+      if (!desmontado) {
+        void clienteConsultas.invalidateQueries({ queryKey: CLAVE_OCUPACION_INICIO });
+        router.refresh();
+      }
+    }
+
+    function programar(espera: number): void {
+      // No reiniciar el temporizador: con varias escrituras seguidas, resetearlo
+      // dejaría la invalidación sin dispararse.
+      if (temporizadorRef.current !== null) return;
+      temporizadorRef.current = setTimeout(ejecutarRefresco, espera);
+    }
 
     function programarRefresco(): void {
-      if (temporizadorRef.current !== null) {
-        clearTimeout(temporizadorRef.current);
-      }
-      const esperaPorOperacionLocal = Math.max(0, bloquearHastaRef.current - Date.now());
-      temporizadorRef.current = setTimeout(() => {
-        temporizadorRef.current = null;
-        router.refresh();
-      }, Math.max(MS_AGRUPACION_RAFAGA, esperaPorOperacionLocal));
+      programar(MS_AGRUPACION_RAFAGA);
     }
 
     function bloquearRefrescoPorOperacionLocal(): void {
@@ -51,6 +71,7 @@ export function SincronizadorPisoRealtime({
     window.addEventListener(EVENTO_OPERACION_LOCAL, bloquearRefrescoPorOperacionLocal);
 
     return () => {
+      desmontado = true;
       eventos.removeEventListener('cambio', programarRefresco);
       eventos.close();
       window.removeEventListener(EVENTO_OPERACION_LOCAL, bloquearRefrescoPorOperacionLocal);
@@ -59,7 +80,7 @@ export function SincronizadorPisoRealtime({
         temporizadorRef.current = null;
       }
     };
-  }, [router, rutaAlExpirar]);
+  }, [router, clienteConsultas, rutaAlExpirar]);
 
   return null;
 }

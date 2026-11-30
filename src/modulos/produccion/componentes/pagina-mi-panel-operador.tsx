@@ -199,11 +199,16 @@ export function PaginaMiPanelOperador({
         fecha: hoy,
         turno: 'matutino',
       });
-      return respuesta.exito ? respuesta.datos ?? null : null;
+      if (!respuesta.exito) {
+        throw new Error('No se pudo comprobar la disponibilidad de la máquina');
+      }
+      return respuesta.datos ?? null;
     },
     enabled: procesoSeleccionado !== null,
   });
-  const mensajeOcupado = procesoSeleccionado?.equipoOcupadoPor ?? ocupacionDetalle.data ?? null;
+  const mensajeOcupado = ocupacionDetalle.isError && ocupacionDetalle.data == null
+    ? 'No se pudo comprobar la máquina; reintenta antes de iniciar.'
+    : ocupacionDetalle.data ?? procesoSeleccionado?.equipoOcupadoPor ?? null;
   const ocupacionLote = useQuery({
     queryKey: ['produccion', 'ocupacion-lote', loteActual?.id ?? null, hoy],
     queryFn: async () => {
