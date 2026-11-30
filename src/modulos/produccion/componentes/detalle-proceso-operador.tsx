@@ -38,6 +38,10 @@ import {
   maximoPiezasProceso,
   validarCantidadPiezas,
 } from '@/modulos/produccion/utilidades/indice';
+import {
+  fechaInicioSugerida,
+  turnoInicioSugerido,
+} from '@/modulos/produccion/utilidades/mi-panel-operador';
 import { etiquetaPiezasProceso, verboProceso } from '@/modulos/produccion/utilidades/procesos';
 import type { SugerenciaCorrida } from '@/modulos/produccion/utilidades/agrupacion-corridas';
 import {
@@ -234,11 +238,16 @@ export function DetalleProcesoOperador({
   // aviso nombra al reclamante para que el operador sepa a quién pedirlo.
   const procesoAjeno = proceso !== null && proceso.reclamo !== null && !proceso.reclamadoPorMi;
   const soloDetalle = soloLectura || procesoAjeno;
-  // Iniciar hoy: se autocompleta con el día de negocio del dispositivo.
-  // Reprogramar: campo aparte, vacío, porque el operador elige otro día.
-  const [fecha, setFecha] = useState(hoy);
+  // Obs. 2026-11-30: el día y turno los programó Administración; se
+  // autocompletan con la reserva/programación más reciente, nunca con una
+  // fecha vencida. Reprogramar sigue usando su campo aparte y vacío.
+  const [fecha, setFecha] = useState(() => (
+    proceso ? fechaInicioSugerida(proceso, hoy) : hoy
+  ));
   const [fechaMovimiento, setFechaMovimiento] = useState('');
-  const [turno, setTurno] = useState<string>(proceso?.reclamo?.turno ?? 'matutino');
+  const [turno, setTurno] = useState<string>(() => (
+    proceso ? turnoInicioSugerido(proceso) : 'matutino'
+  ));
   const [mensajeOcupadoLocal, setMensajeOcupadoLocal] = useState<string | null>(null);
   const mensajeOcupadoEfectivo = mensajeOcupadoLocal ?? mensajeEquipoOcupado;
   // Solo en trabajo independiente: si la operación terminó, el paso siguiente

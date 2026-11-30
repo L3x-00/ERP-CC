@@ -27,6 +27,38 @@ export interface ResumenMiPanel {
   horasTrabajadas: number;
 }
 
+type JornadaSugerible = Pick<ProcesoEspacioOperador, 'reclamo' | 'programacion'>;
+
+/**
+ * La reserva y la programación pueden divergir: reprogramar toca solo la
+ * programación y «mover reserva» toca solo el reclamo. Se elige el registro
+ * actualizado más tarde para no mostrar una fecha obsoleta.
+ */
+function jornadaMasReciente(proceso: JornadaSugerible) {
+  const { reclamo, programacion } = proceso;
+  if (!reclamo) return programacion;
+  if (!programacion) return reclamo;
+  return (reclamo.actualizadoEn ?? '') >= (programacion.actualizadoEn ?? '')
+    ? reclamo
+    : programacion;
+}
+
+/**
+ * Día a autocompletar al iniciar. El RPC de inicio sobrescribe
+ * `programacion_areas.fecha_programada` con la fecha enviada, así que una
+ * fecha vencida movería la programación del administrador al pasado: se
+ * sustituye por hoy (decisión del PO).
+ */
+export function fechaInicioSugerida(proceso: JornadaSugerible, hoy: string): string {
+  const fecha = jornadaMasReciente(proceso)?.fecha ?? hoy;
+  return fecha < hoy ? hoy : fecha;
+}
+
+/** Turno del mismo registro que aportó la fecha sugerida. */
+export function turnoInicioSugerido(proceso: JornadaSugerible, defecto = 'matutino'): string {
+  return jornadaMasReciente(proceso)?.turno ?? defecto;
+}
+
 export function obtenerMisProcesos(
   procesos: readonly ProcesoEspacioOperador[],
   operadorId: string,

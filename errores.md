@@ -128,3 +128,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | `supabase_migrations` remoto tenía 277 filas y local 283; las 6 últimas del 28/11 parecían pendientes | El PO había aplicado las migraciones por otro medio y el historial no se registró; objetos, funciones, índices y DML ya existían en remoto | No re-ejecutar migraciones: verificar huella y registrar con `migration repair --status applied` o INSERT controlado vía `db query --linked`. Nunca marcar como aplicadas las migraciones de PRs aún no desplegados |
+
+## 21. Doble paso para iniciar un proceso desde Mi panel
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| «Iniciar proceso» abría la ficha «Gestionar proceso» y había que scrollear y pulsar de nuevo para llegar al checklist; el día de la jornada quedaba vacío aunque Planeación ya asignó fecha y operador | `onIniciar` solo abría el modal de detalle y el input inicializaba con `hoy`, ignorando la reserva/programación | El botón del panel prepara la jornada y abre el checklist directo; «Gestionar proceso» sigue abriendo la ficha. La fecha se elige del registro con `actualizadoEn` más reciente y nunca es pasada (el RPC sobrescribe la programación); el checklist muestra día/turno y no se cierra al fallar |
