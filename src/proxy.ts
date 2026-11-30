@@ -1,6 +1,10 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { COOKIE_SESION_OPERADOR } from '@/nucleo/autenticacion/constantes';
+import { COOKIE_SESION_OPERADOR, COOKIE_SESION_OPERADOR_RESPALDO } from '@/nucleo/autenticacion/constantes';
+import {
+  crearOpcionesCookieSesionPin,
+  sesionRespaldadaEsRestaurable,
+} from '@/nucleo/autenticacion/cookie-sesion-operador';
 import {
   deserializarSesionOperador,
   sesionOperadorEsDelegada,
@@ -70,6 +74,12 @@ export async function proxy(request: NextRequest) {
       || sesionOperadorVencidaAbsoluta(sesionOperador);
 
     if (esRutaPiso && sesionInvalida) {
+      // Si la delegación de un administrador venció, la terminal PIN que estaba
+      // respaldada vuelve a tomar el control. Se redirige para que la petición
+      // siguiente ya viaje con la cookie restaurada.
+      const restaurada = await restaurarSesionRespaldada();
+      if (restaurada) return restaurada;
+
       // Un administrador con sesión del sistema entra al piso en solo lectura
       // sin PIN; la terminal de operador (sin sesión) sigue exigiendo PIN.
       if (!user) {
@@ -77,15 +87,18 @@ export async function proxy(request: NextRequest) {
         url.pathname = '/operador';
         const redireccion = NextResponse.redirect(url);
         if (valorCookie) redireccion.cookies.delete(COOKIE_SESION_OPERADOR);
+        redireccion.cookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
         return redireccion;
       }
       if (valorCookie) response.cookies.delete(COOKIE_SESION_OPERADOR);
+      response.cookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
       return response;
     }
 
     if (esEntradaProduccion && sesionOperador && sesionOperadorEsDelegada(sesionOperador)) {
       if (sesionInvalida) {
         response.cookies.delete(COOKIE_SESION_OPERADOR);
+        response.cookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
       } else {
         const url = request.nextUrl.clone();
         url.pathname = '/produccion-piso';
@@ -93,7 +106,35 @@ export async function proxy(request: NextRequest) {
       }
     }
 
-    if (esRutaPiso) return response;
+    if (esRutaPiso) {
+      // Terminal PIN vigente: cualquier respaldo viejo ya no aplica.
+      if (sesionOperador && !sesionOperadorEsDelegada(sesionOperador)) {
+        response.cookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
+      }
+      return response;
+    }
+  }
+
+  /**
+   * Restaura la cookie PIN guardada mientras un administrador usó la vista
+   * delegada. Solo aplica a rutas de piso, exige que el respaldo siga vigente y
+   * redirige a la misma ruta para que la petición siguiente ya lo incluya.
+   */
+  async function restaurarSesionRespaldada(): Promise<NextResponse | null> {
+    const respaldo = request.cookies.get(COOKIE_SESION_OPERADOR_RESPALDO)?.value;
+    if (!respaldo) return null;
+
+    const sesionRespaldo = await deserializarSesionOperador(respaldo);
+    if (!sesionRespaldadaEsRestaurable(sesionRespaldo)) {
+      response.cookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
+      return null;
+    }
+
+    const url = request.nextUrl.clone();
+    const redireccion = NextResponse.redirect(url);
+    redireccion.cookies.set(COOKIE_SESION_OPERADOR, respaldo, crearOpcionesCookieSesionPin());
+    redireccion.cookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
+    return redireccion;
   }
 
   // Autenticado en login → directo al dashboard segmentado.

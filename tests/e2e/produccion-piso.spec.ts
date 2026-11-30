@@ -949,10 +949,10 @@ await expect(
         return data?.recurso_liberado ?? null;
       }).toBe(true);
 
-      // C22: el operador vuelve a ver la orden reclamada en su espacio.
+      // C22: el operador vuelve a ver la orden reclamada en su espacio. La
+      // sesión PIN es persistente: /operador entra directo al piso sin pedir el
+      // PIN de nuevo (comportamiento nuevo de este corte).
       await page.goto('/operador');
-      for (const digito of caso.pinOperador) await page.getByRole('button', { name: digito, exact: true }).click();
-      await page.getByRole('button', { name: 'Confirmar PIN' }).click();
       await page.waitForURL('**/produccion-piso');
       await expect(page.getByTestId(`orden-operador-${caso.ordenId}`)).toBeVisible();
       await expect(page.locator(`[data-testid^="proceso-${caso.partidaId}:"]`).first()).toBeVisible();

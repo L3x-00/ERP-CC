@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { obtenerContextoSesionOperadorActiva } from '@/nucleo/autenticacion/obtener-operador-sesion';
+import { revalidarSesionPiso } from '@/nucleo/autenticacion/revalidar-sesion-piso';
 import { sesionOperadorEsDelegada } from '@/nucleo/autenticacion/sesion';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtener-usuario-servidor';
@@ -176,36 +177,41 @@ export async function GET(request: Request): Promise<Response> {
 
       intervaloSesion = setInterval(() => {
         void (async () => {
-          if (operador === null) {
-            const { data: adminActual } = await supabase
-              .from('usuarios')
-              .select('id')
-              .eq('id', administradorDirectoId ?? '')
-              .eq('rol', 'admin')
-              .eq('activo', true)
-              .maybeSingle();
-            if (!adminActual) {
-              enviar('sesion_expirada');
-              void cerrar?.();
-            }
-            return;
-          }
-          const [{ data: operadorActual, error }, { data: administradorActual }] = await Promise.all([
-            supabase
-          .from('usuarios')
-          .select('id, pin_cambiado_en')
-          .eq('id', operador.id)
-          .eq('rol', 'operador')
-          .eq('activo', true)
-          .maybeSingle(),
-            administrador
-              ? supabase.from('usuarios').select('id').eq('id', administrador.id)
-                .eq('rol', 'admin').eq('activo', true).maybeSingle()
-              : Promise.resolve({ data: null, error: null }),
-          ]);
-          if (Date.now() >= expiraEn || error || !operadorActual
-            || operadorActual.pin_cambiado_en !== (operador.pinCambiadoEn ?? null)
-            || (administrador !== null && !administradorActual)) {
+          const debeExpirar = await revalidarSesionPiso({
+            operador: operador === null
+              ? null
+              : { id: operador.id, pinCambiadoEn: operador.pinCambiadoEn ?? null },
+            administrador,
+            administradorDirectoId,
+            expiraEnMs: expiraEn,
+            consultarOperador: async (id) => {
+              const { data, error } = await supabase
+                .from('usuarios')
+                .select('id, pin_cambiado_en')
+                .eq('id', id)
+                .eq('rol', 'operador')
+                .eq('activo', true)
+                .maybeSingle();
+              return {
+                data: data
+                  ? { id: data.id, pinCambiadoEn: data.pin_cambiado_en ?? null }
+                  : null,
+                error,
+              };
+            },
+            consultarAdministrador: async (id) => {
+              const { data, error } = await supabase
+                .from('usuarios')
+                .select('id')
+                .eq('id', id)
+                .eq('rol', 'admin')
+                .eq('activo', true)
+                .maybeSingle();
+              return { data, error };
+            },
+          }).catch(() => false);
+
+          if (debeExpirar) {
             enviar('sesion_expirada');
             void cerrar?.();
           }

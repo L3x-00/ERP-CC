@@ -13,6 +13,7 @@ process.env.SECRETO_SESION_OPERADOR = 'secreto-de-pruebas-con-longitud-suficient
 
 const {
   deserializarSesionOperador,
+  revalidacionPisoDebeExpirar,
   serializarSesionOperador,
   sesionOperadorEsDelegada,
   sesionOperadorExpirada,
@@ -153,5 +154,74 @@ describe('modo de sesion de operador', () => {
       motivoDelegacion: 'Validar instrucciones del trabajo',
       expiraEn: '2026-07-03T10:15:00.000Z',
     }))).toBe(true);
+  });
+});
+
+describe('revalidacion periodica del piso', () => {
+  const baseOperador = {
+    rol: 'operador' as const,
+    ahoraMs: Date.parse('2026-11-30T12:00:00.000Z'),
+    expiraEnMs: Number.POSITIVE_INFINITY,
+    operadorActual: { pinCambiadoEn: null },
+    pinCambiadoEn: null,
+    administradorRequerido: false,
+    administradorVigente: false,
+  };
+
+  it('no expulsa por un error transitorio de consulta', () => {
+    expect(revalidacionPisoDebeExpirar({
+      ...baseOperador,
+      errorConsulta: true,
+      operadorActual: null,
+    })).toBe(false);
+    expect(revalidacionPisoDebeExpirar({
+      rol: 'administrador',
+      errorConsulta: true,
+      administradorVigente: false,
+    })).toBe(false);
+  });
+
+  it('mantiene la terminal PIN vigente indefinidamente', () => {
+    expect(revalidacionPisoDebeExpirar({ ...baseOperador, errorConsulta: false })).toBe(false);
+  });
+
+  it('expulsa si el operador ya no existe o su PIN fue rotado', () => {
+    expect(revalidacionPisoDebeExpirar({
+      ...baseOperador,
+      errorConsulta: false,
+      operadorActual: null,
+    })).toBe(true);
+    expect(revalidacionPisoDebeExpirar({
+      ...baseOperador,
+      errorConsulta: false,
+      operadorActual: { pinCambiadoEn: '2026-11-30T13:00:00.000Z' },
+    })).toBe(true);
+  });
+
+  it('expulsa cuando vence la delegación o el administrador requerido deja de ser válido', () => {
+    expect(revalidacionPisoDebeExpirar({
+      ...baseOperador,
+      errorConsulta: false,
+      expiraEnMs: baseOperador.ahoraMs,
+    })).toBe(true);
+    expect(revalidacionPisoDebeExpirar({
+      ...baseOperador,
+      errorConsulta: false,
+      administradorRequerido: true,
+      administradorVigente: false,
+    })).toBe(true);
+  });
+
+  it('expulsa a un administrador directo eliminado pero no por un error de consulta', () => {
+    expect(revalidacionPisoDebeExpirar({
+      rol: 'administrador',
+      errorConsulta: false,
+      administradorVigente: false,
+    })).toBe(true);
+    expect(revalidacionPisoDebeExpirar({
+      rol: 'administrador',
+      errorConsulta: false,
+      administradorVigente: true,
+    })).toBe(false);
   });
 });

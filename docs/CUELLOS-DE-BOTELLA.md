@@ -707,3 +707,9 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | --- | --- | --- |
 | Los correos de mención salen sin enlace tras migrar a Cloudflare | Se borró el fallback VERCEL_URL pero nadie exportó NEXT_PUBLIC_SITIO_URL al compilar; las variables NEXT_PUBLIC_* se inlinan y .dev.vars/secrets no las cambian en runtime | scripts/verificar-sitio-url.mjs encabeza preview/deploy/upload y falla si falta la URL o no es https (salvo localhost) |
 | Un IP bloqueado por exceso de intentos vuelve a intentar sin bloqueo tras el despliegue | La clave de intentos_login cambió de x-vercel-forwarded-for a cf-connecting-ip; las filas antiguas quedan huérfanas | Reset aceptado como decisión de plataforma: no se migra la clave legacy. x-real-ip no es fijada por Cloudflare y se rechaza como fuente |
+
+## 91. La sesión de piso expiraba sin que el servidor la expirara
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El operador dejaba la tablet un rato y volvía al teclado del PIN; el servidor decía que la sesión PIN no caduca por tiempo (C10) | La cookie se emitía sin `maxAge`: era de sesión del navegador y moría al cerrar/dormir la tablet. Además un error de consulta se traducía a `null` y las páginas redirigían a `/operador`; el relay SSE expulsaba ante cualquier error; y la vista delegada reescribía la misma cookie con 15 min | Cookie PIN persistente (400 días) revocable solo por rotación de PIN/cuenta; error de consulta ≠ sesión inválida (se propaga o es transitorio en el SSE); la delegada usa una cookie de respaldo y la restaura al cerrar/vencer. Probar la ruta, no solo los helpers |

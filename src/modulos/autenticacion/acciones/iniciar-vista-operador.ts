@@ -7,9 +7,14 @@ import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtene
 import { esquemaIniciarVistaOperador } from '@/modulos/autenticacion/validaciones/esquema-vista-operador';
 import {
   COOKIE_SESION_OPERADOR,
+  COOKIE_SESION_OPERADOR_RESPALDO,
   TIMEOUT_SESION_OPERADOR_MINUTOS,
 } from '@/nucleo/autenticacion/constantes';
-import { serializarSesionOperador } from '@/nucleo/autenticacion/sesion';
+import {
+  crearOpcionesCookieSesionPin,
+  debeRespaldarSesionPin,
+} from '@/nucleo/autenticacion/cookie-sesion-operador';
+import { deserializarSesionOperador, serializarSesionOperador } from '@/nucleo/autenticacion/sesion';
 import { registrarLog } from '@/nucleo/auditoria/registrar-log';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 
@@ -58,7 +63,22 @@ export async function iniciarVistaOperadorAccion(
   };
 
   const valorCookie = await serializarSesionOperador(sesion);
-  (await cookies()).set(COOKIE_SESION_OPERADOR, valorCookie, {
+  const almacenCookies = await cookies();
+  // La terminal PIN puede tener una sesión vigente: se respalda para restaurarla
+  // cuando el administrador cierre o venza la delegación. Nunca se pisa un
+  // respaldo existente ni se respalda otra delegación.
+  const valorPrevio = almacenCookies.get(COOKIE_SESION_OPERADOR)?.value;
+  const sesionPrevia = valorPrevio ? await deserializarSesionOperador(valorPrevio) : null;
+  const hayRespaldo = Boolean(almacenCookies.get(COOKIE_SESION_OPERADOR_RESPALDO)?.value);
+  if (valorPrevio && debeRespaldarSesionPin(sesionPrevia, hayRespaldo)) {
+    almacenCookies.set(
+      COOKIE_SESION_OPERADOR_RESPALDO,
+      valorPrevio,
+      crearOpcionesCookieSesionPin(ahora),
+    );
+  }
+
+  almacenCookies.set(COOKIE_SESION_OPERADOR, valorCookie, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',

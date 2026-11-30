@@ -2,7 +2,11 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { COOKIE_SESION_OPERADOR } from '@/nucleo/autenticacion/constantes';
+import {
+  COOKIE_SESION_OPERADOR,
+  COOKIE_SESION_OPERADOR_RESPALDO,
+} from '@/nucleo/autenticacion/constantes';
+import { crearOpcionesCookieSesionPin, sesionRespaldadaEsRestaurable } from '@/nucleo/autenticacion/cookie-sesion-operador';
 import { obtenerContextoSesionOperadorActiva } from '@/nucleo/autenticacion/obtener-operador-sesion';
 import {
   deserializarSesionOperador,
@@ -44,5 +48,15 @@ export async function cerrarVistaOperadorAccion(): Promise<never> {
   }
 
   almacenCookies.delete(COOKIE_SESION_OPERADOR);
+  if (esDelegada) {
+    // La inspección del administrador no debe destruir la terminal PIN que
+    // estaba activa antes: se restaura si el respaldo sigue siendo válido.
+    const valorRespaldo = almacenCookies.get(COOKIE_SESION_OPERADOR_RESPALDO)?.value;
+    const sesionRespaldo = valorRespaldo ? await deserializarSesionOperador(valorRespaldo) : null;
+    if (valorRespaldo && sesionRespaldadaEsRestaurable(sesionRespaldo)) {
+      almacenCookies.set(COOKIE_SESION_OPERADOR, valorRespaldo, crearOpcionesCookieSesionPin());
+    }
+  }
+  almacenCookies.delete(COOKIE_SESION_OPERADOR_RESPALDO);
   redirect(esDelegada ? '/produccion' : '/operador');
 }
