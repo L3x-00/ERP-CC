@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/compartido/componentes/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/compartido/componentes/ui/dialog';
 import { Textarea } from '@/compartido/componentes/ui/input';
+import { formatearFecha } from '@/compartido/utilidades/formatear';
 import type { VerificacionInicio } from '@/modulos/produccion/tipos/indice';
 import { camposChecklistInicio } from '@/modulos/produccion/utilidades/procesos';
 
@@ -18,6 +19,8 @@ export function DialogoChecklistInicio({
   titulo,
   procesoNombre,
   areaMacro,
+  fecha,
+  turno,
   onAbiertoCambiar,
   onConfirmar,
 }: {
@@ -26,6 +29,8 @@ export function DialogoChecklistInicio({
   titulo: string;
   procesoNombre?: string | null;
   areaMacro?: string | null;
+  fecha?: string | null;
+  turno?: string | null;
   onAbiertoCambiar: (abierto: boolean) => void;
   onConfirmar: (verificacion: VerificacionInicio) => Promise<{ exito: true } | { exito: false; error: string }>;
 }) {
@@ -83,6 +88,11 @@ export function DialogoChecklistInicio({
           <DialogDescription>
             {titulo}. Confirma cada punto antes de iniciar; sin el checklist completo el servidor rechaza el inicio.
           </DialogDescription>
+          {fecha ? (
+            <p className="text-sm font-semibold text-texto-primario" data-testid="checklist-jornada">
+              Día de la jornada: {formatearFecha(fecha)} · Turno: {turno ?? 'matutino'}
+            </p>
+          ) : null}
         </DialogHeader>
         <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">Eventos críticos</legend>

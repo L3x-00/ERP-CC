@@ -68,6 +68,10 @@ import { DialogoErrorCierre, type DatosErrorCierre } from './dialogo-error-cierr
 import { validarDisponibilidadInicioAccion } from '@/modulos/produccion/acciones/validar-disponibilidad-inicio';
 import { mensajeSinDisponibilidad } from '@/modulos/produccion/utilidades/mensaje-disponibilidad';
 import { TarjetaOrdenMisProcesos } from './tarjeta-orden-mis-procesos';
+import {
+  fechaInicioSugerida,
+  turnoInicioSugerido,
+} from '@/modulos/produccion/utilidades/mi-panel-operador';
 interface PropsPaginaMiPanelOperador {
   nombreOperador: string;
   operadorId: string;
@@ -247,6 +251,7 @@ export function PaginaMiPanelOperador({
     proceso: ProcesoEspacioOperador,
     accion: () => Promise<ResultadoOperacion>,
     mensajeExito: string,
+    opciones: { silenciarEquipoOcupado?: boolean } = {},
   ): Promise<ResultadoOperacion> {
     if (procesando !== null) {
       return { exito: false, error: 'Hay una operación en curso' };
@@ -255,7 +260,7 @@ export function PaginaMiPanelOperador({
     setAviso(null);
     try {
       const resultado = await accion();
-      if (!resultado.exito && resultado.codigo === 'recurso_ocupado') {
+      if (!resultado.exito && resultado.codigo === 'recurso_ocupado' && !opciones.silenciarEquipoOcupado) {
         setEquipoOcupadoMensaje(resultado.error);
       } else {
         setAviso(resultado.exito
@@ -434,6 +439,28 @@ export function PaginaMiPanelOperador({
     }, 'Sesión registrada y recurso liberado'),
   };
 
+  /**
+   * Obs. 2026-11-30: «Iniciar proceso» del panel abre directamente el
+   * checklist. «Gestionar proceso» sigue abriendo la ficha completa. Si el
+   * equipo está ocupado, el botón dice «Ocupado · Ver detalles» y se mantiene
+   * ese comportamiento de ficha.
+   */
+  async function iniciarDesdePanel(proceso: ProcesoEspacioOperador): Promise<void> {
+    if (proceso.equipoOcupadoPor) {
+      setProcesoSeleccionadoId(proceso.id);
+      return;
+    }
+    if (procesando !== null || !proceso.puedeIniciar) return;
+    const listo = await prepararInicio(
+      proceso,
+      fechaInicioSugerida(proceso, hoy),
+      turnoInicioSugerido(proceso),
+    );
+    if (!listo) return;
+    setProcesoSeleccionadoId(null);
+    setInicioPendienteId(proceso.id);
+  }
+
   async function abrirLote(lote: LoteTablero, fecha: string, turno: string): Promise<void> {
     const nombres = new Set([lote.procesoNombre.trim().toLowerCase()]);
     const procesosLote = lote.items
@@ -554,15 +581,16 @@ export function PaginaMiPanelOperador({
         verificacion,
         ...(corridaInicioId ? { corridaId: corridaInicioId } : {}),
       });
-      limpiarInicio();
-      return resultado.exito
-        ? { exito: true }
-        : {
+      if (!resultado.exito) {
+        return {
           exito: false,
           error: resultado.error,
           ...(resultado.codigo ? { codigo: resultado.codigo } : {}),
         };
-    }, 'Sesión iniciada');
+      }
+      limpiarInicio();
+      return { exito: true };
+    }, 'Sesión iniciada', { silenciarEquipoOcupado: true });
   }
 
   const indicadores = [
@@ -734,7 +762,7 @@ export function PaginaMiPanelOperador({
                 procesos={procesos}
                 hoy={hoy}
                 procesando={procesando}
-                onIniciar={(proceso) => setProcesoSeleccionadoId(proceso.id)}
+                onIniciar={(proceso) => void iniciarDesdePanel(proceso)}
                 onReanudar={(proceso) => void accionesDetalle.reanudar(proceso)}
                 onLiberar={(proceso) => void accionesDetalle.liberar(proceso)}
                 onGestionar={(proceso) => setProcesoSeleccionadoId(proceso.id)}
@@ -784,7 +812,7 @@ export function PaginaMiPanelOperador({
             });
             return respuesta.exito ? respuesta.datos ?? null : null;
           }}
-          onIniciarSiguiente={async (metaProcesoId, fecha, turno) => {
+          onIniciarSiguiente={async (metaProcesoId) => {
             if (!procesoSeleccionado) return;
             const siguiente = procesos.find((actual) => (
               actual.partidaId === procesoSeleccionado.partidaId
@@ -794,7 +822,13 @@ export function PaginaMiPanelOperador({
               setAviso({ tipo: 'error', texto: 'No se pudo ubicar la siguiente operación del ítem.' });
               return;
             }
-            if (!(await prepararInicio(siguiente, fecha, turno))) return;
+            // Cada operación tiene su propia jornada programada: no arrastrar
+            // la fecha de la operación que se acaba de terminar.
+            if (!(await prepararInicio(
+              siguiente,
+              fechaInicioSugerida(siguiente, hoy),
+              turnoInicioSugerido(siguiente),
+            ))) return;
             setProcesoSeleccionadoId(null);
             setInicioPendienteId(siguiente.id);
           }}
@@ -866,6 +900,8 @@ export function PaginaMiPanelOperador({
           : 'Inicio de proceso'}
         procesoNombre={inicioPendiente?.procesoNombre}
         areaMacro={inicioPendiente?.areaMacro}
+        fecha={inicioFecha || null}
+        turno={inicioTurno}
         onAbiertoCambiar={(abierto) => {
           if (!abierto && procesando === null) limpiarInicio();
         }}
@@ -885,7 +921,7 @@ export function PaginaMiPanelOperador({
           mensaje: equipoOcupadoMensaje,
           etiquetaCerrar: 'Entendido',
         } : null}
-        descripcion="No se abrió el checklist porque la máquina ya está en uso."
+        descripcion="La máquina ya está en uso en el día y turno indicados."
         testId="error-equipo-ocupado"
         onCerrar={() => setEquipoOcupadoMensaje(null)}
       />
