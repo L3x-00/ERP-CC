@@ -1,3 +1,5 @@
+'use client';
+
 /* eslint-disable jsx-a11y/alt-text -- `Image` es el componente de @react-pdf/renderer, no un <img> HTML. */
 import {
   Document,

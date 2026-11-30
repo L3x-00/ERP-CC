@@ -1,7 +1,7 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
-import { PDFDownloadLink } from '@react-pdf/renderer';
 
 import { obtenerDocumentoNotaEntregaAccion } from '@/modulos/produccion/acciones/obtener-documento-nota-entrega';
 import type { DocumentoNotaEntrega } from '@/modulos/produccion/servicios/nota-entrega-documento-servicio';
@@ -15,8 +15,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/compartido/componentes/ui/dialog';
-import { NotaEntregaPdfProfesional } from '@/modulos/produccion/componentes/nota-entrega-pdf-profesional';
 import { imprimirNotaEntrega } from '@/modulos/produccion/utilidades/imprimir-nota-entrega';
+
+/**
+ * El motor de PDF (`@react-pdf/renderer` + `pdfkit`/`fontkit`) solo se usa en el
+ * navegador. Se carga como módulo aparte y sin SSR para que no entre al handler
+ * del Worker (H2): en la medición, `handler.mjs` bajó de 13.05 MB a 11.02 MB y
+ * desaparecieron `pdfkit`, `fontkit` y `@react-pdf` del bundle servidor.
+ */
+const NotaEntregaPdfDescarga = dynamic(
+  () => import('@/modulos/produccion/componentes/nota-entrega-pdf-descarga'),
+  {
+    ssr: false,
+    loading: () => (
+      <span className="inline-flex h-9 items-center px-3 text-sm text-texto-secundario">
+        Preparando PDF…
+      </span>
+    ),
+  },
+);
 
 /**
  * Nota de entrega imprimible (OBS-13): conforma el registro persistido con la
@@ -215,14 +232,7 @@ export function NotaEntregaDocumentoBoton({ notaId, folio }: { notaId: string; f
                 <Button type="button" variante="contorno" onClick={() => setAbierto(false)}>
                   Cerrar
                 </Button>
-                <PDFDownloadLink
-                  document={<NotaEntregaPdfProfesional documento={documento} />}
-                  fileName={`Nota de entrega ${documento.nota.folioSii ?? documento.nota.folio}.pdf`}
-                  data-testid={`descargar-acta-${documento.nota.folioSii ?? documento.nota.folio}`}
-                  className="inline-flex h-9 items-center justify-center rounded-lg border border-borde-fuerte bg-superficie px-3 text-sm font-semibold text-texto-primario transition-colors hover:bg-superficie-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
-                >
-                  {({ loading, error }) => (error ? 'No se pudo preparar el PDF' : loading ? 'Preparando PDF…' : 'Descargar PDF')}
-                </PDFDownloadLink>
+                <NotaEntregaPdfDescarga documento={documento} />
                 <Button type="button" onClick={() => void imprimirNotaEntrega(documento).catch(() => setError('No se pudo abrir la impresión. Vuelve a intentarlo.'))}>
                   Imprimir
                 </Button>
