@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describirErrorProduccion } from '@/modulos/produccion/utilidades/mensajes-error-produccion';
+import { describirErrorJornada, describirErrorProduccion } from '@/modulos/produccion/utilidades/mensajes-error-produccion';
 import type { Database } from '@/compartido/tipos/supabase';
 import type { EstadoPlaneacion } from '@/modulos/planeacion/tipos/indice';
 import {
@@ -700,7 +700,11 @@ export async function registrarConsumoPiezasSesionServicio(
   };
 }
 
-export function mensajeErrorSesion(error: unknown): string {
+export function mensajeErrorSesion(
+  error: unknown,
+  contexto: { fecha?: string } = {},
+): string {
+  const enContexto = (codigo: string): string | null => describirErrorJornada(codigo, contexto.fecha);
   // C31/A10: ningún error llega al operador como texto genérico. Si vino de
   // otra capa, se muestra su causa exacta y el paso siguiente.
   if (!(error instanceof ErrorProduccion)) {
@@ -709,12 +713,17 @@ export function mensajeErrorSesion(error: unknown): string {
       return 'La operación no se pudo completar. Vuelve a cargar la ficha y reintenta; si continúa, pide a administración que revise la orden.';
     }
     const probableCodigo = /^[a-z][a-z0-9_]*$/u.test(causa) ? causa : null;
-    if (probableCodigo) return describirErrorProduccion(probableCodigo).mensaje;
+    if (probableCodigo) {
+      return enContexto(probableCodigo) ?? describirErrorProduccion(probableCodigo, contexto.fecha).mensaje;
+    }
     if (esTextoTecnico(causa)) {
       return 'La operación no se pudo completar. Actualiza la ficha y vuelve a intentarlo; si continúa, pide a administración que revise la orden.';
     }
     return `${causa}. Revisa el dato indicado y vuelve a intentarlo.`;
   }
+
+  const jornada = enContexto(error.codigo);
+  if (jornada) return jornada;
 
   switch (error.codigo) {
     case 'jornada_cerrada':
@@ -837,7 +846,7 @@ export function mensajeErrorSesion(error: unknown): string {
     case 'hora_fin_invalida':
     case 'fecha_fin_futura':
     case 'fecha_fin_anterior_inicio':
-      return describirErrorProduccion(error.codigo).mensaje;
+      return describirErrorProduccion(error.codigo, contexto.fecha).mensaje;
     case 'actualizacion_avance_invalida':
       return 'Revisa las piezas y las horas declaradas para actualizar el avance';
     case 'sesion_no_pendiente_avance':
