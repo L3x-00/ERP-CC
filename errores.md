@@ -140,3 +140,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | Al iniciar O-1126_19 / IT01 (0.25 h) aparecía «El proceso requiere más de 8 h y no cabe en una jornada» | La fecha de negocio era domingo en Tijuana y `jornada_laboral_dia` devuelve 0 h; cualquier proceso dispara `proceso_excede_jornada`. El traductor era date-blind | `describirErrorJornada(codigo, fecha)` decide por jornada real: domingo cerrado, sábado 4 h, >8 h laborables, capacidad insuficiente (texto neutro porque el código es ambiguo). La fecha viaja en el contexto de `mensajeErrorSesion` en las tres acciones que la tienen |
+
+## 23. Aviso de ocupación desactualizado en la ficha abierta
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El aviso de «máquina ocupada» tardaba en aparecer y, cuando el otro operador cerraba la sesión, seguía visible hasta recargar | El sincronizador del piso solo hacía `router.refresh()` y no invalidaba `ocupacionDetalle`; además `mensajeOcupadoLocal` se fijaba al cambiar fecha/turno y nunca se descartaba, ganando al dato fresco | Invalidar solo `['produccion','ocupacion-inicio']` con throttle de 350 ms y gracia revaluada al ejecutar; el aviso local se ignora si el prop del servidor cambió en el mismo contexto (hoy/matutino); error sin dato previo = «no se pudo comprobar», nunca «libre» |

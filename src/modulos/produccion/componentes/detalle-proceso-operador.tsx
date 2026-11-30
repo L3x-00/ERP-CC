@@ -248,8 +248,22 @@ export function DetalleProcesoOperador({
   const [turno, setTurno] = useState<string>(() => (
     proceso ? turnoInicioSugerido(proceso) : 'matutino'
   ));
-  const [mensajeOcupadoLocal, setMensajeOcupadoLocal] = useState<string | null>(null);
-  const mensajeOcupadoEfectivo = mensajeOcupadoLocal ?? mensajeEquipoOcupado;
+  const [avisoLocal, setAvisoLocal] = useState<{
+    mensaje: string | null;
+    propEnValidacion: string | null;
+  } | null>(null);
+  const [fechaValidada, setFechaValidada] = useState('');
+  const [turnoValidada, setTurnoValidada] = useState('');
+  const idValidacionRef = useRef(0);
+  // El aviso del servidor siempre es de hoy/matutino. Si el operador validó en
+  // ese mismo contexto, un cambio del servidor reemplaza al aviso local; si
+  // eligió otra fecha/turno, su validación sigue mandando.
+  const mismoContextoServidor = fechaValidada === hoy && turnoValidada === 'matutino';
+  const avisoLocalVigente = avisoLocal !== null
+    && (!mismoContextoServidor || avisoLocal.propEnValidacion === mensajeEquipoOcupado)
+    ? avisoLocal.mensaje
+    : null;
+  const mensajeOcupadoEfectivo = avisoLocalVigente ?? mensajeEquipoOcupado;
   // Solo en trabajo independiente: si la operación terminó, el paso siguiente
   // del ruteo es el que debe arrancarse, no repetir la operación concluida.
   const siguientePendiente = proceso && !proceso.loteId && proceso.procesoCompleto
@@ -257,7 +271,16 @@ export function DetalleProcesoOperador({
     : null;
   function revalidarOcupacion(fechaValor: string, turnoValor: string): void {
     if (!onValidarOcupacion || proceso === null || fechaValor === '') return;
-    void onValidarOcupacion(fechaValor, turnoValor).then(setMensajeOcupadoLocal);
+    const id = ++idValidacionRef.current;
+    setFechaValidada(fechaValor);
+    setTurnoValidada(turnoValor);
+    void onValidarOcupacion(fechaValor, turnoValor).then((mensaje) => {
+      // Descartar respuestas que llegaron fuera de orden tras un cambio rápido
+      // de fecha/turno.
+      if (id === idValidacionRef.current) {
+        setAvisoLocal({ mensaje, propEnValidacion: mensajeEquipoOcupado });
+      }
+    });
   }
   const [piezas, setPiezas] = useState('0');
   // El material de la orden viene preseleccionado: el operador no debe elegirlo
