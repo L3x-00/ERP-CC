@@ -6,7 +6,7 @@
 
 ORCA MFG ERP v2 está **en producción** para CC Manufacturing Group. Cubre el ciclo completo de manufactura: captura comercial (RFQ, pipeline y propuestas), órdenes de producción, planeación y capacidad, piso de taller, entregas, cobranza, tesorería, compras, gastos, facturación, dashboard por rol, configuración maestra y comentarios/notificaciones.
 
-El código y las migraciones viven en este repositorio; el PO fusiona los PR y aplica las migraciones en Supabase remoto. Ninguna migración se aplica en remoto desde una sesión de agente.
+El código y las migraciones viven en este repositorio. El agente con control fusiona los PR con **todas** las capas de CI/CD de GitHub y los gates locales en verde, aplica las migraciones en Supabase remoto con el método documentado y despliega en Cloudflare Workers; el PO puede ejecutar cualquiera de esos pasos. Detalle en `docs/CUELLOS-DE-BOTELLA.md` §5.
 
 ## Módulos operativos
 
@@ -63,8 +63,8 @@ El código y las migraciones viven en este repositorio; el PO fusiona los PR y a
 ## Entornos
 
 - **Local:** Next.js + Supabase local (Postgres, Auth, Storage, Realtime) con Docker. Los E2E usan loopback y datos temporales aislados.
-- **CI:** GitHub Actions con los jobs `cambios`, `verificacion` y `e2e-local`; el PR debe quedar en verde antes de que el PO lo fusione.
-- **Producción:** Supabase remoto + despliegue de Next.js. El agente no toca producción ni migraciones remotas.
+- **CI:** GitHub Actions con los jobs `cambios`, `verificacion` y `e2e-local`; el PR debe quedar con todas las capas en verde antes de fusionar (el agente con control o el PO).
+- **Producción:** Supabase remoto + despliegue en Cloudflare Workers. El agente con control aplica las migraciones remotas y despliega al cerrar la tanda; el PO puede hacerlo cuando prefiera.
 
 ## Pendientes y límites conocidos
 
