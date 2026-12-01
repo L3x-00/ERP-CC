@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 // SII-B1.1/B1.2: administración de usuarios/roles y matriz de permisos por acción.

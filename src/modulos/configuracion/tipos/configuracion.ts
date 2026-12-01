@@ -315,9 +315,30 @@ function categoriasGastoDesde(valor: Json): readonly string[] {
   return analisis.success ? analisis.data.categorias : CATALOGO_CATEGORIAS_GASTO_DEFECTO;
 }
 
+/** Subconjunto mínimo de la fila que el encabezado necesita para el TC diario. */
+export type FilaTipoCambioDiario = Pick<
+  FilaConfiguracionSistema,
+  'tipo_cambio_usd' | 'tipo_cambio_actualizado_en'
+>;
+
+/**
+ * Normaliza el TC diario con los mismos fallbacks que el resto de la
+ * configuración. Lo usan tanto `filaAConfiguracionSistema` como la lectura
+ * ligera de dos columnas del layout (H6), para que no diverjan.
+ */
+export function tipoCambioDiarioDesdeFila(
+  fila: FilaTipoCambioDiario | null | undefined,
+): { tipoCambioUsd: number; tipoCambioActualizadoEn: string | null } {
+  return {
+    tipoCambioUsd: numeroSeguro(fila?.tipo_cambio_usd, TIPO_CAMBIO_USD_DEFECTO, 0.0001),
+    tipoCambioActualizadoEn: fechaOpcional(fila?.tipo_cambio_actualizado_en),
+  };
+}
+
 /** Mapea y normaliza una fila del singleton sin exponer JSONB desconocido. */
 export function filaAConfiguracionSistema(fila: FilaConfiguracionSistema): ConfiguracionSistema {
   if (fila.id !== 'main') throw new Error('La configuración singleton tiene un identificador inválido');
+  const tipoCambio = tipoCambioDiarioDesdeFila(fila);
   return {
     id: 'main',
     empresa: empresaDesde(fila.empresa_json),
@@ -325,8 +346,8 @@ export function filaAConfiguracionSistema(fila: FilaConfiguracionSistema): Confi
     plantillasDoc: plantillasDesde(fila.plantillas_doc_json),
     tiers: catalogoTiersDesde(fila.tiers_json),
     categoriasGasto: categoriasGastoDesde(fila.categorias_gasto_json),
-    tipoCambioUsd: numeroSeguro(fila.tipo_cambio_usd, TIPO_CAMBIO_USD_DEFECTO, 0.0001),
-    tipoCambioActualizadoEn: fechaOpcional(fila.tipo_cambio_actualizado_en),
+    tipoCambioUsd: tipoCambio.tipoCambioUsd,
+    tipoCambioActualizadoEn: tipoCambio.tipoCambioActualizadoEn,
     tipoCambioActualizadoPor: textoOpcional(fila.tipo_cambio_actualizado_por),
     ivaPorcentajeDefault: numeroSeguro(fila.iva_porcentaje_default, IVA_PORCENTAJE_DEFECTO),
     actualizadoPor: fila.actualizado_por,

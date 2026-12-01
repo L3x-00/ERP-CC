@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Geist_Mono } from 'next/font/google';
-import { ThemeProvider } from 'next-themes';
 import ProveedoresApp from './proveedores';
 import { PantallaBienvenida } from '@/compartido/componentes/retroalimentacion/pantalla-bienvenida';
+import { ProveedorTema } from '@/compartido/componentes/tema/proveedor-tema';
+import { SCRIPT_TEMA } from '@/compartido/componentes/tema/tema';
 import { DESCRIPCION_EMPRESA, NOMBRE_EMPRESA } from '@/compartido/constantes/marca';
 import '@/estilos/globals.css';
 
@@ -56,10 +57,12 @@ export default function LayoutRaiz({
       className={`${interSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        {/* Tema aplicado antes de pintar. Texto literal, nunca `fn.toString()` (H12). */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+        <ProveedorTema>
           <ProveedoresApp>{children}</ProveedoresApp>
           <PantallaBienvenida />
-        </ThemeProvider>
+        </ProveedorTema>
       </body>
     </html>
   );

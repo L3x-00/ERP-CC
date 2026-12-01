@@ -7,8 +7,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 const configurarTema = vi.hoisted(() => vi.fn());
 
-vi.mock('next-themes', () => ({
-  useTheme: () => ({
+vi.mock('@/compartido/componentes/tema/proveedor-tema', () => ({
+  useTema: () => ({
     resolvedTheme: 'dark',
     setTheme: configurarTema,
   }),

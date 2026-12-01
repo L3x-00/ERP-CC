@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 function cargarEntornoLocal(): void {
@@ -487,6 +487,10 @@ test.describe.serial('taxonomía de taller y colas por área (OBS-14/OBS-09/PRD-
     await tablero.getByTestId('filtro-area-produccion').selectOption('METAL_MECANICA');
     await expect(tablero.getByTestId(`tarjeta-produccion-${datos.ordenCorteId}`)).toBeVisible();
     await expect(tablero.getByTestId(`tarjeta-produccion-${datos.ordenCncId}`)).toHaveCount(0);
+    await tablero
+      .getByTestId(`tarjeta-produccion-${datos.ordenCorteId}`)
+      .getByText(/Ver avance por proceso/)
+      .click();
     await expect(tablero.getByTestId(`detalle-taller-${datos.ordenCorteId}`)).toContainText(
       'Corte láser',
     );

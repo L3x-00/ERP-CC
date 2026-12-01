@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 // playwright.config.ts exige loopback antes de importar las pruebas mutantes.

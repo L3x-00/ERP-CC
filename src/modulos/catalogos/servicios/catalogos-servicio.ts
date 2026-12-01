@@ -50,7 +50,7 @@ export async function listarMateriales(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<MaterialCatalogo[]> {
-  let consulta = cliente.from('catalogo_materiales').select('*');
+  let consulta = cliente.from('catalogo_materiales').select('id, codigo, nombre, activo, orden, ancho_mm, largo_mm, metadata, creado_en, actualizado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
     .order('orden', { ascending: true })
@@ -63,7 +63,7 @@ export async function listarEspesores(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<EspesorCatalogo[]> {
-  let consulta = cliente.from('catalogo_espesores').select('*');
+  let consulta = cliente.from('catalogo_espesores').select('id, material_id, etiqueta, espesor_mm, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
     .order('orden', { ascending: true })
@@ -77,7 +77,7 @@ export async function listarProcesos(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<ProcesoCatalogo[]> {
-  let consulta = cliente.from('catalogo_procesos').select('*');
+  let consulta = cliente.from('catalogo_procesos').select('id, codigo, nombre, prefijo_corrida, grupo_planeado_id, grupo_equipo_id, area_trabajo_codigo, requiere_archivo_tecnico, requiere_primera_pieza, intervalo_inspeccion_lote, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
     .order('orden', { ascending: true })
@@ -90,7 +90,7 @@ export async function listarGruposEquipo(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<GrupoEquipoCatalogo[]> {
-  let consulta = cliente.from('grupos_equipo').select('*');
+  let consulta = cliente.from('grupos_equipo').select('id, codigo, nombre, activo, orden, creado_en, tarifa_hora, tarifa_moneda, estacion_tarifa');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
     .order('orden', { ascending: true })
@@ -103,7 +103,7 @@ export async function listarGruposPlaneados(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<GrupoPlaneadoCatalogo[]> {
-  let consulta = cliente.from('grupos_planeados').select('*');
+  let consulta = cliente.from('grupos_planeados').select('id, codigo, nombre, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
     .order('orden', { ascending: true })
@@ -116,7 +116,7 @@ export async function listarProximasAcciones(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<ProximaAccionCatalogo[]> {
-  let consulta = cliente.from('catalogo_proximas_acciones').select('*');
+  let consulta = cliente.from('catalogo_proximas_acciones').select('id, codigo, nombre, es_otro, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
     .order('orden', { ascending: true })
@@ -129,7 +129,7 @@ export async function listarCanales(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<CanalCatalogo[]> {
-  let consulta = cliente.from('catalogo_canales').select('*');
+  let consulta = cliente.from('catalogo_canales').select('id, codigo, nombre, es_otro, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
     .order('orden', { ascending: true })
@@ -211,8 +211,8 @@ export async function guardarMaterialServicio(
     ...(entrada.largoMm !== undefined ? { largo_mm: entrada.largoMm } : {}),
   };
   const consulta = entrada.id
-    ? cliente.from('catalogo_materiales').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('catalogo_materiales').insert(payload).select('*').single();
+    ? cliente.from('catalogo_materiales').update(payload).eq('id', entrada.id).select('id, codigo, nombre, activo, orden, ancho_mm, largo_mm, metadata, creado_en, actualizado_en').single()
+    : cliente.from('catalogo_materiales').insert(payload).select('id, codigo, nombre, activo, orden, ancho_mm, largo_mm, metadata, creado_en, actualizado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaAMaterial(data);
@@ -230,8 +230,8 @@ export async function guardarEspesorServicio(
     orden: entrada.orden,
   };
   const consulta = entrada.id
-    ? cliente.from('catalogo_espesores').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('catalogo_espesores').insert(payload).select('*').single();
+    ? cliente.from('catalogo_espesores').update(payload).eq('id', entrada.id).select('id, material_id, etiqueta, espesor_mm, activo, orden, creado_en').single()
+    : cliente.from('catalogo_espesores').insert(payload).select('id, material_id, etiqueta, espesor_mm, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaAEspesor(data);
@@ -255,8 +255,8 @@ export async function guardarProcesoServicio(
     orden: entrada.orden,
   };
   const consulta = entrada.id
-    ? cliente.from('catalogo_procesos').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('catalogo_procesos').insert(payload).select('*').single();
+    ? cliente.from('catalogo_procesos').update(payload).eq('id', entrada.id).select('id, codigo, nombre, prefijo_corrida, grupo_planeado_id, grupo_equipo_id, area_trabajo_codigo, requiere_archivo_tecnico, requiere_primera_pieza, intervalo_inspeccion_lote, activo, orden, creado_en').single()
+    : cliente.from('catalogo_procesos').insert(payload).select('id, codigo, nombre, prefijo_corrida, grupo_planeado_id, grupo_equipo_id, area_trabajo_codigo, requiere_archivo_tecnico, requiere_primera_pieza, intervalo_inspeccion_lote, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaAProceso(data);
@@ -276,8 +276,8 @@ export async function guardarGrupoEquipoServicio(
     ...(entrada.estacionTarifa !== undefined ? { estacion_tarifa: entrada.estacionTarifa } : {}),
   };
   const consulta = entrada.id
-    ? cliente.from('grupos_equipo').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('grupos_equipo').insert(payload).select('*').single();
+    ? cliente.from('grupos_equipo').update(payload).eq('id', entrada.id).select('id, codigo, nombre, activo, orden, creado_en, tarifa_hora, tarifa_moneda, estacion_tarifa').single()
+    : cliente.from('grupos_equipo').insert(payload).select('id, codigo, nombre, activo, orden, creado_en, tarifa_hora, tarifa_moneda, estacion_tarifa').single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaAGrupoEquipo(data);
@@ -294,8 +294,8 @@ export async function guardarGrupoPlaneadoServicio(
     orden: entrada.orden,
   };
   const consulta = entrada.id
-    ? cliente.from('grupos_planeados').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('grupos_planeados').insert(payload).select('*').single();
+    ? cliente.from('grupos_planeados').update(payload).eq('id', entrada.id).select('id, codigo, nombre, activo, orden, creado_en').single()
+    : cliente.from('grupos_planeados').insert(payload).select('id, codigo, nombre, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaAGrupoPlaneado(data);
@@ -313,8 +313,8 @@ export async function guardarProximaAccionServicio(
     orden: entrada.orden,
   };
   const consulta = entrada.id
-    ? cliente.from('catalogo_proximas_acciones').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('catalogo_proximas_acciones').insert(payload).select('*').single();
+    ? cliente.from('catalogo_proximas_acciones').update(payload).eq('id', entrada.id).select('id, codigo, nombre, es_otro, activo, orden, creado_en').single()
+    : cliente.from('catalogo_proximas_acciones').insert(payload).select('id, codigo, nombre, es_otro, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaAProximaAccion(data);
@@ -336,8 +336,8 @@ export async function guardarCanalServicio(
     orden: entrada.orden,
   };
   const consulta = entrada.id
-    ? cliente.from('catalogo_canales').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('catalogo_canales').insert(payload).select('*').single();
+    ? cliente.from('catalogo_canales').update(payload).eq('id', entrada.id).select('id, codigo, nombre, es_otro, activo, orden, creado_en').single()
+    : cliente.from('catalogo_canales').insert(payload).select('id, codigo, nombre, es_otro, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaACanal(data);
@@ -449,7 +449,7 @@ export async function listarVersionesServicio(
 ): Promise<VersionCatalogo[]> {
   const { data, error } = await cliente
     .from('versiones_catalogo')
-    .select('*')
+    .select('id, entidad, entidad_id, version, datos, actor_id, creado_en')
     .eq('entidad', entrada.entidad)
     .eq('entidad_id', entrada.entidadId)
     .order('version', { ascending: false });

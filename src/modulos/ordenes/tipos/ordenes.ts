@@ -165,9 +165,51 @@ export type FilaOrdenOperativa = Pick<
 
 /** Lista positiva compartida por Órdenes y Producción; nunca usar `select('*')`. */
 export const COLUMNAS_ORDEN_OPERATIVA = 'id, folio, cliente_id, cotizacion_id, estado, estado_sii, folio_sii, prioridad, fecha_compromiso, fecha_compromiso_comercial, fecha_operativa, fecha_inicio, fecha_fin, motivo_cancelacion, es_interna, archivada_en, id_historico, referencia_externa, notas, fecha_trabajo, horas_estimadas, orden_origen_id, creado_en, actualizado_en';
+/**
+ * DB-06: columnas que consume `filaAPartida` (y el tablero de Producción).
+ * `select('*')` traía además `metadata` y demás columnas de auditoría que
+ * ninguna vista lee.
+ */
+export const COLUMNAS_PARTIDA_OPERATIVA =
+  'id, orden_id, codigo_pieza, descripcion, cantidad_solicitada, cantidad_producida, cantidad_conforme, cantidad_scrap, unidad_medida, catalogo_material_id, material_id, tiempo_estimado_minutos, tiempo_real_minutos, maquina_asignada, operador_asignado_id, area_trabajo_codigo, procesos, es_externo, proveedor_externo, creado_en, actualizado_en';
 export type FilaPartida = Tables<'partidas_orden_produccion'>;
+/** Columnas que consume `filaAPartida` (coinciden con `COLUMNAS_PARTIDA_OPERATIVA`). */
+export type FilaPartidaOperativa = Pick<
+  Tables<'partidas_orden_produccion'>,
+  | 'id'
+  | 'orden_id'
+  | 'codigo_pieza'
+  | 'descripcion'
+  | 'cantidad_solicitada'
+  | 'cantidad_producida'
+  | 'cantidad_conforme'
+  | 'cantidad_scrap'
+  | 'unidad_medida'
+  | 'catalogo_material_id'
+  | 'material_id'
+  | 'tiempo_estimado_minutos'
+  | 'tiempo_real_minutos'
+  | 'maquina_asignada'
+  | 'operador_asignado_id'
+  | 'area_trabajo_codigo'
+  | 'procesos'
+  | 'es_externo'
+  | 'proveedor_externo'
+  | 'creado_en'
+  | 'actualizado_en'
+>;
 export type FilaRegistroTiempo = Tables<'registros_tiempo_operador'>;
-export type FilaRegistroConsumoMaterial = Tables<'registros_consumo_material'>;
+export type FilaRegistroConsumoMaterial = Pick<
+  Tables<'registros_consumo_material'>,
+  | 'id'
+  | 'partida_id'
+  | 'catalogo_material_id'
+  | 'material_id'
+  | 'cantidad_usada'
+  | 'cantidad_scrap'
+  | 'costo_unitario_momento'
+  | 'creado_en'
+>;
 export type FilaRegistroAvancePartida = Tables<'registros_avance_partida'>;
 
 function validarValorEnumerado<T extends string>(
@@ -260,7 +302,7 @@ export function filaAOrdenOperativa(fila: FilaOrdenOperativa): OrdenOperativa {
   };
 }
 
-export function filaAPartida(fila: FilaPartida): Partida {
+export function filaAPartida(fila: FilaPartidaOperativa): Partida {
   return {
     id: fila.id,
     ordenId: fila.orden_id,

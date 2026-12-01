@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 import { diaDeJornada } from './utilidades/dias';
 
@@ -705,6 +705,14 @@ await expect(
     const dialogoNota = page.getByRole('dialog', { name: `Nota de entrega ${folioNota}` });
     await expect(dialogoNota.getByTestId('documento-nota-entrega')).toContainText('Recibido por (confirmación)');
     await expect(dialogoNota.getByTestId('documento-nota-entrega')).toContainText('Almacén E2E');
+    // H2: el motor de PDF se carga del lado del cliente; la descarga debe seguir viva.
+    const enlacePdf = dialogoNota.getByRole('link', { name: 'Descargar PDF' });
+    await expect(enlacePdf).toBeVisible({ timeout: 30_000 });
+    const [descargaPdf] = await Promise.all([
+      page.waitForEvent('download'),
+      enlacePdf.click(),
+    ]);
+    expect(descargaPdf.suggestedFilename()).toContain('Nota de entrega');
     await page.keyboard.press('Escape');
     await expect(dialogoNota).toBeHidden();
     // C2.3: el plano exacto congelado en la Orden llega al piso sin copiar el blob.

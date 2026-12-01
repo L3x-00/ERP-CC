@@ -4,6 +4,7 @@ export {
   ETIQUETAS_CARGA_CAPACIDAD,
   ESTADOS_PLANEACION,
   COLUMNAS_RECURSO_PLANEACION_OPERATIVO,
+  COLUMNAS_PROGRAMACION_AREA,
   filaARecursoPlaneacion,
   filaACapacidadRecursoTurno,
   filaAExcepcionCapacidadRecurso,

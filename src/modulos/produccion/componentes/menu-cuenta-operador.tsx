@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTheme } from 'next-themes';
+import { useTema } from '@/compartido/componentes/tema/proveedor-tema';
 import {
   ChevronDown,
   LayoutDashboard,
@@ -26,7 +26,7 @@ export function MenuCuentaOperador({
   onSalir,
 }: PropsMenuCuentaOperador) {
   const [abierto, setAbierto] = useState(false);
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTema();
 
   const oscuro = resolvedTheme === 'dark';
 

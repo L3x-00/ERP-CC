@@ -164,7 +164,9 @@ export async function crearMaterialServicio(
       proveedor_id: datos.proveedorId ?? null,
       factor_merma_porcentaje: datos.factorMermaPorcentaje,
     })
-    .select('*')
+    .select(
+      'id, codigo, nombre, descripcion, categoria, unidad_compra, unidad_control, factor_conversion, costo_unitario_compra, costo_unitario_control, stock_actual_control, stock_reservado_control, stock_minimo_control, proveedor_id, factor_merma_porcentaje, creado_en, actualizado_en',
+    )
     .single();
 
   if (error) {
@@ -217,7 +219,7 @@ export async function registrarMovimientoServicio(
 ): Promise<MovimientoInventario> {
   const { data: filaMaterial, error: errorMaterial } = await admin
     .from('materiales')
-    .select('*')
+    .select('id, codigo, nombre, descripcion, categoria, unidad_compra, unidad_control, factor_conversion, costo_unitario_compra, costo_unitario_control, stock_actual_control, stock_reservado_control, stock_minimo_control, proveedor_id, factor_merma_porcentaje, creado_en, actualizado_en')
     .eq('id', entrada.materialId)
     .maybeSingle();
 
@@ -288,7 +290,7 @@ export async function registrarMovimientoServicio(
 
   const { data: filaMov, error: errorMov } = await admin
     .from('movimientos_inventario')
-    .select('*')
+    .select('id, folio, material_id, tipo_movimiento, cantidad_compra, cantidad_control, costo_unitario_momento, orden_id, operador_id, referencia_externa, notas, creado_en')
     .eq('id', idMovimiento)
     .single();
 

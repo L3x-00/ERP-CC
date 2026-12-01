@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
+import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
 
 function cargarEntornoLocal(): void {
   const ruta = `${process.cwd()}\\.env.local`;
@@ -84,7 +85,7 @@ async function prepararContexto(): Promise<ContextoE2E> {
     p_monto_total: 1160,
     p_moneda: 'MXN',
     p_tipo_cambio: 1,
-    p_fecha_gasto: new Date().toISOString(),
+    p_fecha_gasto: fechaLocalNegocio(),
     p_fecha_vencimiento: null,
     p_comprobante_url: null,
     p_folio_comprobante: null,

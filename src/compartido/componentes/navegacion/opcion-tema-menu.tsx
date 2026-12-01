@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { useTheme } from 'next-themes';
+import { useTema } from '@/compartido/componentes/tema/proveedor-tema';
 import { Icono } from './iconos';
 
 /** `false` en el servidor, `true` tras hidratar: evita el desajuste de tema. */
@@ -14,7 +14,7 @@ const leerMontadoServidor = (): boolean => false;
  *
  * El icono y la etiqueta anuncian el tema de destino: luna para pasar a
  * oscuro y sol para volver a claro. Como el resto de opciones, cierra el menú
- * después de aplicar el cambio. next-themes persiste la elección en
+ * después de aplicar el cambio. El proveedor de tema persiste la elección en
  * `localStorage` y aplica la clase al `<html>`, por lo que el tema se conserva
  * entre rutas y recargas.
  *
@@ -23,7 +23,7 @@ const leerMontadoServidor = (): boolean => false;
  * (React #418 en las páginas privadas, QA 2026-11-15).
  */
 export function OpcionTemaMenu({ onSeleccionar }: { onSeleccionar: () => void }) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTema();
   const montado = useSyncExternalStore(
     suscribirSinCambios,
     leerMontado,

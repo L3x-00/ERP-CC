@@ -39,7 +39,7 @@ export async function obtenerOportunidadPorId(
   try {
     const { data: fila, error } = await cliente
       .from('pipeline')
-      .select('*')
+      .select('id, folio_op, folio_cnc, folio_rfq, estado_rfq, nombre_contacto, empresa, correo, telefono, cliente_id, contacto_id, vendedor_id, responsable_id, canal, fecha_solicitud, descripcion_general, moneda, condiciones_pago, prioridad, iva_porcentaje, etiquetas, es_orden_interna, po_cliente, fecha_requerida, horas_estimadas, notas, fecha_seguimiento, proximo_paso, proxima_accion_codigo, proxima_accion_texto, fecha_proxima_accion, responsable_proxima_accion_id, fecha_vencimiento_cotizacion, motivo_perdida, notas_perdida, fecha_ultimo_contacto, fecha_envio_cotizacion, canal_detalle, etapa, plazo_comercial, creado_en, actualizado_en')
       .eq('id', id)
       .maybeSingle();
     if (error) {
@@ -51,7 +51,7 @@ export async function obtenerOportunidadPorId(
 
     const { data: filasLineas, error: errorLineas } = await cliente
       .from('cotizacion_lineas')
-      .select('*')
+      .select('id, pipeline_id, descripcion, cantidad, material, espesor, area, procesos, area_trabajo_codigo, estacion_codigo, es_externo, proveedor_externo, es_descuento, precio_unitario, orden, creado_en, calculo_tecnico')
       .eq('pipeline_id', id)
       .order('orden', { ascending: true });
     if (errorLineas) {

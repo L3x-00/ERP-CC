@@ -260,7 +260,23 @@ export const COLUMNAS_RECURSO_PLANEACION_OPERATIVO =
   'id, codigo, nombre, area, activo, grupo_equipo_id, creado_en, actualizado_en';
 export type FilaCapacidadRecursoTurno = Tables<'capacidades_recurso_turno'>;
 export type FilaExcepcionCapacidadRecurso = Tables<'excepciones_capacidad_recurso'>;
-export type FilaProgramacionArea = Tables<'programacion_areas'>;
+export type FilaProgramacionArea = Pick<
+  Tables<'programacion_areas'>,
+  | 'id'
+  | 'orden_id'
+  | 'partida_id'
+  | 'recurso_id'
+  | 'secuencia'
+  | 'fecha_programada'
+  | 'turno'
+  | 'horas_estimadas'
+  | 'orden_prioridad'
+  | 'estado_planeacion'
+  | 'creado_en'
+  | 'actualizado_en'
+  | 'meta_proceso_id'
+  | 'es_continuacion'
+>;
 export type FilaCargaCapacidadDiaria =
   Database['public']['Functions']['obtener_carga_capacidad_diaria']['Returns'][number];
 
@@ -325,6 +341,10 @@ export function filaAExcepcionCapacidadRecurso(
     actualizadoEn: fila.actualizado_en,
   };
 }
+
+/** DB-06: columnas que consume `filaAProgramacionArea`. */
+export const COLUMNAS_PROGRAMACION_AREA =
+  'id, orden_id, partida_id, recurso_id, secuencia, fecha_programada, turno, horas_estimadas, orden_prioridad, estado_planeacion, creado_en, actualizado_en, meta_proceso_id, es_continuacion';
 
 export function filaAProgramacionArea(fila: FilaProgramacionArea): ProgramacionArea {
   return {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { useTheme } from 'next-themes';
+import { useTema } from '@/compartido/componentes/tema/proveedor-tema';
 
 import { cn } from '@/compartido/utilidades/cn';
 import { Icono } from './iconos';
@@ -16,7 +16,7 @@ const leerMontadoServidor = (): boolean => false;
  * hasta la hidratación para no romper el HTML del servidor.
  */
 export function BotonTema({ className }: { className?: string }) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTema();
   const montado = useSyncExternalStore(
     suscribirSinCambios,
     leerMontado,

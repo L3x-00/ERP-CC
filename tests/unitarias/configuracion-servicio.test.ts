@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   combinarConfiguracion,
+  obtenerConfiguracionGeneral,
   type ClienteConfiguracion,
 } from '@/modulos/configuracion/servicios/indice';
 import type { FilaConfiguracionSistema } from '@/modulos/configuracion/tipos/indice';
@@ -111,5 +112,36 @@ describe('servicio central de configuración', () => {
     const estaciones = { ...base, router: { ...base.router, maquinaHora: 999 } };
     const resultado = combinarConfiguracion(fila({ tarifas_json: { estaciones } }));
     expect(resultado.tarifas.estaciones.router.maquinaHora).toBe(999);
+  });
+});
+
+describe('proyección de la configuración general', () => {
+  it('pide las columnas explícitas del contrato y nunca select(*)', async () => {
+    const maybeSingle = vi.fn(async () => ({ data: fila(), error: null }));
+    const eq = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn((columnas: string) => ({ eq, columnas }));
+    const from = vi.fn(() => ({ select }));
+    const cliente = { from } as unknown as ClienteConfiguracion;
+
+    const resultado = await obtenerConfiguracionGeneral(cliente);
+
+    expect(from).toHaveBeenCalledWith('configuracion_sistema');
+    const columnas = select.mock.calls[0][0] as string;
+    expect(columnas).not.toBe('*');
+    for (const columna of [
+      'empresa_json',
+      'tarifas_json',
+      'plantillas_doc_json',
+      'tiers_json',
+      'categorias_gasto_json',
+      'tipo_cambio_usd',
+      'tipo_cambio_actualizado_en',
+      'iva_porcentaje_default',
+    ]) {
+      expect(columnas).toContain(columna);
+    }
+    // El contrato público no cambia: siguen los mismos fallbacks y valores.
+    expect(resultado.tipoCambioUsd).toBe(19.5);
+    expect(resultado.ivaPorcentajeDefault).toBe(16);
   });
 });

@@ -80,7 +80,7 @@ export async function generarPdfRevisionAccion(
   const admin = crearClienteSupabaseAdmin();
   const { data: revision, error: errorRevision } = await admin
     .from('propuesta_revisiones')
-    .select('*')
+    .select('id, propuesta_id, letra, folio_revision, estado, motivo_creacion, snapshot_cabecera, requiere_revision_ruteo, requiere_revision_costeo, canal_envio, destino_envio, enviado_en, enviado_por, validada_en, validada_por, creado_por, creado_en, actualizado_en')
     .eq('id', analisis.data.revisionId)
     .maybeSingle();
   if (errorRevision || !revision) {
@@ -92,7 +92,7 @@ export async function generarPdfRevisionAccion(
 
   const { data: items } = await admin
     .from('propuesta_items')
-    .select('*')
+    .select('id, revision_id, revision_origen_id, rfq_item_id, codigo, descripcion, cantidad, material_id, espesor_id, acabado, notas, precio_unitario, es_descuento, activo, creado_en, actualizado_en')
     .eq('revision_id', revision.id)
     .order('codigo', { ascending: true });
 
