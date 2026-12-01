@@ -102,4 +102,75 @@ describe('cerrarSesionTrabajoServicio', () => {
     });
     expect(resultado.id).toBe(IDS.sesion);
   });
+
+  it('audita al administrador cuando cierra el lote en nombre del operador', async () => {
+    const admin = '55555555-5555-4555-8555-555555555555';
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        cierre: {
+          id: IDS.sesion,
+          estado_sesion: 'finalizada',
+          horas_brutas: 1,
+          horas_netas: 1,
+          piezas_producidas: 3,
+          cantidad_producida_partida: 3,
+          estado_orden: 'en_proceso',
+          estado_planeacion: 'programada',
+          actualizado_en: '2026-12-01T11:15:00.000Z',
+        },
+      },
+      error: null,
+    });
+
+    await cerrarSesionTrabajoServicio(clienteConRpc(rpc), {
+      sesionId: IDS.sesion,
+      operadorId: IDS.operador,
+      actorId: admin,
+      piezasProducidas: 3,
+      estadoDestino: 'finalizada',
+      itemsIntegrados: [
+        { partidaId: IDS.material, piezas: 3, minutos: 30 },
+        { partidaId: IDS.operador, piezas: 0, minutos: 30 },
+      ],
+    });
+
+    expect(rpc).toHaveBeenCalledWith('cerrar_sesion_lote', expect.objectContaining({
+      p_sesion_id: IDS.sesion,
+      p_actor_id: admin,
+    }));
+  });
+
+  it('audita al operador cuando no hay actor distinto', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        cierre: {
+          id: IDS.sesion,
+          estado_sesion: 'finalizada',
+          horas_brutas: 1,
+          horas_netas: 1,
+          piezas_producidas: 3,
+          cantidad_producida_partida: 3,
+          estado_orden: 'en_proceso',
+          estado_planeacion: 'programada',
+          actualizado_en: '2026-12-01T11:15:00.000Z',
+        },
+      },
+      error: null,
+    });
+
+    await cerrarSesionTrabajoServicio(clienteConRpc(rpc), {
+      sesionId: IDS.sesion,
+      operadorId: IDS.operador,
+      piezasProducidas: 3,
+      estadoDestino: 'finalizada',
+      itemsIntegrados: [
+        { partidaId: IDS.material, piezas: 3, minutos: 30 },
+        { partidaId: IDS.operador, piezas: 0, minutos: 30 },
+      ],
+    });
+
+    expect(rpc).toHaveBeenCalledWith('cerrar_sesion_lote', expect.objectContaining({
+      p_actor_id: IDS.operador,
+    }));
+  });
 });

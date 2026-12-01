@@ -124,6 +124,27 @@ export function KanbanProduccion({
   onAbrirLote,
   onAlternarEstado,
 }: PropsKanbanProduccion) {
+  const pendienteDeLote = (lote: LoteTablero): boolean =>
+    lote.sesion?.pendienteActualizacionAvance === true;
+  const columnaDeLote = (lote: LoteTablero): EstadoKanbanProduccion | null =>
+    columnaAdminLote(lote.estado, pendienteDeLote(lote));
+  // Solo cuentan como «visibles» los lotes que caen en una columna del tablero;
+  // los terminados o cancelados no se pintan.
+  const lotesActivos = lotes.filter((lote) => columnaDeLote(lote) !== null);
+  const pausadaActiva = estadosActivos.length === 0 || estadosActivos.includes('pausada');
+  // Una orden cuyo lote pausado pendiente se pinta en «Pausada» se representa
+  // con la tarjeta del lote. La ocultación depende de que esa columna esté
+  // visible, para no dejar la orden sin ninguna representación.
+  const ordenesConLotePausadoVisible = new Set(
+    (pausadaActiva ? lotesActivos : [])
+      .filter((lote) => columnaDeLote(lote) === 'pausada')
+      .map((lote) => lote.ordenId),
+  );
+  const ordenesVisiblesTotales = ordenes.filter(
+    (orden) => !(orden.estadoKanban === 'pausada'
+      && ordenesConLotePausadoVisible.has(orden.id)),
+  ).length;
+
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-labelledby="titulo-kanban-produccion">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -133,7 +154,7 @@ export function KanbanProduccion({
         <p className="text-sm text-texto-secundario" aria-live="polite">
           {actualizando
             ? 'Actualizando…'
-            : `${ordenes.length} órdenes${lotes.length > 0 ? ` y ${lotes.length} lotes` : ''} visibles`}
+            : `${ordenesVisiblesTotales} órdenes${lotesActivos.length > 0 ? ` y ${lotesActivos.length} lotes` : ''} visibles`}
         </p>
       </div>
       <fieldset className="flex flex-wrap gap-2 text-sm">
@@ -154,10 +175,13 @@ export function KanbanProduccion({
       </fieldset>
       <div className="grid gap-3 xl:grid-cols-5" data-testid="kanban-produccion">
         {ESTADOS_KANBAN_PRODUCCION.map((estado) => {
-          const ordenesColumna = ordenes.filter((orden) => orden.estadoKanban === estado);
           const columnaActiva = estadosActivos.length === 0 || estadosActivos.includes(estado);
+          const ordenesColumna = ordenes.filter(
+            (orden) => orden.estadoKanban === estado
+              && !(estado === 'pausada' && ordenesConLotePausadoVisible.has(orden.id)),
+          );
           const lotesColumna = columnaActiva
-            ? lotes.filter((lote) => columnaAdminLote(lote.estado) === estado)
+            ? lotes.filter((lote) => columnaDeLote(lote) === estado)
             : [];
           return (
             <section

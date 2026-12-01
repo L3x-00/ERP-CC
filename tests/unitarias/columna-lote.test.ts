@@ -31,4 +31,12 @@ describe('columna del tablero según el estado de la corrida', () => {
     expect(columnaAdminLote('COMPLETADA')).toBeNull();
     expect(columnaAdminLote('CANCELADA')).toBeNull();
   });
+
+  it('lleva el lote pendiente por jornada a Pausada en el tablero admin', () => {
+    expect(columnaAdminLote('PAUSADA', true)).toBe('pausada');
+    expect(columnaAdminLote('EN_PROCESO', true)).toBe('pausada');
+    expect(columnaAdminLote('PLANIFICADA', true)).toBe('pausada');
+    expect(columnaAdminLote('COMPLETADA', true)).toBeNull();
+    expect(columnaAdminLote('CANCELADA', true)).toBeNull();
+  });
 });

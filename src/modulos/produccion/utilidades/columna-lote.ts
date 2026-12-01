@@ -42,7 +42,22 @@ export function columnaOperadorLote(
   return COLUMNA_OPERADOR[estado] ?? null;
 }
 
-/** Columna del tablero de producción para una corrida; null si ya no está activa. */
-export function columnaAdminLote(estado: EstadoCorrida): EstadoKanbanProduccion | null {
+/**
+ * Columna del tablero de producción para una corrida; null si ya no está activa.
+ * Una pausa automática por jornada deja el lote pendiente de declarar avance:
+ * ese pendiente manda sobre el estado de la corrida para que la tarjeta del
+ * lote caiga en «Pausada» y no quede un lote «En proceso» con cronómetro vivo.
+ */
+export function columnaAdminLote(
+  estado: EstadoCorrida,
+  pendienteActualizacionAvance = false,
+): EstadoKanbanProduccion | null {
+  if (
+    pendienteActualizacionAvance
+    && estado !== 'COMPLETADA'
+    && estado !== 'CANCELADA'
+  ) {
+    return 'pausada';
+  }
   return COLUMNA_ADMIN[estado] ?? null;
 }

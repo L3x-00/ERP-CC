@@ -236,6 +236,7 @@ describe('DialogoDetalleLote', () => {
         estado: 'PAUSADA',
         sesion: {
           ...sesion,
+          fechaFin: '2026-11-28T00:00:00.000Z',
           estadoSesion: 'pausada',
           motivoPausa: 'FIN_JORNADA',
           pendienteActualizacionAvance: true,
@@ -249,11 +250,62 @@ describe('DialogoDetalleLote', () => {
     }));
 
     expect(screen.queryByTestId('reanudar-lote')).toBeNull();
+    // La pausa no muestra cronómetro vivo, sino el corte registrado.
+    expect(screen.queryByTestId('contador-sesion-lote')).toBeNull();
+    expect(screen.getByTestId('estado-pausa-lote').textContent).toContain('Pausada por jornada');
     const finalizar = screen.getByTestId('finalizar-lote') as HTMLButtonElement;
     expect(finalizar.disabled).toBe(false);
     expect(finalizar.textContent).toContain('Actualizar avance y finalizar');
     fireEvent.click(finalizar);
     expect(onFinalizar).toHaveBeenCalledTimes(1);
     expect(onReanudar).not.toHaveBeenCalled();
+  });
+
+  it('el administrador cierra el lote pausado sin operar la sesión', () => {
+    const onFinalizar = vi.fn();
+    render(createElement(DialogoDetalleLote, {
+      lote: {
+        ...LOTE_EN_CURSO,
+        estado: 'EN_PROCESO',
+        sesion: {
+          ...sesion,
+          estadoSesion: 'pausada',
+          motivoPausa: 'FIN_JORNADA',
+          pendienteActualizacionAvance: true,
+        },
+      },
+      puedeOperar: false,
+      puedeCerrarPendiente: true,
+      onFinalizar,
+      onCerrar: vi.fn(),
+    }));
+
+    expect(screen.queryByTestId('pausar-lote')).toBeNull();
+    const cerrar = screen.getByTestId('finalizar-lote') as HTMLButtonElement;
+    expect(cerrar.textContent).toContain('Cerrar lote pausado');
+    fireEvent.click(cerrar);
+    expect(onFinalizar).toHaveBeenCalledTimes(1);
+  });
+
+  it('no ofrece cerrar el lote pausado cuando tiene un solo ítem', () => {
+    render(createElement(DialogoDetalleLote, {
+      lote: {
+        ...LOTE_EN_CURSO,
+        estado: 'PAUSADA',
+        items: [LOTE_EN_CURSO.items[0]!],
+        sesion: {
+          ...sesion,
+          estadoSesion: 'pausada',
+          motivoPausa: 'FIN_JORNADA',
+          pendienteActualizacionAvance: true,
+        },
+      },
+      puedeOperar: false,
+      puedeCerrarPendiente: true,
+      onFinalizar: vi.fn(),
+      onCerrar: vi.fn(),
+    }));
+
+    expect(screen.queryByTestId('finalizar-lote')).toBeNull();
   });
 });
