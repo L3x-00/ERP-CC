@@ -64,6 +64,7 @@ import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
 import { DialogoChecklistInicio } from './dialogo-checklist-inicio';
 import { DialogoConfirmarLote } from './dialogo-confirmar-lote';
 import { DialogoDetalleLote } from './dialogo-detalle-lote';
+import { DialogoCierreLote } from './dialogo-cierre-lote';
 import { DialogoErrorCierre, type DatosErrorCierre } from './dialogo-error-cierre';
 import { validarDisponibilidadInicioAccion } from '@/modulos/produccion/acciones/validar-disponibilidad-inicio';
 import { mensajeSinDisponibilidad } from '@/modulos/produccion/utilidades/mensaje-disponibilidad';
@@ -119,6 +120,7 @@ export function PaginaMiPanelOperador({
     setInicioTurno('matutino');
   }
   const [loteAbierto, setLoteAbierto] = useState<LoteTablero | null>(null);
+  const [loteCierre, setLoteCierre] = useState<LoteTablero | null>(null);
   const [equipoOcupadoMensaje, setEquipoOcupadoMensaje] = useState<string | null>(null);
   const [errorDisponibilidad, setErrorDisponibilidad] = useState<DatosErrorCierre | null>(null);
   const [procesando, setProcesando] = useState<string | null>(null);
@@ -890,11 +892,25 @@ export function PaginaMiPanelOperador({
         onIniciar={abrirLote}
         onPausar={pausarLote}
         onReanudar={reanudarLote}
-        onFinalizar={(lote) => abrirItemDelLote(lote, lote.sesion?.partidaId ?? '')}
+        onFinalizar={(lote) => {
+          setLoteAbierto(null);
+          setLoteCierre(lote);
+        }}
         onAbrirItem={(partidaId) => {
           if (loteActual) abrirItemDelLote(loteActual, partidaId);
         }}
         onCerrar={() => setLoteAbierto(null)}
+      />
+
+      <DialogoCierreLote
+        lote={loteCierre
+          ? lotes.find((lote) => lote.id === loteCierre.id) ?? loteCierre
+          : null}
+        onCerrar={() => setLoteCierre(null)}
+        onCerrado={(texto) => {
+          setAviso({ tipo: 'ok', texto });
+          enrutador.refresh();
+        }}
       />
 
       <DialogoChecklistInicio

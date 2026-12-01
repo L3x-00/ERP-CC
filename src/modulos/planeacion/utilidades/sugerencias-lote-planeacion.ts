@@ -55,11 +55,15 @@ export function sugerenciasLotePlaneacion(
 
   const grupos = new Map<string, EntradaLote[]>();
   for (const operacion of elegibles) {
+    // D1: el lote es un solo bloque físico. Si cambia el equipo o el día, se
+    // sugiere otro lote; el servidor lo revalida aunque la vista cambie.
     const clave = [
       operacion.ordenId,
       operacion.materialId,
       operacion.espesorMm,
       operacion.nombre,
+      operacion.recursoIdSugerido,
+      operacion.fechaProgramadaSugerida,
     ].join('|');
     const actuales = grupos.get(clave) ?? [];
     actuales.push(operacion);

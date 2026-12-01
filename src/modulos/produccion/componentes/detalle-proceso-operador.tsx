@@ -429,9 +429,6 @@ export function DetalleProcesoOperador({
     { tipo: 'ok' | 'error'; texto: string } | null
   >(null);
   const [itemsCorrida, setItemsCorrida] = useState<ItemCorrida[]>([]);
-  const [integrada, setIntegrada] = useState(false);
-  const [piezasPorItem, setPiezasPorItem] = useState<Record<string, string>>({});
-  const [minutosPorItem, setMinutosPorItem] = useState<Record<string, string>>({});
   const [ahoraAviso] = useState(() => new Date());
   const [mensajePrimeraPieza, setMensajePrimeraPieza] = useState<
     { tipo: 'ok' | 'error'; texto: string } | null
@@ -468,13 +465,6 @@ export function DetalleProcesoOperador({
       if (!vigente || !respuesta.exito) return;
       const items = respuesta.datos ?? [];
       setItemsCorrida(items);
-      setPiezasPorItem((actual) => {
-        const siguiente = { ...actual };
-        for (const item of items) {
-          if (siguiente[item.partidaId] === undefined) siguiente[item.partidaId] = '0';
-        }
-        return siguiente;
-      });
     });
     return () => {
       vigente = false;
@@ -1190,80 +1180,7 @@ export function DetalleProcesoOperador({
         return;
       }
     }
-    const integradaActiva = estadoDestino === 'finalizada' && integrada && itemsCorrida.length > 1;
-    let itemsIntegrados: ItemIntegrado[] | undefined;
-    let piezasPrincipal = Number(piezas);
-    if (integradaActiva) {
-      const minutosDeclarados = itemsCorrida.map((item) => {
-        const valor = minutosPorItem[item.partidaId];
-        if (valor === undefined || valor.trim() === '') return null;
-        return Number(valor);
-      });
-      const minutosTotales = minutosDeclarados.reduce<number>(
-        (total, valor) => total + (valor ?? 0),
-        0,
-      );
-      const piezasTotales = itemsCorrida.reduce(
-        (total, item) => total + (Number(piezasPorItem[item.partidaId] ?? '0') || 0),
-        0,
-      );
-      const minutosValidos = minutosDeclarados.every(
-        (valor) => valor === null || (Number.isFinite(valor) && valor > 0),
-      );
-      const piezasValidas = itemsCorrida.every((item) => {
-        const cantidad = Number(piezasPorItem[item.partidaId] ?? '0');
-        return Number.isInteger(cantidad) && cantidad >= 0;
-      });
-      if (!piezasValidas) {
-        fallarCierre({
-          exito: false,
-          error: 'Las piezas de cada ítem deben ser un número entero',
-        });
-        return;
-      }
-      const itemExcedido = itemsCorrida.find((item) => {
-        const cantidad = Number(piezasPorItem[item.partidaId] ?? '0');
-        return validarCantidadPiezas(cantidad, maximoPiezasProceso({
-          metaProcesoId: item.metaProcesoId,
-          piezasDisponibles: item.disponible,
-          cantidadSolicitada: item.cantidadSolicitada,
-          cantidadProducida: item.cantidadProducida,
-        }), `piezas de ${item.codigoPieza}`) !== null;
-      });
-      if (itemExcedido) {
-        const cantidad = Number(piezasPorItem[itemExcedido.partidaId] ?? '0');
-        fallarCierre({
-          exito: false,
-          error: validarCantidadPiezas(cantidad, maximoPiezasProceso({
-            metaProcesoId: itemExcedido.metaProcesoId,
-            piezasDisponibles: itemExcedido.disponible,
-            cantidadSolicitada: itemExcedido.cantidadSolicitada,
-            cantidadProducida: itemExcedido.cantidadProducida,
-          }), `piezas de ${itemExcedido.codigoPieza}`) ?? '',
-        });
-        return;
-      }
-      if (!minutosValidos || piezasTotales <= 0) {
-        fallarCierre({
-          exito: false,
-          error: 'Completa las piezas de cada ítem; los minutos por ítem son opcionales.',
-        });
-        return;
-      }
-      if (minutosTotales > Math.max(horasSesion * 60, 1)) {
-        fallarCierre({
-          exito: false,
-          error: `Los minutos por ítem (${minutosTotales}) superan el tiempo de la sesión (${(horasSesion * 60).toFixed(0)} min).`,
-        });
-        return;
-      }
-      itemsIntegrados = itemsCorrida.map((item, indice) => ({
-        partidaId: item.partidaId,
-        piezas: Number(piezasPorItem[item.partidaId] ?? '0') || 0,
-        minutos: minutosDeclarados[indice] ?? null,
-      }));
-      piezasPrincipal = Number(piezasPorItem[proceso.partidaId] ?? '0') || 0;
-    }
+    const piezasPrincipal = Number(piezas);
 
     const resultado = await acciones.cerrar(proceso, {
       sesionId: proceso.sesionActiva.id,
@@ -1292,7 +1209,6 @@ export function DetalleProcesoOperador({
             },
           }
         : {}),
-      ...(itemsIntegrados ? { itemsIntegrados } : {}),
     });
     setMensaje(resultado);
     if (!resultado.exito) {
@@ -2292,7 +2208,30 @@ export function DetalleProcesoOperador({
 
         {!soloDetalle ? (
           <section aria-label="Acciones del proceso" className="grid gap-3 rounded-lg border border-borde-fuerte p-3">
-            {proceso.sesionActiva ? (
+            {proceso.sesionActiva && proceso.loteId ? (
+              <div className="grid gap-2 rounded-lg border border-acento/40 bg-acento/5 p-3" data-testid="aviso-cierre-por-lote">
+                <p className="text-sm font-semibold text-texto-primario">
+                  Este ítem se cierra junto con su lote
+                </p>
+                <p className="text-xs text-texto-secundario">
+                  Forma parte{proceso.loteCodigo ? ` de la corrida ${proceso.loteCodigo}` : ' de una corrida compartida'}.
+                  Las piezas, el tiempo, la primera pieza y el consumo de todos los ítems se
+                  capturan en un solo formulario desde la ficha del lote.
+                </p>
+                {onIniciarCorridaLote ? (
+                  <Button
+                    type="button"
+                    tamano="sm"
+                    className="self-start"
+                    disabled={procesando}
+                    onClick={onIniciarCorridaLote}
+                    data-testid="abrir-lote-para-cierre"
+                  >
+                    Abrir la ficha del lote
+                  </Button>
+                ) : null}
+              </div>
+            ) : proceso.sesionActiva ? (
               <form className="grid gap-3" onSubmit={cerrar}>
                 <button
                   type="button"
@@ -2646,77 +2585,6 @@ export function DetalleProcesoOperador({
                           </>
                         ) : null}
                       </div>
-
-                      {estadoDestino === 'finalizada' && itemsCorrida.length > 1 ? (
-                        <div className="grid gap-3 rounded-lg border border-acento/40 bg-acento/5 p-3">
-                          <label className="flex items-start gap-2 text-sm font-medium text-texto-primario">
-                            <input
-                              type="checkbox"
-                              className="mt-0.5 h-4 w-4"
-                              checked={integrada}
-                              onChange={(evento) => setIntegrada(evento.target.checked)}
-                              data-testid="corrida-integrada"
-                            />
-                            <span>
-                              Los ítems se trabajaron juntos ({itemsCorrida.length})
-                              <span className="block text-xs font-normal text-texto-secundario">
-                                Declara las piezas por ítem; el avance de cada uno queda separado.
-                                Los minutos por ítem son opcionales: el tiempo real de la sesión
-                                se registra una sola vez.
-                              </span>
-                            </span>
-                          </label>
-                          {integrada ? (
-                            <div className="grid gap-2">
-                              <p className="text-xs text-texto-secundario">
-                                Si capturas minutos por ítem, su suma no debe exceder el tiempo de
-                                la sesión ({Math.max(horasSesion * 60, 1).toFixed(0)} min). Puedes
-                                dejarlos vacíos para costear solo el total de la corrida.
-                              </p>
-                              {itemsCorrida.map((item) => (
-                                <div
-                                  key={item.partidaId}
-                                  className="grid grid-cols-[1fr_6rem_6rem] items-end gap-2"
-                                >
-                                  <span className="text-sm font-medium text-texto-primario">
-                                    {item.codigoPieza}
-                                    {item.disponible !== null ? (
-                                      <span className="block text-xs font-normal text-texto-tenue">
-                                        disponible {formatearNumero(item.disponible, 0)}
-                                      </span>
-                                    ) : null}
-                                  </span>
-                                  <label className="flex flex-col gap-1 text-xs text-texto-secundario">
-                                    Piezas
-                                    <CampoEntero
-                                      valor={piezasPorItem[item.partidaId] ?? '0'}
-                                      onValorCambiar={(valor) => setPiezasPorItem((actual) => ({
-                                        ...actual,
-                                        [item.partidaId]: valor,
-                                      }))}
-                                      data-testid={`integrada-piezas-${item.codigoPieza}`}
-                                    />
-                                  </label>
-                                  <label className="flex flex-col gap-1 text-xs text-texto-secundario">
-                                    Minutos (opcional)
-                                    <Input
-                                      type="number"
-                                      min="0"
-                                      step="1"
-                                      value={minutosPorItem[item.partidaId] ?? ''}
-                                      onChange={(evento) => setMinutosPorItem((actual) => ({
-                                        ...actual,
-                                        [item.partidaId]: evento.target.value,
-                                      }))}
-                                      data-testid={`integrada-minutos-${item.codigoPieza}`}
-                                    />
-                                  </label>
-                                </div>
-                              ))}
-                            </div>
-                          ) : null}
-                        </div>
-                      ) : null}
 
                       {materialClientePartida.length > 0 ? (
                         <details className="rounded-lg border border-borde p-3">

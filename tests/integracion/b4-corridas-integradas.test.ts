@@ -384,4 +384,151 @@ suite('B4: corridas integradas y material del cliente', () => {
     expect(saldoTrasReintento.error).toBeNull();
     expect(Number(saldoTrasReintento.data?.find((fila) => fila.material_id === materialId)?.consumido)).toBe(3);
   });
+
+  it('cierre de lote: consumo, minutos y avance por ítem en una sola transacción', async () => {
+    clienteId = clienteId || await crearCliente();
+    const materialId = await crearMaterial(`B4CL${randomUUID().slice(0, 5).toUpperCase()}`);
+    const proceso = await admin.from('catalogo_procesos').insert({
+      codigo: `CORTECL${randomUUID().slice(0, 3).toUpperCase()}`,
+      nombre: 'Corte Cierre Lote IT',
+      prefijo_corrida: 'CCL',
+      activo: true,
+      requiere_primera_pieza: false,
+    }).select('id').single();
+    if (proceso.error || !proceso.data) throw proceso.error ?? new Error('No se creó proceso');
+
+    const ordenId = await crearOrden();
+    const partidas = await admin.from('partidas_orden_produccion').insert([
+      {
+        orden_id: ordenId, codigo_pieza: 'IT01', codigo_item: 'IT01', cantidad_solicitada: 10,
+        unidad_medida: 'pieza', operador_asignado_id: operadorA, catalogo_material_id: materialId,
+        procesos: ['Corte Cierre Lote IT'],
+      },
+      {
+        orden_id: ordenId, codigo_pieza: 'IT02', codigo_item: 'IT02', cantidad_solicitada: 2,
+        unidad_medida: 'pieza', operador_asignado_id: operadorA, catalogo_material_id: materialId,
+        procesos: ['Corte Cierre Lote IT'],
+      },
+    ]).select('id, codigo_item');
+    if (partidas.error || !partidas.data) throw partidas.error ?? new Error('No se crearon partidas');
+    const it01 = partidas.data.find((fila) => fila.codigo_item === 'IT01')!.id;
+    const it02 = partidas.data.find((fila) => fila.codigo_item === 'IT02')!.id;
+
+    const metas = await admin.from('metas_proceso_partida')
+      .select('id, partida_id, nombre').in('partida_id', [it01, it02]);
+    const corteIt01 = metas.data?.find((meta) => meta.partida_id === it01)?.id;
+    const corteIt02 = metas.data?.find((meta) => meta.partida_id === it02)?.id;
+    expect(corteIt01).toBeTruthy();
+
+    const recursoId = await crearRecurso();
+    const programaciones = await admin.from('programacion_areas').insert([
+      {
+        orden_id: ordenId, partida_id: it01, recurso_id: recursoId,
+        fecha_programada: fechaJornadaLaboral(), turno: 'matutino',
+        horas_estimadas: 1, secuencia: 1, estado_planeacion: 'en_proceso',
+        meta_proceso_id: corteIt01,
+      },
+      {
+        orden_id: ordenId, partida_id: it02, recurso_id: recursoId,
+        fecha_programada: fechaJornadaLaboral(), turno: 'matutino',
+        horas_estimadas: 1, secuencia: 1, estado_planeacion: 'programada',
+        meta_proceso_id: corteIt02,
+      },
+    ]).select('id');
+    if (programaciones.error || !programaciones.data) throw programaciones.error ?? new Error('No se programó');
+
+    const corrida = await admin.from('corridas').insert({
+      orden_id: ordenId, codigo: 'CCL01', proceso_id: proceso.data.id,
+      estado: 'EN_PROCESO', cantidad_planificada: 12, creado_por: adminId,
+    }).select('id').single();
+    if (corrida.error || !corrida.data) throw corrida.error ?? new Error('No se creó corrida');
+    const { error: errorItems } = await admin.from('corrida_items').insert([
+      { corrida_id: corrida.data.id, partida_id: it01, codigo_item: 'IT01', cantidad: 10 },
+      { corrida_id: corrida.data.id, partida_id: it02, codigo_item: 'IT02', cantidad: 2 },
+    ]);
+    if (errorItems) throw errorItems;
+
+    const sesion = await admin.from('sesiones_trabajo').insert({
+      orden_id: ordenId, partida_id: it01, programacion_id: programaciones.data[0]!.id,
+      operador_id: operadorA, corrida_id: corrida.data.id,
+      fecha_inicio: new Date(Date.now() - 90 * 60_000).toISOString(),
+    }).select('id').single();
+    if (sesion.error || !sesion.data) throw sesion.error ?? new Error('No se creó sesión');
+
+    const sinMinutos = await admin.rpc('cerrar_sesion_lote', {
+      p_sesion_id: sesion.data.id,
+      p_items: [
+        { partida_id: it01, piezas: 3 },
+        { partida_id: it02, piezas: 2 },
+      ],
+      p_notas: '',
+      p_actor_id: operadorA,
+    });
+    expect(sinMinutos.error?.message ?? '').toContain('minutos_item_requeridos');
+
+    const sinConsumo = await admin.rpc('cerrar_sesion_lote', {
+      p_sesion_id: sesion.data.id,
+      p_items: [
+        { partida_id: it01, piezas: 3, minutos: 5 },
+        { partida_id: it02, piezas: 2, minutos: 5 },
+      ],
+      p_notas: '',
+      p_actor_id: operadorA,
+    });
+    expect(sinConsumo.error?.message ?? '').toContain('consumo_material_requerido');
+
+    // Dos operadores cierran el mismo lote a la vez: solo uno gana el lock de la
+    // sesión y el otro recibe sesion_no_activa; no se duplican consumos ni avance.
+    const argumentosCierre = {
+      p_sesion_id: sesion.data.id,
+      p_items: [
+        {
+          partida_id: it01, piezas: 3, minutos: 5,
+          consumo: { cantidad_usada: 3, cantidad_scrap: 0, motivo: 'Corte del lote' },
+        },
+        {
+          partida_id: it02, piezas: 2, minutos: 5,
+          consumo: { cantidad_usada: 2, cantidad_scrap: 1, motivo: 'Corte del lote' },
+        },
+      ],
+      p_notas: 'Cierre del lote',
+      p_actor_id: operadorA,
+    };
+    const [cierreA, cierreB] = await Promise.all([
+      admin.rpc('cerrar_sesion_lote', argumentosCierre),
+      admin.rpc('cerrar_sesion_lote', argumentosCierre),
+    ]);
+    const errores = [cierreA.error, cierreB.error];
+    expect(errores.filter((error) => error === null)).toHaveLength(1);
+    expect(errores.find((error) => error !== null)?.message ?? '').toContain('sesion_no_activa');
+
+    const tiempos = await admin.from('sesion_item_tiempos')
+      .select('partida_id, minutos').eq('sesion_id', sesion.data.id);
+    expect(tiempos.data).toHaveLength(2);
+    expect(tiempos.data?.every((fila) => Number(fila.minutos) === 5)).toBe(true);
+
+    const consumos = await admin.from('registros_consumo_material')
+      .select('partida_id, cantidad_usada').eq('corrida_id', corrida.data.id);
+    expect(consumos.data).toHaveLength(2);
+
+    const avanceIt02 = await admin.from('registros_avance_partida')
+      .select('cantidad_producida, meta_proceso_id').eq('partida_id', it02);
+    expect(avanceIt02.data).toHaveLength(1);
+    expect(avanceIt02.data?.[0]?.meta_proceso_id).toBe(corteIt02);
+
+    const programacionIt02 = await admin.from('programacion_areas')
+      .select('estado_planeacion').eq('id', programaciones.data[1]!.id).single();
+    expect(programacionIt02.data?.estado_planeacion).toBe('completada');
+
+    const reintento = await admin.rpc('cerrar_sesion_lote', {
+      p_sesion_id: sesion.data.id,
+      p_items: [
+        { partida_id: it01, piezas: 3, minutos: 5 },
+        { partida_id: it02, piezas: 2, minutos: 5 },
+      ],
+      p_notas: '',
+      p_actor_id: operadorA,
+    });
+    expect(reintento.error?.message ?? '').toContain('sesion_no_activa');
+  });
 });

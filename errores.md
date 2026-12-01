@@ -167,6 +167,12 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Al revisar el cambio se detectó que una cuenta con `usuarios.activo=false` (o sin fila) entraba en `ERR_TOO_MANY_REDIRECTS`: el login la mandaba a `/dashboard`, el layout no veía usuario y la devolvía al login | El middleware redirigía desde `/iniciar-sesion` con solo comprobar la sesión de Auth; la autorización (`usuarios.activo`) vive en el RSC, así que un JWT válido de una cuenta deshabilitada rebotaba en bucle | El paso `/iniciar-sesion` → `/dashboard` solo se hace si la cuenta está habilitada (`usuarios.activo`); si la comprobación falla se deja ver el formulario. Una sesión revocada en Auth sí se purga con `getUser()`, pero una cuenta desactivada no cambia el JWT |
 | La deduplicación con `cache()` no reducía nada: la función recibía por defecto `crearClienteSupabaseAdmin()`, que devuelve un objeto nuevo en cada llamada | `cache()` de React memoriza por **identidad de argumentos**; un cliente nuevo como argumento (o como valor por defecto materializado) hace que cada llamada sea distinta. Además `cache()` no memoriza fuera de un render, así que una prueba unitaria normal no lo demuestra | La lectura compartida debe ser de **cero argumentos** y crear el cliente dentro; la variante con cliente inyectado queda sin caché (pruebas y lectura tras escritura). La deduplicación se verifica en la versión desplegada, no en unitarias |
 
+## 27. El cierre de lote exigía minutos aunque el ítem no produjo piezas
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Un lote con un ítem en cero piezas no dejaba cerrar: `consumo_material_requerido` o `minutos_item_requeridos` | La primera versión de `cerrar_sesion_lote` exigía consumo con solo mirar `partida_requiere_consumo_material`, sin considerar que el ítem declaraba cero piezas; además la tabla `sesion_item_tiempos.minutos` es `NOT NULL` y el formulario enviaba minutos opcionales | El consumo solo se exige cuando el ítem declara `piezas > 0`; los minutos por ítem son obligatorios en un lote de 2+ ítems (D3) y el formulario debe pedirlos siempre. `privado.registrar_consumo_item_lote` recibe `p_piezas` para aplicar esa regla |
+
 ## 28. El encabezado pedía la configuración completa solo para leer el tipo de cambio
 
 | Síntoma | Causa real | Regla |
@@ -186,3 +192,8 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | En producción el `<html>` no recibía `light` ni `dark`, el tema se quedaba en el valor del servidor y la elección no sobrevivía a una recarga. En consola: `ReferenceError: __name is not defined`. El resto de la página funcionaba | `next-themes` serializa su script de arranque con `Function.prototype.toString()` (campo `dangerouslySetInnerHTML`). El minificador de Turbopack usa `keepNames` e inyecta `__name(fn, "fn")` —un ayudante que existe en el bundle pero **no** dentro del string— y esa llamada quedaba **fuera** del `try`, matando el script antes de aplicar la clase | Un script inline que se construye por stringificación no puede depender de ayudantes del empaquetador. El script de tema se inyecta como **texto literal** (ES5, sin flechas ni `let/const`) desde `src/compartido/componentes/tema/tema.ts` y el proveedor de React solo sincroniza estado y `localStorage`. Prueba doble: unitaria que prohíbe `next-themes` en `src` y verificador de build que falla si cualquier HTML generado contiene `__name(` | |
 
+## 31. Un lote no se puede repartir entre dos equipos
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El cierre fallaba con `item_en_otro_recurso` o la creación dejaba ítems del mismo lote en recursos distintos | `crear_lote_y_programar_planeacion` no validaba que todos los ítems compartieran recurso, fecha y turno, y el cierre comparaba cada programación contra el recurso de la sesión | Un lote de Planeación es un solo recurso, fecha y turno con el mismo material (D1). Validarlo al crear (`lote_recursos_distintos`) y al cerrar (`item_en_otro_recurso`); los lotes históricos multi-equipo conservan el cierre individual |

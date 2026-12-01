@@ -303,6 +303,38 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     await expect(page.getByTestId('contador-sesion-lote')).toBeVisible();
     await expect(page.getByTestId('pausar-lote')).toBeVisible();
     await expect(page.getByTestId('piezas-pausa-lote')).toBeVisible();
+
+    // Cierre en un solo formulario: un renglón por ítem, tiempo repartido y
+    // pausas del lote como historial. El cierre efectivo se cubre en pgTAP e
+    // integración; aquí se verifica el cableado de la pantalla sin depender de
+    // la hora ni del día en que corre CI.
+    await page.getByTestId('finalizar-lote').click();
+    const cierre = page.getByTestId('dialogo-cierre-lote');
+    await expect(cierre).toBeVisible();
+    for (const partidaId of contexto.partidaIds) {
+      await expect(page.getByTestId(`cierre-item-${partidaId}`)).toBeVisible();
+    }
+    await expect(cierre).toContainText('Pausas del lote');
+    await expect(cierre.getByRole('button', { name: /Repartir el tiempo/ })).toBeVisible();
+    await expect(page.getByTestId('cierre-piezas-IT01')).toBeVisible();
+    await expect(page.getByTestId('cierre-minutos-IT02')).toBeVisible();
+
+    // La primera pieza se aprueba dentro del cierre, sin abrir la ficha del ítem.
+    await page.getByTestId('aprobar-primera-IT01').click();
+    await expect(cierre.getByRole('status')).toContainText('Primera pieza de IT01 aprobada');
+    await page.getByTestId('aprobar-primera-IT02').click();
+    await expect(cierre.getByRole('status')).toContainText('Primera pieza de IT02 aprobada');
+
+    await page.getByTestId('confirmar-cierre-lote').click();
+    await expect(cierre.getByRole('alert')).toContainText('Indica los minutos de IT01');
+
+    await cierre.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(cierre).toBeHidden();
+    await expect.poll(async () => {
+      const { data } = await contexto.admin.from('sesiones_trabajo')
+        .select('estado_sesion').eq('corrida_id', corridaId).maybeSingle();
+      return data?.estado_sesion ?? '';
+    }).toBe('activa');
   } finally {
     await limpiarContexto(contexto);
   }

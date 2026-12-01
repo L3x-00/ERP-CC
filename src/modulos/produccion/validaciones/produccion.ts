@@ -59,14 +59,24 @@ export const esquemaCerrarSesion = z
       (valor) => valor.cantidadUsada + valor.cantidadScrap > 0,
       { message: 'Registra consumo o merma mayor a cero' },
     ).optional(),
-    /** C13.4 + AUD-10: ítems con piezas; minutos individuales opcionales. */
+    /** Cierre de lote: ítems con piezas y minutos de la sesión. */
     itemsIntegrados: z.array(z.object({
       partidaId: z.uuid('ID de partida inválido'),
       piezas: z
         .number()
         .int('Las piezas deben ser un número entero')
         .min(0),
-      minutos: z.number().finite().positive('Indica los minutos por ítem').max(1440).nullish(),
+      minutos: z.number().finite().positive('Indica los minutos por ítem').max(1440),
+      /** Cierre de lote: consumo del material propio de este ítem. */
+      consumo: z.object({
+        materialId: z.uuid('ID de material inválido').nullish(),
+        cantidadUsada: z.number().finite().min(0),
+        cantidadScrap: z.number().finite().min(0),
+        motivo: z.string().trim().min(3, 'Indica el motivo del consumo').max(200),
+      }).strict().refine(
+        (valor) => valor.cantidadUsada + valor.cantidadScrap > 0,
+        { message: 'Registra consumo o merma mayor a cero' },
+      ).optional(),
     }).strict()).min(2, 'La corrida integrada requiere al menos dos ítems').max(200).optional(),
   })
   .strict()

@@ -14,6 +14,15 @@ export interface ItemIntegrado {
   piezas: number;
   /** AUD-10: minutos individuales opcionales; NULL = tiempo a nivel de sesión. */
   minutos: number | null;
+  /** Cierre de lote: consumo valorizado propio del ítem, si lo requiere. */
+  consumo?: ConsumoItemIntegrado | null;
+}
+
+export interface ConsumoItemIntegrado {
+  materialId: string | null;
+  cantidadUsada: number;
+  cantidadScrap: number;
+  motivo: string;
 }
 
 export interface TiempoItemIntegrado {

@@ -364,7 +364,7 @@ describe('DetalleProcesoOperador', () => {
     expect(screen.getByTestId('retrabajo-causa')).toBeTruthy();
   });
 
-  it('permite declarar una corrida integrada con piezas y minutos por ítem', async () => {
+  it('ya no ofrece la casilla de corrida integrada: el cierre del lote vive en su propio formulario', async () => {
     render(createElement(DetalleProcesoOperador, {
       proceso,
       hoy: '2026-10-28',
@@ -387,10 +387,9 @@ describe('DetalleProcesoOperador', () => {
       presentacion: 'integrado',
     }));
 
-    const casilla = await screen.findByTestId('corrida-integrada');
-    fireEvent.click(casilla);
-    expect(screen.getByTestId('integrada-piezas-IT01')).toBeTruthy();
-    expect(screen.getByTestId('integrada-minutos-IT02')).toBeTruthy();
+    await screen.findByTestId('piezas-cierre');
+    expect(screen.queryByTestId('corrida-integrada')).toBeNull();
+    expect(screen.queryByTestId('integrada-piezas-IT01')).toBeNull();
   });
 
   it('no permite declarar más piezas de las que establece la orden y usa captura entera sin flechas', async () => {

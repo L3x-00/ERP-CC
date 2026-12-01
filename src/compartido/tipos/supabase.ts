@@ -1695,6 +1695,36 @@ export type Database = {
           },
         ]
       }
+      material_cliente_item: {
+        Row: {
+          cantidad: number
+          codigo_item: string
+          creado_en: string
+          creado_por: string | null
+          id: string
+          material_id: string
+          propuesta_revision_id: string
+        }
+        Insert: {
+          cantidad: number
+          codigo_item: string
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          material_id: string
+          propuesta_revision_id: string
+        }
+        Update: {
+          cantidad?: number
+          codigo_item?: string
+          creado_en?: string
+          creado_por?: string | null
+          id?: string
+          material_id?: string
+          propuesta_revision_id?: string
+        }
+        Relationships: []
+      }
       materiales: {
         Row: {
           actualizado_en: string
@@ -7719,6 +7749,15 @@ export type Database = {
           meta_proceso_id: string
           partida_id: string
         }[]
+      }
+      cerrar_sesion_lote: {
+        Args: {
+          p_actor_id: string
+          p_items: Json
+          p_notas: string
+          p_sesion_id: string
+        }
+        Returns: Json
       }
       cerrar_sesion_integrada: {
         Args: {
