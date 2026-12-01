@@ -371,6 +371,64 @@ describe('VistaKanbanOperador agrupada por orden', () => {
     expect(screen.getByTestId('columna-bandeja').querySelector('[data-testid="tarjeta-lote-piso-corrida-2"]')).toBeNull();
   });
 
+  it('lleva el lote pausado por jornada a Actualizar avance y oculta el ítem', () => {
+    const lote: LoteTablero = {
+      id: 'corrida-pausada',
+      codigo: 'LAS09',
+      estado: 'PAUSADA',
+      ordenId: 'orden-1',
+      folioOrden: 'O-1126_20',
+      clienteNombre: 'Electrodomésticos del Pacífico',
+      procesoNombre: 'CORTE LASER',
+      areaCodigo: 'LASER',
+      areaCodigos: ['LASER'],
+      cantidadPlanificada: 40,
+      items: [
+        { id: null, partidaId: 'partida-1', codigoItem: 'IT01', cantidad: 20 },
+        { id: null, partidaId: 'partida-2', codigoItem: 'IT02', cantidad: 20 },
+      ],
+      creadoEn: '2026-11-30T00:00:00.000Z',
+      sesion: {
+        sesionId: 'sesion-1',
+        partidaId: 'partida-1',
+        programacionId: 'programacion-1',
+        actualizadoEnEsperado: '2026-11-30T10:00:00.000Z',
+        fechaInicio: '2026-11-30T08:00:00.000Z',
+        fechaFin: '2026-11-30T16:00:00.000Z',
+        estadoSesion: 'pausada',
+        horasNetas: 8,
+        operadorNombre: 'Ana Operadora',
+        motivoPausa: 'FIN_JORNADA',
+        pendienteActualizacionAvance: true,
+      },
+    };
+    const representante = proceso({
+      partidaId: 'partida-1',
+      procesoNombre: 'CORTE LASER',
+      loteId: 'corrida-pausada',
+      loteCodigo: 'LAS09',
+      columna: 'actualizar_avance',
+      pendienteActualizacionAvance: true,
+      programacion: { estadoPlaneacion: 'bloqueada' } as never,
+    });
+
+    render(createElement(VistaKanbanOperador, {
+      procesos: [representante],
+      lotes: [lote],
+      hoy: '2026-11-30',
+      soloLectura: false,
+      onAbrir: vi.fn(),
+      onAbrirOrden: vi.fn(),
+      onAbrirLote: vi.fn(),
+    }));
+
+    const actualizar = screen.getByTestId('columna-actualizar_avance');
+    expect(actualizar.querySelector('[data-testid="tarjeta-lote-piso-corrida-pausada"]')).not.toBeNull();
+    expect(actualizar.querySelector('[data-testid^="orden-operador-"]')).toBeNull();
+    expect(screen.getByTestId('columna-pausada')
+      .querySelector('[data-testid="tarjeta-lote-piso-corrida-pausada"]')).toBeNull();
+  });
+
   it('no duplica el ítem del lote en En proceso y conserva la orden en Aprobada', () => {
     const lote: LoteTablero = {
       id: 'corrida-3',

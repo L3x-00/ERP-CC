@@ -42,6 +42,11 @@ type FilaItem = {
 
 type Mensaje = { tipo: 'ok' | 'error'; texto: string };
 
+type MotivoExceso = {
+  motivoExceso: 'OLVIDE_CERRAR' | 'OTRO';
+  detalleExceso: string;
+};
+
 const CLASE_ETIQUETA = 'grid gap-1 text-xs font-medium text-texto-secundario';
 
 function filaInicial(): FilaItem {
@@ -64,6 +69,8 @@ function mensajeDeError(codigo: string | undefined, texto: string): string {
       return 'Falta aprobar la primera pieza de uno de los ítems del lote.';
     case 'item_en_otro_recurso':
       return 'Un ítem del lote tiene una operación programada en otro equipo. Créale un lote aparte.';
+    case 'horas_extra_sin_autorizacion':
+      return 'El tiempo del día supera la jornada. Corrige las horas de fin o pide autorización de horas extra en Producción antes de finalizar el lote.';
     case 'sesion_no_activa':
       return 'La sesión del lote ya no está activa. Actualiza el tablero.';
     case 'items_incompletos':
@@ -96,6 +103,10 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
   const [procesandoPrimera, setProcesandoPrimera] = useState<string | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
   const [loteIdVisto, setLoteIdVisto] = useState<string | null>(null);
+  const [motivoAbierto, setMotivoAbierto] = useState(false);
+  const [opcionMotivo, setOpcionMotivo] = useState<'OLVIDE_CERRAR' | 'OTRO'>('OLVIDE_CERRAR');
+  const [detalleMotivo, setDetalleMotivo] = useState('');
+  const [errorMotivo, setErrorMotivo] = useState<string | null>(null);
 
   // Al abrir otro lote se reinicia la captura. Patrón de React para derivar
   // estado de una prop sin un efecto que provoque renders en cascada.
@@ -109,21 +120,29 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
     setNotas('');
     setHoraFin('');
     setMensaje(null);
+    setMotivoAbierto(false);
+    setOpcionMotivo('OLVIDE_CERRAR');
+    setDetalleMotivo('');
+    setErrorMotivo(null);
   } else if (!lote && loteIdVisto !== null) {
     // Al cerrarse, olvida el lote para que reabrirlo vuelva a iniciar limpio.
     setLoteIdVisto(null);
   }
 
-  // Si el operador declara una hora de fin válida, el tope se calcula hasta esa
-  // hora (el servidor hace lo mismo y descuenta la comida); si no, hasta ahora.
+  // Pausa automática por jornada: el corte registrado es la hora real de fin.
+  // En cualquier otro cierre, si el operador declara una hora válida el tope se
+  // calcula hasta esa hora (el servidor hace lo mismo y descuenta la comida);
+  // si no, hasta ahora.
+  const sesionPausadaPorJornada = lote?.sesion?.pendienteActualizacionAvance === true;
+  const finJornada = lote?.sesion?.fechaFin ? new Date(lote.sesion.fechaFin) : null;
   const finDeclarado = lote?.sesion && horaFin.trim() !== ''
     ? resolverHoraFinSesion(horaFin, lote.sesion.fechaInicio, new Date(ahora))
     : null;
+  const finReferencia = sesionPausadaPorJornada
+    ? finJornada ?? new Date(ahora)
+    : finDeclarado?.instante ?? new Date(ahora);
   const minutosSesion = lote?.sesion
-    ? minutosNetosSesion(
-      new Date(lote.sesion.fechaInicio),
-      finDeclarado?.instante ?? new Date(ahora),
-    )
+    ? minutosNetosSesion(new Date(lote.sesion.fechaInicio), finReferencia)
     : 0;
 
   useEffect(() => {
@@ -204,7 +223,7 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
     }
   }
 
-  async function finalizar(): Promise<void> {
+  async function finalizar(motivoExceso?: MotivoExceso): Promise<void> {
     if (!sesion || !principal) return;
     setMensaje(null);
 
@@ -219,10 +238,20 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
       return;
     }
 
+    // La pausa automática por jornada pide el motivo antes de cerrar. La captura
+    // del formulario se conserva: solo se interpone el paso y se reintenta con
+    // el mismo payload en cuanto se confirma.
+    if (sesionPausadaPorJornada && !motivoExceso) {
+      setErrorMotivo(null);
+      setMotivoAbierto(true);
+      return;
+    }
+
     // La hora de fin es opcional: si se captura, se interpreta en el taller y
     // debe caer entre el inicio de la sesión y ahora (admite turno nocturno).
+    // En una pausa por jornada no se captura: manda el corte registrado.
     let horaFinPayload: string | undefined;
-    if (horaFin.trim() !== '') {
+    if (!sesionPausadaPorJornada && horaFin.trim() !== '') {
       const resuelta = resolverHoraFinSesion(horaFin, sesion.fechaInicio, new Date(ahora));
       if (!resuelta) {
         setMensaje({
@@ -312,6 +341,7 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
         estadoDestino: 'finalizada',
         ...(notas.trim() ? { notas: notas.trim() } : {}),
         ...(horaFinPayload ? { horaFin: horaFinPayload } : {}),
+        ...(motivoExceso ?? {}),
         itemsIntegrados,
       });
       if (!respuesta.exito) {
@@ -326,6 +356,23 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
     } finally {
       setProcesando(false);
     }
+  }
+
+  /** C31: confirma el motivo del exceso de jornada y reintenta el cierre. */
+  function confirmarMotivo(): void {
+    const texto = detalleMotivo.trim();
+    if (opcionMotivo === 'OTRO' && texto.length < 10) {
+      setErrorMotivo('Escribe al menos 10 caracteres para explicar la demora.');
+      return;
+    }
+    const detalle = opcionMotivo === 'OTRO'
+      ? texto
+      : `Pausa automática por jornada; corte ${sesion?.fechaFin
+        ? etiquetaFechaHora(sesion.fechaFin)
+        : 'de la jornada'}`;
+    setErrorMotivo(null);
+    setMotivoAbierto(false);
+    void finalizar({ motivoExceso: opcionMotivo, detalleExceso: detalle });
   }
 
   return (
@@ -352,7 +399,15 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
                 Tiempo acumulado: <strong>{tiempoAcumuladoLegible(sesion.horasNetas)}</strong>
               </span>
             ) : null}
-            {sesion ? (
+            {sesion && sesionPausadaPorJornada ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-md bg-advertencia-suave px-2 py-0.5 text-[11px] font-semibold text-advertencia-texto"
+                data-testid="corte-jornada-cierre-lote"
+              >
+                Pausada por jornada
+                {finJornada ? ` · ${etiquetaFechaHora(finJornada.toISOString())}` : ''}
+              </span>
+            ) : sesion ? (
               <ContadorSesionVivo
                 fechaInicio={sesion.fechaInicio}
                 limiteHoras={lote.limiteHoras ?? 0}
@@ -567,20 +622,90 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
               placeholder="Observaciones del lote"
             />
           </label>
-          <label className={CLASE_ETIQUETA}>
-            Hora real de fin (opcional)
-            <Input
-              type="time"
-              value={horaFin}
-              onChange={(evento) => setHoraFin(evento.target.value)}
-              data-testid="hora-fin-cierre-lote"
-            />
-            <span className="text-xs font-normal text-texto-tenue">
-              Déjala vacía si terminaste ahora. Solo si el lote terminó antes y la
-              sesión quedó abierta; se interpreta en hora del taller (Tijuana).
-            </span>
-          </label>
+          {sesionPausadaPorJornada ? (
+            <div className="grid gap-1 rounded-lg border border-advertencia/50 bg-advertencia-suave/40 p-3 text-xs text-advertencia-texto">
+              <span className="font-semibold">Hora de fin de la jornada</span>
+              <span>
+                {finJornada
+                  ? `El cierre usará el corte registrado: ${etiquetaFechaHora(finJornada.toISOString())}.`
+                  : 'El cierre usará el corte registrado por la pausa automática.'}
+                {' '}No necesitas capturar la hora.
+              </span>
+            </div>
+          ) : (
+            <label className={CLASE_ETIQUETA}>
+              Hora real de fin (opcional)
+              <Input
+                type="time"
+                value={horaFin}
+                onChange={(evento) => setHoraFin(evento.target.value)}
+                data-testid="hora-fin-cierre-lote"
+              />
+              <span className="text-xs font-normal text-texto-tenue">
+                Déjala vacía si terminaste ahora. Solo si el lote terminó antes y la
+                sesión quedó abierta; se interpreta en hora del taller (Tijuana).
+              </span>
+            </label>
+          )}
         </div>
+
+        {motivoAbierto ? (
+          <section
+            aria-label="Motivo de las horas excedidas"
+            className="grid gap-3 rounded-lg border border-advertencia/60 bg-advertencia-suave p-3"
+            data-testid="motivo-exceso-lote"
+          >
+            <div>
+              <p className="text-sm font-semibold text-advertencia-texto">
+                La jornada se cumplió antes de cerrar el lote
+              </p>
+              <p className="text-xs text-texto-secundario">
+                Indica por qué la sesión siguió abierta al terminar la jornada. El motivo
+                queda en la trazabilidad del lote.
+              </p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className={CLASE_ETIQUETA}>
+                Motivo
+                <select
+                  className="min-h-9 rounded-md border border-borde bg-superficie px-2 text-sm text-texto-primario"
+                  value={opcionMotivo}
+                  onChange={(evento) => {
+                    setOpcionMotivo(evento.target.value as 'OLVIDE_CERRAR' | 'OTRO');
+                    setErrorMotivo(null);
+                  }}
+                  data-testid="motivo-exceso-opcion"
+                >
+                  <option value="OLVIDE_CERRAR">Olvidé cerrar la sesión</option>
+                  <option value="OTRO">Otro motivo</option>
+                </select>
+              </label>
+              {opcionMotivo === 'OTRO' ? (
+                <label className={CLASE_ETIQUETA}>
+                  Detalle (mínimo 10 caracteres)
+                  <Input
+                    maxLength={270}
+                    value={detalleMotivo}
+                    onChange={(evento) => setDetalleMotivo(evento.target.value)}
+                    placeholder="Explica qué pasó"
+                    data-testid="motivo-exceso-detalle"
+                  />
+                </label>
+              ) : null}
+            </div>
+            {errorMotivo ? (
+              <p role="alert" className="text-sm text-peligro-texto">{errorMotivo}</p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button variante="contorno" type="button" onClick={() => setMotivoAbierto(false)}>
+                Volver al formulario
+              </Button>
+              <Button type="button" onClick={confirmarMotivo} data-testid="confirmar-motivo-exceso">
+                Confirmar motivo y finalizar
+              </Button>
+            </div>
+          </section>
+        ) : null}
 
         {mensaje ? (
           <p
@@ -601,7 +726,11 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
             onClick={() => void finalizar()}
             data-testid="confirmar-cierre-lote"
           >
-            {procesando ? 'Cerrando lote…' : 'Finalizar lote'}
+            {procesando
+              ? 'Cerrando lote…'
+              : sesionPausadaPorJornada
+                ? 'Actualizar avance y finalizar'
+                : 'Finalizar lote'}
           </Button>
         </DialogFooter>
       </DialogContent>

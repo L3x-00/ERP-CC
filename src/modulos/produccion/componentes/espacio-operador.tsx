@@ -900,7 +900,12 @@ export function EspacioOperador({
         <VistaKanbanOperador
           procesos={filtrados}
           lotes={lotesFiltrados}
-          onAbrirLote={operativo ? (lote) => setLoteAbierto(lote) : undefined}
+          onAbrirLote={operativo ? (lote) => {
+            // La pausa por jornada deja el lote pendiente de avance: la tarjeta
+            // en «Actualizar avance» abre directamente el cierre conjunto.
+            if (lote.sesion?.pendienteActualizacionAvance) setLoteCierre(lote);
+            else setLoteAbierto(lote);
+          } : undefined}
           hoy={hoy}
           soloLectura={soloLectura}
           onAbrir={setDetalle}
@@ -989,7 +994,8 @@ export function EspacioOperador({
         onIniciarCorridaLote={detalleActual?.loteId
           ? () => {
             const lote = lotes.find((actual) => actual.id === detalleActual.loteId);
-            if (lote) setLoteAbierto(lote);
+            if (lote?.sesion?.pendienteActualizacionAvance) setLoteCierre(lote);
+            else if (lote) setLoteAbierto(lote);
           }
           : undefined}
         onCerrar={() => setDetalle(null)}

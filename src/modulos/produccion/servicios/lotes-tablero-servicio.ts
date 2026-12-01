@@ -256,6 +256,7 @@ export async function obtenerLotesTableroServicio(
         ? tokenPorProgramacion.get(sesion.programacion_id) ?? sesion.actualizado_en
         : sesion.actualizado_en,
       fechaInicio: sesion.fecha_inicio,
+      fechaFin: sesion.fecha_fin,
       estadoSesion,
       horasNetas: Number(sesion.horas_netas ?? 0),
       operadorNombre: nombresOperador.get(sesion.operador_id) ?? null,

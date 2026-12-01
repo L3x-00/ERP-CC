@@ -74,6 +74,8 @@ export interface SesionLote {
   programacionId: string | null;
   actualizadoEnEsperado: string;
   fechaInicio: string;
+  /** Fin registrado por la pausa automática por jornada; null si sigue abierta. */
+  fechaFin?: string | null;
   estadoSesion: 'activa' | 'pausada' | 'finalizada';
   horasNetas: number;
   operadorNombre: string | null;

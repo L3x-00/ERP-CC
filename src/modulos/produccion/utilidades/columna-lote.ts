@@ -22,8 +22,23 @@ const COLUMNA_ADMIN: Partial<Record<EstadoCorrida, EstadoKanbanProduccion>> = {
   PAUSADA: 'pausada',
 };
 
-/** Columna del tablero del operador para una corrida; null si ya no está activa. */
-export function columnaOperadorLote(estado: EstadoCorrida): ColumnaEspacioOperador | null {
+/**
+ * Columna del tablero del operador para una corrida; null si ya no está activa.
+ * Una pausa automática por jornada deja el lote pendiente de declarar avance:
+ * ese pendiente manda sobre el estado de la corrida para que la tarjeta del
+ * lote caiga en «Actualizar avance» y no en «Pausada».
+ */
+export function columnaOperadorLote(
+  estado: EstadoCorrida,
+  pendienteActualizacionAvance = false,
+): ColumnaEspacioOperador | null {
+  if (
+    pendienteActualizacionAvance
+    && estado !== 'COMPLETADA'
+    && estado !== 'CANCELADA'
+  ) {
+    return 'actualizar_avance';
+  }
   return COLUMNA_OPERADOR[estado] ?? null;
 }
 

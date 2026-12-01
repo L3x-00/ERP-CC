@@ -217,6 +217,74 @@ describe('DialogoCierreLote', () => {
     )).toBe(30);
   });
 
+  it('cierra un lote pausado por jornada con el corte registrado y pide el motivo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // El corte fue a las 14:00 de Tijuana (6 h netas = 360 min). El reloj del
+    // test es 9 h después: si el formulario usara "ahora" los minutos no cabrían.
+    vi.setSystemTime(new Date('2026-11-22T06:00:00.000Z'));
+    mocks.cerrarSesion.mockResolvedValue({ exito: true });
+    const pausado: LoteTablero = {
+      ...LOTE,
+      estado: 'PAUSADA',
+      sesion: {
+        ...LOTE.sesion!,
+        fechaInicio: '2026-11-21T15:00:00.000Z',
+        fechaFin: '2026-11-21T22:00:00.000Z',
+        estadoSesion: 'pausada',
+        motivoPausa: 'FIN_JORNADA',
+        pendienteActualizacionAvance: true,
+      },
+    };
+    renderizar(pausado);
+
+    expect(screen.getByTestId('corte-jornada-cierre-lote').textContent).toContain('Pausada por jornada');
+    expect(screen.queryByTestId('hora-fin-cierre-lote')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Repartir el tiempo/ }));
+    expect((screen.getByTestId('cierre-minutos-IT01') as HTMLInputElement).value).toBe('180');
+    expect((screen.getByTestId('cierre-minutos-IT02') as HTMLInputElement).value).toBe('180');
+
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
+    expect(mocks.cerrarSesion).not.toHaveBeenCalled();
+    expect(screen.getByTestId('motivo-exceso-lote')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('confirmar-motivo-exceso'));
+
+    await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
+    const payload = mocks.cerrarSesion.mock.calls[0]![0];
+    expect(payload.estadoDestino).toBe('finalizada');
+    expect(payload.horaFin).toBeUndefined();
+    expect(payload.motivoExceso).toBe('OLVIDE_CERRAR');
+    expect(payload.detalleExceso).toContain('Pausa automática por jornada');
+    expect(payload.itemsIntegrados.map((item: { minutos: number }) => item.minutos)).toEqual([180, 180]);
+  });
+
+  it('exige el detalle al elegir «Otro motivo» en la pausa por jornada', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-22T06:00:00.000Z'));
+    renderizar({
+      ...LOTE,
+      estado: 'PAUSADA',
+      sesion: {
+        ...LOTE.sesion!,
+        fechaInicio: '2026-11-21T15:00:00.000Z',
+        fechaFin: '2026-11-21T22:00:00.000Z',
+        estadoSesion: 'pausada',
+        motivoPausa: 'FIN_JORNADA',
+        pendienteActualizacionAvance: true,
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Repartir el tiempo/ }));
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
+    fireEvent.change(screen.getByTestId('motivo-exceso-opcion'), { target: { value: 'OTRO' } });
+    fireEvent.change(screen.getByTestId('motivo-exceso-detalle'), { target: { value: 'corto' } });
+    fireEvent.click(screen.getByTestId('confirmar-motivo-exceso'));
+
+    expect(screen.getByRole('alert').textContent).toContain('al menos 10');
+    expect(mocks.cerrarSesion).not.toHaveBeenCalled();
+  });
+
   it('no exige consumo al ítem que no produjo piezas', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));

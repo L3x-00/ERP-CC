@@ -226,4 +226,34 @@ describe('DialogoDetalleLote', () => {
     fireEvent.click(screen.getByTestId('reanudar-lote'));
     expect(onReanudar).toHaveBeenCalledTimes(1);
   });
+
+  it('en una pausa por jornada solo ofrece actualizar avance y finalizar', () => {
+    const onFinalizar = vi.fn();
+    const onReanudar = vi.fn();
+    render(createElement(DialogoDetalleLote, {
+      lote: {
+        ...LOTE_EN_CURSO,
+        estado: 'PAUSADA',
+        sesion: {
+          ...sesion,
+          estadoSesion: 'pausada',
+          motivoPausa: 'FIN_JORNADA',
+          pendienteActualizacionAvance: true,
+        },
+      },
+      puedeOperar: true,
+      onIniciar: vi.fn(),
+      onFinalizar,
+      onReanudar,
+      onCerrar: vi.fn(),
+    }));
+
+    expect(screen.queryByTestId('reanudar-lote')).toBeNull();
+    const finalizar = screen.getByTestId('finalizar-lote') as HTMLButtonElement;
+    expect(finalizar.disabled).toBe(false);
+    expect(finalizar.textContent).toContain('Actualizar avance y finalizar');
+    fireEvent.click(finalizar);
+    expect(onFinalizar).toHaveBeenCalledTimes(1);
+    expect(onReanudar).not.toHaveBeenCalled();
+  });
 });
