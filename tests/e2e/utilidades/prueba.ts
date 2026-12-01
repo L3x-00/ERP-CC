@@ -43,7 +43,7 @@ async function esperarHidratacion(pagina: Page): Promise<void> {
     await pagina.waitForFunction(
       () => document.querySelector('div[hidden][id^="S:"]') === null,
       undefined,
-      { timeout: 15_000 },
+      { timeout: 5_000 },
     );
   } catch {
     // Si la pagina no termina de hidratar, la prueba fallara con su propio

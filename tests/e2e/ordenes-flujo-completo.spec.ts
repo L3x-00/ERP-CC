@@ -406,8 +406,19 @@ test.describe.serial('flujo completo de órdenes de producción', () => {
     // C13.1: el consumo se captura en el cierre de sesión; el modal de gestión
     // ya no duplica el formulario de consumo.
     await page.goto('/operador/mi-panel');
-    await expect(page.getByRole('button', { name: 'Gestionar proceso' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Gestionar proceso' }).click();
+    // Un clic antes de que el componente cliente hidrate se pierde sin abrir
+    // el dialogo (CUELLOS §96). Se reintenta hasta que el panel aparezca.
+    const botonGestionar = page.getByRole('button', { name: 'Gestionar proceso' });
+    await expect(botonGestionar).toBeEnabled();
+    await expect
+      .poll(async () => {
+        if (await page.getByTestId('control-piso').count() > 0) return true;
+        if (await botonGestionar.isVisible().catch(() => false)) {
+          await botonGestionar.click({ timeout: 2_000 }).catch(() => {});
+        }
+        return (await page.getByTestId('control-piso').count()) > 0;
+      }, { timeout: 30_000 })
+      .toBe(true);
     await expect(page.getByTestId('control-piso')).toHaveAttribute('data-hidratado', 'true');
     await expect(page.getByTestId('material-consumo')).toHaveCount(0);
     await expect(page.getByTestId('registrar-consumo')).toHaveCount(0);
