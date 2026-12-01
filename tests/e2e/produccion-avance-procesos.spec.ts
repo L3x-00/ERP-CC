@@ -290,6 +290,9 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
 
     const tarjeta = page.getByTestId(`tarjeta-produccion-${caso.ordenId}`);
     await expect(tarjeta).toContainText('Bandeja');
+    // El desglose vive dentro de un <details> cerrado: se abre como lo haria
+    // el usuario antes de leerlo.
+    await tarjeta.getByText(/Ver avance por proceso/).click();
     const bloqueProcesos = page.getByTestId(`avance-procesos-${caso.partidaId}`);
     await expect(bloqueProcesos).toContainText('Corte: 0/10 · 10 pend · 0%');
     await expect(bloqueProcesos).toContainText('Doblado: 0/10 · 10 pend · 0%');
