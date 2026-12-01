@@ -6,8 +6,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 const setTheme = vi.fn();
 const estado = { resolvedTheme: 'light' as string };
 
-vi.mock('next-themes', () => ({
-  useTheme: () => ({ resolvedTheme: estado.resolvedTheme, setTheme }),
+vi.mock('@/compartido/componentes/tema/proveedor-tema', () => ({
+  useTema: () => ({ resolvedTheme: estado.resolvedTheme, setTheme }),
 }));
 
 import { BotonTema } from '@/compartido/componentes/navegacion/boton-tema';

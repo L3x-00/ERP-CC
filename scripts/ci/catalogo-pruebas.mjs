@@ -121,7 +121,7 @@ export const MODULOS_SIN_E2E = Object.freeze({
 });
 
 /** Specs que se ejecutan SIEMPRE que hay cambio de UI o de cualquier módulo. */
-export const E2E_TRANSVERSALES = Object.freeze(['tema-global', 'dashboard-roles']);
+export const E2E_TRANSVERSALES = Object.freeze(['tema-global', 'tema-persistencia-local', 'dashboard-roles']);
 
 /** Segmento de ruta de `src/app/**` → módulo dueño del flujo. */
 export const RUTAS_APP_A_MODULO = Object.freeze({
