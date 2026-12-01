@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erp-cron-pausa-jornada",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "vars": {
+    "ERP_URL": "https://erp-cc.cc-manufacturing.workers.dev"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

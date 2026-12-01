@@ -1,6 +1,7 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+
+import { compararTokenSeguro } from '@/nucleo/seguridad/comparar-token';
 
 export const runtime = 'nodejs';
 
@@ -26,18 +27,11 @@ const esquemaEvento = z
 
 const esquemaCuerpo = z.union([esquemaEvento, z.array(esquemaEvento).max(100)]);
 
-function compararToken(a: string, b: string): boolean {
-  const buferA = Buffer.from(a);
-  const buferB = Buffer.from(b);
-  if (buferA.length !== buferB.length) return false;
-  return timingSafeEqual(buferA, buferB);
-}
-
 export async function POST(request: Request): Promise<Response> {
   const tokenEsperado = process.env.BREVO_WEBHOOK_TOKEN;
   const tokenRecibido = new URL(request.url).searchParams.get('token') ?? '';
 
-  if (!tokenEsperado || !tokenRecibido || !compararToken(tokenEsperado, tokenRecibido)) {
+  if (!tokenEsperado || !tokenRecibido || !compararTokenSeguro(tokenEsperado, tokenRecibido)) {
     return NextResponse.json({ error: 'no_autorizado' }, { status: 401 });
   }
 

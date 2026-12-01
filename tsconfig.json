@@ -34,6 +34,7 @@
     "node_modules",
     "opencode-context-usage",
     ".open-next",
-    "cloudflare-env.d.ts"
+    "cloudflare-env.d.ts",
+    "cron"
   ]
 }

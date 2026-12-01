@@ -18,3 +18,5 @@ BREVO_API_KEY=""
 CORREO_REMITENTE=""
 CORREO_REMITENTE_NOMBRE="ORCA MFG ERP"
 BREVO_WEBHOOK_TOKEN=""
+# Secreto compartido por /api/cron/pausa-jornada y el Worker erp-cron-pausa-jornada.
+CRON_SECRET=""

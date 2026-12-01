@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     ".codex/**",
     "playwright-report/**",
     "test-results/**",
+    // Worker de cron con su propio `tsconfig` y sin dependencias de Next.
+    "cron/**",
   ]),
 ]);
 

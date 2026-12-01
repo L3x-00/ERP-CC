@@ -31,7 +31,9 @@
     "preview": "node scripts/verificar-sitio-url.mjs && node scripts/parches/runtime-workers.mjs && opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "node scripts/verificar-sitio-url.mjs && node scripts/parches/runtime-workers.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "node scripts/verificar-sitio-url.mjs && node scripts/parches/runtime-workers.mjs && opennextjs-cloudflare build && opennextjs-cloudflare upload",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "cron:typecheck": "tsc --noEmit -p cron/pausa-jornada/tsconfig.json",
+    "cron:deploy": "wrangler deploy --config cron/pausa-jornada/wrangler.jsonc"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
