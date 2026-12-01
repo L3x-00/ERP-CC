@@ -46,7 +46,9 @@ export async function obtenerPropuestaPorId(
 ): Promise<PropuestaDetallada | null> {
   const { data: fila, error } = await cliente
     .from('propuestas')
-    .select('*')
+    .select(
+      'id, rfq_id, cliente_id, folio_cnc, estado, revision_vigente_id, accepted_revision_id, responsable_id, creado_por, creado_en, actualizado_en',
+    )
     .eq('id', propuestaId)
     .maybeSingle();
 
@@ -59,7 +61,9 @@ export async function obtenerPropuestaPorId(
 
   const { data: filasRevisiones } = await cliente
     .from('propuesta_revisiones')
-    .select('*')
+    .select(
+      'id, propuesta_id, letra, folio_revision, estado, motivo_creacion, snapshot_cabecera, requiere_revision_ruteo, requiere_revision_costeo, canal_envio, destino_envio, enviado_en, enviado_por, validada_en, validada_por, creado_por, creado_en, actualizado_en',
+    )
     .eq('propuesta_id', propuestaId)
     .order('letra', { ascending: true });
   const revisiones = (filasRevisiones ?? []).map(filaARevisionPropuesta);
@@ -81,18 +85,27 @@ export async function obtenerPropuestaPorId(
     await Promise.all([
       cliente
         .from('propuesta_items')
-        .select('*')
+        .select(
+          'id, revision_id, revision_origen_id, rfq_item_id, codigo, descripcion, cantidad, material_id, espesor_id, acabado, notas, precio_unitario, es_descuento, activo, creado_en, actualizado_en',
+        )
         .in('revision_id', idsRevisiones)
         .order('codigo', { ascending: true }),
-      cliente.from('propuesta_revision_costos').select('*').in('revision_id', idsRevisiones),
+      cliente
+        .from('propuesta_revision_costos')
+        .select('id, revision_id, item_id, categoria, monto, nota, creado_en')
+        .in('revision_id', idsRevisiones),
       cliente
         .from('propuesta_revision_acciones')
-        .select('*')
+        .select(
+          'id, revision_id, codigo, texto_otro, fecha, responsable_id, canal, nota, creado_por, creado_en',
+        )
         .in('revision_id', idsRevisiones)
         .order('creado_en', { ascending: false }),
       cliente
         .from('propuesta_revision_eventos')
-        .select('*')
+        .select(
+          'id, revision_id, estado_anterior, estado_nuevo, accion, motivo, canal, destino, actor_id, correlation_id, creado_en',
+        )
         .in('revision_id', idsRevisiones)
         .order('creado_en', { ascending: false }),
     ]);
@@ -103,7 +116,9 @@ export async function obtenerPropuestaPorId(
   if (idsItems.length > 0) {
     const { data: filasRuteo } = await cliente
       .from('propuesta_item_ruteo')
-      .select('*')
+      .select(
+        'id, item_id, secuencia, proceso_id, grupo_equipo_id, grupo_planeado_id, setup_horas, run_horas, total_horas, requiere_revision, recurso_id, tarifa_hora, tarifa_moneda, tarifa_fuente, tarifa_origen, costo_setup, costo_run, costo_total, costeado_en',
+      )
       .in('item_id', idsItems)
       .order('secuencia', { ascending: true });
     ruteo = (filasRuteo ?? []).map(filaARuteoPropuesta);
@@ -173,7 +188,9 @@ export async function obtenerArchivosDePropuesta(
 
   const { data, error } = await cliente
     .from('archivos')
-    .select('*')
+    .select(
+      'id, entidad, entidad_id, tema_codigo, nombre_original, nombre_erp, ruta_storage, bucket, mime, tamano_bytes, version, vigente, reemplaza_a, retirado_en, retirado_por, creado_en',
+    )
     .or(filtros.join(','))
     .is('retirado_en', null)
     .order('creado_en', { ascending: false });
@@ -266,7 +283,9 @@ export async function obtenerPdfsDeRevisiones(
   if (revisionIds.length === 0) return [];
   const { data, error } = await cliente
     .from('propuesta_pdfs')
-    .select('*')
+    .select(
+      'id, revision_id, archivo_id, contenido_hash, version, reemplaza_a, vigente, generado_por, creado_en',
+    )
     .in('revision_id', [...revisionIds])
     .order('version', { ascending: false });
   if (error) {

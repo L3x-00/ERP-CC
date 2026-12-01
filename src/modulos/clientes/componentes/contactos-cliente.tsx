@@ -38,7 +38,7 @@ export function PanelContactos({ clienteId }: { clienteId: string }) {
       const cliente = crearClienteSupabase();
       const { data, error } = await cliente
         .from('contactos_cliente')
-        .select('*')
+        .select('id, cliente_id, nombre, puesto, correo, telefono, notas, es_principal, activo, desactivado_en, desactivado_por, creado_por, creado_en, actualizado_en')
         .eq('cliente_id', clienteId)
         .order('activo', { ascending: false })
         .order('es_principal', { ascending: false })

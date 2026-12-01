@@ -54,7 +54,7 @@ export async function buscarOperadorPorPin(pin: string): Promise<ResultadoBusque
 
   const { data, error } = await cliente
     .from('usuarios')
-    .select('*')
+    .select('id, email, nombre_completo, rol, pin_operador, pin_cambiado_en, activo, ultimo_login_at, creado_en, actualizado_en')
     .eq('rol', 'operador')
     .eq('activo', true)
     .not('pin_operador', 'is', null);

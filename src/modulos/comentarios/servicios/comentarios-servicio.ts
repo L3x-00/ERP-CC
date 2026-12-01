@@ -117,7 +117,7 @@ export async function obtenerComentariosPorEntidad(
 ): Promise<ComentarioRegistro[]> {
   const { data, error } = await cliente
     .from('comentarios_registro')
-    .select('*')
+    .select('id, entidad_tipo, entidad_id, autor_id, contenido, menciones_json, archivos_adjuntos, editado, eliminado, creado_en, actualizado_en')
     .eq('entidad_tipo', entidadTipo)
     .eq('entidad_id', entidadId)
     .eq('eliminado', false)
@@ -154,7 +154,7 @@ export async function insertarComentario(
   const { data, error } = await admin
     .from('comentarios_registro')
     .insert(payload)
-    .select('*')
+    .select('id, entidad_tipo, entidad_id, autor_id, contenido, menciones_json, archivos_adjuntos, editado, eliminado, creado_en, actualizado_en')
     .single();
   if (error || !data) lanzarErrorComentarios(error?.message);
 
@@ -174,7 +174,7 @@ export async function obtenerComentarioPorId(
 ): Promise<FilaComentarioRegistro | null> {
   const { data, error } = await admin
     .from('comentarios_registro')
-    .select('*')
+    .select('id, entidad_tipo, entidad_id, autor_id, contenido, menciones_json, archivos_adjuntos, editado, eliminado, creado_en, actualizado_en')
     .eq('id', comentarioId)
     .maybeSingle();
   if (error) lanzarErrorComentarios(error.message);
@@ -203,7 +203,7 @@ export async function obtenerNotificacionesUsuario(
 ): Promise<NotificacionUsuario[]> {
   let consulta = cliente
     .from('notificaciones_usuario')
-    .select('*')
+    .select('id, usuario_id, emisor_id, tipo, titulo, mensaje, enlace, leida, creado_en')
     .eq('usuario_id', usuarioId)
     .order('creado_en', { ascending: false })
     .limit(filtro.limite);

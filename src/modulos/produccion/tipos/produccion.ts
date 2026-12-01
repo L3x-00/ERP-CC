@@ -133,9 +133,24 @@ export type FilaSesionTrabajo = Tables<'sesiones_trabajo'>;
 export type FilaSesionTrabajoOperativa = Omit<FilaSesionTrabajo, 'costo_hora_interno'>;
 export const COLUMNAS_SESION_TRABAJO_OPERATIVA =
   'id, orden_id, partida_id, programacion_id, operador_id, corrida_id, fecha_inicio, fecha_fin, fecha_fin_declarada, horas_brutas, horas_netas, minutos_setup, piezas_producidas, motivo_pausa, motivo_pausa_codigo, motivo_pausa_nota, motivo_exceso, motivo_exceso_detalle, recurso_liberado, recurso_liberado_por, recurso_liberado_en, recurso_liberado_correlation_id, recurso_liberado_reclamos_count, verificacion_inicio, notas, estado_sesion, pendiente_actualizacion_avance, sesion_invalida, creado_en, actualizado_en';
-export type FilaNotaEntrega = Tables<'notas_entrega'>;
+export type FilaNotaEntrega = Pick<
+  Tables<'notas_entrega'>,
+  | 'id'
+  | 'orden_id'
+  | 'folio'
+  | 'folio_sii'
+  | 'recibido_por'
+  | 'firma_cliente_url'
+  | 'es_parcial'
+  | 'creado_por'
+  | 'creado_en'
+  | 'estado'
+>;
 export type FilaPartidaNotaEntrega = Tables<'partidas_nota_entrega'>;
-export type FilaMetaProcesoPartida = Tables<'metas_proceso_partida'>;
+export type FilaMetaProcesoPartida = Pick<
+  Tables<'metas_proceso_partida'>,
+  'id' | 'partida_id' | 'secuencia' | 'nombre' | 'meta_piezas'
+>;
 
 /** ORD-07/PRD-09: meta ordenada de una pareja partida×proceso. */
 export interface MetaProcesoPartida {

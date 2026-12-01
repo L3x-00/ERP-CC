@@ -49,7 +49,7 @@ export async function obtenerClientePorId(
 ): Promise<ClienteConDocumentos | null> {
   const { data: fila, error } = await cliente
     .from('clientes')
-    .select('*')
+    .select('id, folio, razon_social, nombre_comercial, rfc, contacto, correo, telefono, condiciones_pago, limite_credito, saldo_a_favor, moneda, credito_habilitado, dias_credito, tier, tier_manual, tier_manual_hasta, estado, direccion_fiscal, direccion_envio, creado_en, actualizado_en')
     .eq('id', id)
     .maybeSingle();
 
@@ -64,7 +64,7 @@ export async function obtenerClientePorId(
   // Documentos muestra la vigente + el historial de reemplazos (SII-B2.6).
   const { data: archivos } = await cliente
     .from('archivos')
-    .select('*')
+    .select('id, entidad, entidad_id, clase, tema_codigo, nombre_original, nombre_erp, ruta_storage, bucket, mime, tamano_bytes, hash_sha256, version, vigente, reemplaza_a, retirado_en, retirado_por, subido_por, creado_en')
     .eq('entidad', 'cliente')
     .eq('entidad_id', id)
     .order('creado_en', { ascending: false });

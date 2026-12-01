@@ -245,7 +245,7 @@ export async function listarCuentasBancarias(
 ): Promise<CuentaBancaria[]> {
   let consulta = cliente
     .from('cuentas_bancarias')
-    .select('*')
+    .select('id, banco, numero_cuenta, clabe, moneda, titular, activa, creado_en, actualizado_en')
     .order('banco', { ascending: true })
     .order('numero_cuenta', { ascending: true });
   if (soloActivas) consulta = consulta.eq('activa', true);
@@ -261,7 +261,9 @@ export async function listarAreasTrabajoConfig(
 ): Promise<AreaTrabajoConfig[]> {
   const { data, error } = await cliente
     .from('areas_trabajo_config')
-    .select('*')
+    .select(
+      'id, codigo, nombre, color_hex, costo_hora_interno, tarifa_hora_venta, es_externo, activo, orden, tipo, padre_codigo, area_planeacion, creado_en, actualizado_en',
+    )
     .order('orden', { ascending: true })
     .order('nombre', { ascending: true });
 
@@ -284,8 +286,17 @@ export async function guardarCuentaBancariaServicio(
   };
 
   const consulta = entrada.id
-    ? cliente.from('cuentas_bancarias').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('cuentas_bancarias').insert(payload).select('*').single();
+    ? cliente
+        .from('cuentas_bancarias')
+        .update(payload)
+        .eq('id', entrada.id)
+        .select('id, banco, numero_cuenta, clabe, moneda, titular, activa, creado_en, actualizado_en')
+        .single()
+    : cliente
+        .from('cuentas_bancarias')
+        .insert(payload)
+        .select('id, banco, numero_cuenta, clabe, moneda, titular, activa, creado_en, actualizado_en')
+        .single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaACuentaBancaria(data as FilaCuentaBancaria);
@@ -311,9 +322,16 @@ export async function guardarAreaTrabajoServicio(
     area_planeacion: entrada.areaPlaneacion ?? null,
   };
 
+  const columnas =
+    'id, codigo, nombre, color_hex, costo_hora_interno, tarifa_hora_venta, es_externo, activo, orden, tipo, padre_codigo, area_planeacion, creado_en, actualizado_en';
   const consulta = entrada.id
-    ? cliente.from('areas_trabajo_config').update(payload).eq('id', entrada.id).select('*').single()
-    : cliente.from('areas_trabajo_config').insert(payload).select('*').single();
+    ? cliente
+        .from('areas_trabajo_config')
+        .update(payload)
+        .eq('id', entrada.id)
+        .select(columnas)
+        .single()
+    : cliente.from('areas_trabajo_config').insert(payload).select(columnas).single();
   const { data, error } = await consulta;
   if (error) throw error;
   return filaAAreaTrabajo(data as FilaAreaTrabajoConfig);
