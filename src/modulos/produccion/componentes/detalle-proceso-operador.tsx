@@ -24,7 +24,7 @@ import type { MotivoPausaCatalogo } from '@/modulos/produccion/servicios/consult
 import { fechaHoraLocalTallerAIso } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
 import type { CierreSesionRegistrado } from '@/modulos/produccion/servicios/sesiones-servicio';
 import type { ProcesoEspacioOperador, EstadoSesionTrabajo } from '@/modulos/produccion/tipos/indice';
-import { ETIQUETAS_COLUMNA, etiquetaMotivoPausa, referenciaEsLote } from '@/modulos/produccion/tipos/indice';
+import { ETIQUETAS_COLUMNA, etiquetaMotivoPausa, mensajeProcesoNoInicia, referenciaEsLote, siguientePasoRuteo } from '@/modulos/produccion/tipos/indice';
 import {
   AYUDA_HORAS_EXTRA,
   HORAS_JORNADA_PREDETERMINADA,
@@ -157,6 +157,12 @@ export interface PropsDetalleProceso {
   consumos: ConsumoMaterialVisible[];
   /** Sugerencia de este ítem para agruparlo en un lote con otros. */
   sugerenciaLote?: SugerenciaCorrida | null;
+  /** Obs. 2026-12-01: motivo visible cuando la regla de lote impide agrupar. */
+  motivoSinLote?: string | null;
+  /** Proceso real del siguiente paso del ruteo, para avisar si no puede iniciarse. */
+  procesoSiguiente?: ProcesoEspacioOperador | null;
+  /** Abre la ficha del siguiente paso para que el operador vea su estado. */
+  onAbrirSiguiente?: () => void;
   onCrearLote?: (sugerencia: SugerenciaCorrida) => void | Promise<void>;
   creandoLote?: boolean;
   /** El ítem pertenece a un lote: se opera desde la ficha del lote, una sola vez. */
@@ -223,6 +229,9 @@ export function DetalleProcesoOperador({
   materiales,
   consumos,
   sugerenciaLote = null,
+  motivoSinLote = null,
+  procesoSiguiente = null,
+  onAbrirSiguiente,
   onCrearLote,
   creandoLote = false,
   onIniciarCorridaLote,
@@ -266,9 +275,10 @@ export function DetalleProcesoOperador({
   const mensajeOcupadoEfectivo = avisoLocalVigente ?? mensajeEquipoOcupado;
   // Solo en trabajo independiente: si la operación terminó, el paso siguiente
   // del ruteo es el que debe arrancarse, no repetir la operación concluida.
-  const siguientePendiente = proceso && !proceso.loteId && proceso.procesoCompleto
-    ? proceso.procesosRuteo.find((paso) => !paso.completado) ?? null
-    : null;
+  const siguientePendiente = proceso ? siguientePasoRuteo(proceso) : null;
+  // Obs. 2026-12-01: el paso siguiente puede estar reservado por otro operador o
+  // con una sesión en marcha; el aviso reemplaza al botón y ofrece salidas.
+  const avisoSiguiente = procesoSiguiente ? mensajeProcesoNoInicia(procesoSiguiente) : null;
   function revalidarOcupacion(fechaValor: string, turnoValor: string): void {
     if (!onValidarOcupacion || proceso === null || fechaValor === '') return;
     const id = ++idValidacionRef.current;
@@ -1789,6 +1799,14 @@ export function DetalleProcesoOperador({
             </Button>
           </div>
         ) : null}
+        {motivoSinLote && !soloDetalle && !sugerenciaLote ? (
+          <p
+            className="mb-3 rounded-md bg-superficie-2 px-3 py-2 text-xs text-texto-secundario"
+            data-testid="motivo-sin-lote"
+          >
+            {motivoSinLote}
+          </p>
+        ) : null}
         <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
           <Dato
             etiqueta="Meta"
@@ -3161,7 +3179,28 @@ export function DetalleProcesoOperador({
                     El proceso {proceso?.procesoNombre} ya concluyó. Inicia con el proceso de{' '}
                     <strong className="text-texto-primario">{siguientePendiente.nombre}</strong>.
                   </p>
-                  {onIniciarSiguiente && (
+                  {avisoSiguiente ? (
+                    <>
+                      <p
+                        role="alert"
+                        className="w-full rounded-md border border-advertencia/40 bg-advertencia-suave p-3 text-sm text-advertencia-texto"
+                        data-testid="siguiente-proceso-no-inicia"
+                      >
+                        {avisoSiguiente}
+                      </p>
+                      {onAbrirSiguiente && (
+                        <Button
+                          type="button"
+                          variante="contorno"
+                          disabled={procesando}
+                          onClick={onAbrirSiguiente}
+                          data-testid="abrir-siguiente-proceso-detalle"
+                        >
+                          {`Ver proceso de ${siguientePendiente.nombre}`}
+                        </Button>
+                      )}
+                    </>
+                  ) : onIniciarSiguiente ? (
                     <Button
                       type="button"
                       tamano="lg"
@@ -3171,7 +3210,7 @@ export function DetalleProcesoOperador({
                     >
                       {`Iniciar proceso de ${siguientePendiente.nombre}`}
                     </Button>
-                  )}
+                  ) : null}
                 </>
               ) : mensajeOcupadoEfectivo ? (
                 <p

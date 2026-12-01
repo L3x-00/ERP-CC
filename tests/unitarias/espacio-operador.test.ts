@@ -18,8 +18,10 @@ import {
   etiquetaMotivoPausa,
   etiquetasProceso,
   inicioSemana,
+  mensajeProcesoNoInicia,
   resumirEspacioOperador,
   resolverAreaRaiz,
+  siguientePasoRuteo,
   sumarDias,
   type AreaEspacioOperador,
   type ProcesoEspacioOperador,
@@ -615,6 +617,107 @@ describe('estimarHorasProceso', () => {
 
   it('deja el mínimo de 0.25 h para no reservar fracciones imposibles', () => {
     expect(estimarHorasProceso({ tiempo_estimado_minutos: 1 }, null, 10, true)).toBe(0.25);
+  });
+});
+
+describe('siguientePasoRuteo', () => {
+  const ruta: ProcesoEspacioOperador['procesosRuteo'] = [
+    { id: 'meta-1', secuencia: 1, nombre: 'CORTE LASER', metaPiezas: 10, hechoPiezas: 10, completado: true },
+    { id: 'meta-2', secuencia: 2, nombre: 'DOB', metaPiezas: 10, hechoPiezas: 0, completado: false },
+  ];
+
+  it('devuelve el primer paso pendiente cuando el proceso concluyó', () => {
+    const paso = siguientePasoRuteo(crearProceso({
+      procesoCompleto: true,
+      procesosRuteo: ruta,
+    }));
+    expect(paso?.id).toBe('meta-2');
+  });
+
+  it('no propone un paso si el proceso sigue abierto o ya está en un lote', () => {
+    expect(siguientePasoRuteo(crearProceso({ procesoCompleto: false, procesosRuteo: ruta }))).toBeNull();
+    expect(siguientePasoRuteo(crearProceso({
+      procesoCompleto: true,
+      loteId: 'corrida-1',
+      procesosRuteo: ruta,
+    }))).toBeNull();
+  });
+  it('no propone un paso anterior al actual aunque haya quedado incompleto', () => {
+    const paso = siguientePasoRuteo(crearProceso({
+      procesoCompleto: true,
+      secuencia: 2,
+      procesosRuteo: [
+        { id: 'meta-1', secuencia: 1, nombre: 'CORTE LASER', metaPiezas: 10, hechoPiezas: 4, completado: false },
+        { id: 'meta-2', secuencia: 2, nombre: 'DOB', metaPiezas: 4, hechoPiezas: 4, completado: true },
+        { id: 'meta-3', secuencia: 3, nombre: 'ACABADO', metaPiezas: 4, hechoPiezas: 0, completado: false },
+      ],
+    }));
+    expect(paso?.id).toBe('meta-3');
+  });
+});
+
+describe('mensajeProcesoNoInicia', () => {
+  it('no devuelve aviso cuando el proceso puede iniciarse', () => {
+    expect(mensajeProcesoNoInicia(crearProceso({ puedeIniciar: true }))).toBeNull();
+  });
+
+  it('nombra al reclamante y ofrece pedir la liberación o reprogramar', () => {
+    const mensaje = mensajeProcesoNoInicia(crearProceso({
+      puedeIniciar: false,
+      reclamo: crearReclamo({ operadorId: 'otro' }),
+      nombreReclamante: 'alex',
+      motivoNoInicia: 'Otro operador tiene el proceso',
+    }));
+    expect(mensaje).toContain('alex');
+    expect(mensaje).toContain('libere');
+    expect(mensaje).toContain('reprograma');
+  });
+
+  it('explica una sesión en marcha e indica continuarla o pedir que la cierren', () => {
+    const mensaje = mensajeProcesoNoInicia(crearProceso({
+      puedeIniciar: false,
+      sesionActiva: {
+        id: 'sesion-1',
+        operadorId: 'operador-2',
+        operadorNombre: 'María',
+        estadoSesion: 'activa',
+      } as never,
+    }));
+    expect(mensaje).toContain('María');
+    expect(mensaje).toContain('Continúala');
+  });
+
+  it('reutiliza el aviso de equipo ocupado y cubre una pausa con avance pendiente', () => {
+    const ocupado = 'DOB-01 está ocupado por otra orden. Pide que lo cierren.';
+    // El servicio deja `puedeIniciar` en true cuando el equipo lo ocupa otro
+    // proceso: el aviso debe salir igual.
+    expect(mensajeProcesoNoInicia(crearProceso({
+      puedeIniciar: true,
+      equipoOcupadoPor: ocupado,
+    }))).toBe(ocupado);
+    expect(mensajeProcesoNoInicia(crearProceso({
+      puedeIniciar: false,
+      equipoOcupadoPor: ocupado,
+    }))).toBe(ocupado);
+
+    const pendiente = mensajeProcesoNoInicia(crearProceso({
+      puedeIniciar: false,
+      pendienteActualizacionAvance: true,
+      motivoNoInicia: 'Actualiza el avance y la hora real antes de continuar',
+    }));
+    expect(pendiente).toContain('avance');
+  });
+
+  it('conserva el motivo real del servicio cuando el ítem está en un lote', () => {
+    const mensaje = mensajeProcesoNoInicia(crearProceso({
+      puedeIniciar: false,
+      loteId: 'corrida-1',
+      loteCodigo: 'LAS09',
+      pendienteActualizacionAvance: true,
+      motivoNoInicia: 'Actualiza el avance y la hora real antes de continuar',
+    }));
+    expect(mensaje).toContain('avance pendiente');
+    expect(mensaje).toContain('LAS09');
   });
 });
 

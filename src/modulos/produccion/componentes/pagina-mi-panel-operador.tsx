@@ -38,6 +38,10 @@ import type {
   ProcesoEspacioOperador,
   VerificacionInicio,
 } from '@/modulos/produccion/tipos/indice';
+import {
+  mensajeProcesoNoInicia,
+  siguientePasoRuteo,
+} from '@/modulos/produccion/tipos/indice';
 import type { ConsumoMaterialVisible } from '@/modulos/produccion/utilidades/consumo-material-operador';
 import { tiempoAcumuladoLegible } from '@/modulos/produccion/utilidades/formato-operador';
 
@@ -57,6 +61,7 @@ import { GrupoLotesOrden } from './grupo-lotes-orden';
 import { agruparLotesPorOrden } from '@/modulos/produccion/servicios/lotes-tablero-servicio';
 import { crearLoteDesdeSugerencia } from '@/modulos/produccion/utilidades/crear-lote-cliente';
 import {
+  motivoSinSugerenciaLote,
   sugerenciasDeAgrupacion,
   type SugerenciaCorrida,
 } from '@/modulos/produccion/utilidades/agrupacion-corridas';
@@ -188,6 +193,20 @@ export function PaginaMiPanelOperador({
   const procesoSeleccionado = misProcesos.find(
     ({ proceso }) => proceso.id === procesoSeleccionadoId,
   )?.proceso ?? null;
+  // Obs. 2026-12-01: el paso siguiente se busca en todo el tablero (`procesos`),
+  // porque `misProcesos` excluye lo reclamado por otros y ocultaría el caso en
+  // que otro operador ya tomó el siguiente proceso.
+  const pasoSiguiente = procesoSeleccionado ? siguientePasoRuteo(procesoSeleccionado) : null;
+  const procesoSiguiente = pasoSiguiente
+    ? procesos.find((actual) => (
+      actual.partidaId === procesoSeleccionado?.partidaId
+      && actual.metaProcesoId === pasoSiguiente.id
+    )) ?? null
+    : null;
+  // El motivo de lote usa la misma lista que las sugerencias de este operador.
+  const motivoSinLote = procesoSeleccionado
+    ? motivoSinSugerenciaLote(procesoSeleccionado, misProcesos.map((item) => item.proceso))
+    : null;
   const ocupacionDetalle = useQuery({
     queryKey: ['produccion', 'ocupacion-inicio', procesoSeleccionado?.id ?? null, hoy],
     queryFn: async () => {
@@ -331,6 +350,12 @@ export function PaginaMiPanelOperador({
         setEquipoOcupadoMensaje(ocupacion.datos.ocupadoPor);
         return false;
       }
+    }
+    // Obs. 2026-12-01: no se abre el checklist de un proceso reservado por otro
+    // operador, con sesión en marcha o con pausa pendiente. El aviso es visible.
+    if (!proceso.puedeIniciar) {
+      setEquipoOcupadoMensaje(mensajeProcesoNoInicia(proceso));
+      return false;
     }
     setInicioFecha(fecha);
     setInicioTurno(turno);
@@ -854,6 +879,12 @@ export function PaginaMiPanelOperador({
           materiales={materiales}
           consumos={consumos}
           sugerenciaLote={sugerenciaSeleccionada}
+          motivoSinLote={motivoSinLote}
+          procesoSiguiente={procesoSiguiente}
+          onAbrirSiguiente={procesoSiguiente
+            && misProcesos.some((item) => item.proceso.id === procesoSiguiente.id)
+            ? () => setProcesoSeleccionadoId(procesoSiguiente.id)
+            : undefined}
           onCrearLote={setSugerenciaPorConfirmar}
           creandoLote={creandoLote !== null}
           onIniciarCorridaLote={procesoSeleccionado.loteId
@@ -940,11 +971,11 @@ export function PaginaMiPanelOperador({
 
       <DialogoErrorCierre
         error={equipoOcupadoMensaje ? {
-          titulo: 'Equipo ocupado',
+          titulo: 'No se pudo completar la acción',
           mensaje: equipoOcupadoMensaje,
           etiquetaCerrar: 'Entendido',
         } : null}
-        descripcion="La máquina ya está en uso en el día y turno indicados."
+        descripcion="Revisa el mensaje para saber cómo continuar."
         testId="error-equipo-ocupado"
         onCerrar={() => setEquipoOcupadoMensaje(null)}
       />

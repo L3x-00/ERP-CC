@@ -42,13 +42,20 @@ import {
   type TipoAccionTarjeta,
   type VerificacionInicio,
   type VistaEspacioOperador,
+  mensajeProcesoNoInicia,
+  siguientePasoRuteo,
 } from '@/modulos/produccion/tipos/indice';
 import {
   horasLegibles,
   tiempoAcumuladoLegible,
 } from '@/modulos/produccion/utilidades/formato-operador';
-import { resumirJornadaDiaria } from '@/modulos/produccion/utilidades/mi-panel-operador';
 import {
+  fechaInicioSugerida,
+  resumirJornadaDiaria,
+  turnoInicioSugerido,
+} from '@/modulos/produccion/utilidades/mi-panel-operador';
+import {
+  motivoSinSugerenciaLote,
   sugerenciasDeAgrupacion,
   type SugerenciaCorrida,
 } from '@/modulos/produccion/utilidades/agrupacion-corridas';
@@ -221,6 +228,18 @@ export function EspacioOperador({
   const sugerenciasCorrida = useMemo(() => sugerenciasDeAgrupacion(procesos), [procesos]);
   const sugerenciaDetalle = sugerenciasCorrida.find((sugerencia) =>
     sugerencia.procesos.some((proceso) => proceso.id === detalleActual?.id)) ?? null;
+  // Obs. 2026-12-01: el paso siguiente se busca por partida + meta (no por id,
+  // que es la clave de operación) para poder avisar si ya está reservado.
+  const pasoSiguiente = detalleActual ? siguientePasoRuteo(detalleActual) : null;
+  const procesoSiguiente = pasoSiguiente
+    ? procesos.find((actual) => (
+      actual.partidaId === detalleActual?.partidaId
+      && actual.metaProcesoId === pasoSiguiente.id
+    )) ?? null
+    : null;
+  const motivoSinLote = detalleActual
+    ? motivoSinSugerenciaLote(detalleActual, procesos)
+    : null;
   const ordenAbierta: GrupoOrdenEspacioOperador | null = ordenAbiertaId
     ? gruposOrden.find((grupo) => grupo.ordenId === ordenAbiertaId) ?? null
     : null;
@@ -592,6 +611,15 @@ export function EspacioOperador({
         setEquipoOcupadoMensaje(respuesta.datos.ocupadoPor);
         return false;
       }
+    }
+    // Obs. 2026-12-01: si el proceso ya está reservado por otro operador, tiene
+    // una sesión en marcha o una pausa pendiente, no se abre el checklist. El
+    // aviso es visible y ofrece la salida; la RPC de inicio sigue siendo la
+    // autoridad final ante cambios concurrentes.
+    if (!proceso.puedeIniciar) {
+      limpiarInicio();
+      setEquipoOcupadoMensaje(mensajeProcesoNoInicia(proceso));
+      return false;
     }
     setInicioFecha(fecha);
     setInicioTurno(turno);
@@ -970,7 +998,7 @@ export function EspacioOperador({
           });
           return respuesta.exito ? respuesta.datos ?? null : null;
         }}
-        onIniciarSiguiente={async (metaProcesoId, fecha, turno) => {
+        onIniciarSiguiente={async (metaProcesoId) => {
           if (!detalleActual) return;
           const siguiente = procesos.find((actual) => (
             actual.partidaId === detalleActual.partidaId && actual.metaProcesoId === metaProcesoId
@@ -979,7 +1007,13 @@ export function EspacioOperador({
             setAviso({ tipo: 'error', texto: 'No se pudo ubicar la siguiente operación del ítem.' });
             return;
           }
-          if (await abrirInicio(siguiente, fecha, turno)) setDetalle(null);
+          // Cada operación tiene su propia jornada: no arrastrar la fecha del
+          // proceso que se acaba de terminar.
+          if (await abrirInicio(
+            siguiente,
+            fechaInicioSugerida(siguiente, hoy),
+            turnoInicioSugerido(siguiente),
+          )) setDetalle(null);
         }}
         hoy={hoy}
         soloLectura={soloLectura}
@@ -989,6 +1023,9 @@ export function EspacioOperador({
         materiales={materiales}
         consumos={consumos}
         sugerenciaLote={sugerenciaDetalle}
+        motivoSinLote={motivoSinLote}
+        procesoSiguiente={procesoSiguiente}
+        onAbrirSiguiente={procesoSiguiente ? () => setDetalle(procesoSiguiente) : undefined}
         onCrearLote={setSugerenciaPorConfirmar}
         creandoLote={creandoLote !== null}
         onIniciarCorridaLote={detalleActual?.loteId
@@ -1066,11 +1103,11 @@ export function EspacioOperador({
 
       <DialogoErrorCierre
         error={equipoOcupadoMensaje ? {
-          titulo: 'Equipo ocupado',
+          titulo: 'No se pudo completar la acción',
           mensaje: equipoOcupadoMensaje,
           etiquetaCerrar: 'Entendido',
         } : null}
-        descripcion="No se abrió el checklist porque la máquina ya está en uso."
+        descripcion="Revisa el mensaje para saber cómo continuar."
         testId="error-equipo-ocupado"
         onCerrar={() => setEquipoOcupadoMensaje(null)}
       />

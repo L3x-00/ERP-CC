@@ -64,3 +64,57 @@ export function sugerenciasDeAgrupacion(
       };
     });
 }
+
+/**
+ * Obs. 2026-12-01: cuando un ítem es el proceso inicial pero la regla impide
+ * agruparlo con los demás (material o calibre distinto), explica el motivo en
+ * pantalla para que el operador no busque un botón que no existe. Devuelve
+ * `null` si no aplica o si ya hay otra causa visible.
+ */
+export function motivoSinSugerenciaLote(
+  proceso: ProcesoEspacioOperador,
+  procesos: readonly ProcesoEspacioOperador[],
+): string | null {
+  const companeros = procesos.filter((otro) => (
+    otro.id !== proceso.id
+    && otro.ordenId === proceso.ordenId
+    && otro.secuencia === 1
+    && otro.procesoNombre === proceso.procesoNombre
+  ));
+  if (companeros.length === 0) return null;
+
+  // Otras causas (reclamo, sesión, lote, sin piezas) ya tienen su propio aviso.
+  const motivoPropio = motivoNoAgrupable(proceso);
+  if (motivoPropio !== null) {
+    if (motivoPropio === 'el ítem no tiene material'
+      || motivoPropio === 'no se pudo confirmar el calibre del material') {
+      return 'No se puede crear un lote con este ítem: falta confirmar su material y calibre. '
+        + 'Puedes procesarlo por separado o pedir a Planeación que complete el material.';
+    }
+    return null;
+  }
+
+  const material = proceso.material!;
+
+  // Solo compara con ítems que realmente podrían agruparse: si el compañero ya
+  // está en un lote o sin piezas, la causa del bloqueo es otra.
+  const elegibles = companeros.filter((otro) => motivoNoAgrupable(otro) === null);
+  if (elegibles.length === 0) return null;
+
+  const distintos = elegibles.filter((otro) => (
+    otro.material!.id !== material.id
+    || otro.material!.espesorMm !== material.espesorMm
+  ));
+  if (distintos.length === 0) return null;
+
+  const detalle = distintos
+    .slice(0, 2)
+    .map((otro) => `${otro.codigoPieza} usa ${otro.material!.codigo} `
+      + `(calibre ${otro.material!.espesorMm} mm)`)
+    .join('; ');
+  const resto = distintos.length > 2 ? ` y ${distintos.length - 2} ítem(s) más` : '';
+
+  return 'No se puede crear un lote con este ítem: la regla exige el mismo material y calibre. '
+    + `${detalle}${resto}; este ítem usa ${material.codigo} (calibre ${material.espesorMm} mm). `
+    + 'Puedes procesarlos por separado.';
+}

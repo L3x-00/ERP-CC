@@ -55,6 +55,8 @@ export {
   resolverAreaRaiz,
   construirDiasCalendario,
   resumirEspacioOperador,
+  siguientePasoRuteo,
+  mensajeProcesoNoInicia,
 } from '@/modulos/produccion/tipos/espacio-operador';
 
 export type {

@@ -810,6 +810,58 @@ export function mensajeEquipoOcupado(
   return `${codigo} (${nombre}) está ocupado por la orden ${folio} · ${ocupante.codigoPieza} (${ocupante.procesoNombre}), operador ${operador}. No puedes cancelar el trabajo en curso de otro operador desde aquí: pide que lo cierren o lo pausen, o reprograma esta operación.`;
 }
 
+/**
+ * Obs. 2026-12-01: primer paso del ruteo que sigue pendiente cuando la
+ * operación actual ya concluyó y no forma parte de un lote. Se usa para no
+ * ofrecer «Iniciar proceso» sobre la operación que acaba de terminar.
+ */
+export function siguientePasoRuteo(
+  proceso: ProcesoEspacioOperador,
+): ProcesoRuteoResumen | null {
+  if (proceso.loteId || !proceso.procesoCompleto) return null;
+  return proceso.procesosRuteo.find(
+    (paso) => !paso.completado && paso.secuencia > proceso.secuencia,
+  ) ?? null;
+}
+
+/**
+ * Obs. 2026-12-01: explica por qué una operación no puede iniciarse y qué
+ * puede hacer el operador. Devuelve `null` cuando sí puede arrancar para que
+ * la UI conserve la acción normal.
+ */
+export function mensajeProcesoNoInicia(proceso: ProcesoEspacioOperador): string | null {
+  // El equipo ocupado se calcula después de `puedeIniciar` (el servicio no lo
+  // usa para negarlo), así que también debe mirarse aquí.
+  if (proceso.puedeIniciar && !proceso.equipoOcupadoPor) return null;
+  if (proceso.equipoOcupadoPor) return proceso.equipoOcupadoPor;
+
+  let base: string;
+  if (proceso.reclamo && !proceso.reclamadoPorMi) {
+    const reclamante = proceso.nombreReclamante?.trim() || 'otro operador';
+    base = `El proceso de ${proceso.procesoNombre} ya lo reservó ${reclamante}. `
+      + 'Pídele que libere la reserva desde su panel o reprograma esta operación con Planeación.';
+  } else if (proceso.sesionActiva) {
+    const operador = proceso.sesionActiva.operadorNombre?.trim() || 'un operador';
+    base = `El proceso de ${proceso.procesoNombre} ya tiene una sesión en marcha con ${operador}. `
+      + 'Continúala desde el tablero o pide que la cierren o la pausen.';
+  } else if (proceso.pendienteActualizacionAvance) {
+    base = `El proceso de ${proceso.procesoNombre} tiene una pausa con avance pendiente. `
+      + 'Actualiza las piezas y la hora real desde su ficha para poder continuar.';
+  } else if (proceso.puedeReanudar) {
+    base = `El proceso de ${proceso.procesoNombre} está pausado. `
+      + 'Reanúdalo desde su ficha en el tablero.';
+  } else {
+    // El motivo del servicio manda; el lote se añade como salida.
+    const motivo = proceso.motivoNoInicia?.trim();
+    base = `${motivo ?? 'No puedes iniciar este proceso ahora'}. `
+      + 'Revisa el proceso en el tablero o consulta con Planeación.';
+  }
+
+  if (!proceso.loteId) return base;
+  const lote = `Este ítem pertenece al lote ${proceso.loteCodigo ?? ''}`.trim();
+  return `${base} ${lote}; opera el lote desde su ficha.`;
+}
+
 export function resumirEspacioOperador(
   procesos: readonly ProcesoEspacioOperador[],
   hoy: string,
