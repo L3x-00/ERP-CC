@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   cerrar: vi.fn(),
   limpiar: vi.fn(),
+  registrarHora: vi.fn(),
+  registrarJustificacion: vi.fn(),
   registrarMotivo: vi.fn(),
   log: vi.fn(),
   sesion: vi.fn(),
@@ -32,7 +34,10 @@ vi.mock('@/nucleo/auditoria/registrar-log', () => ({
 vi.mock('@/modulos/produccion/servicios/indice', () => ({
   ErrorProduccion: class ErrorProduccion extends Error {},
   cerrarSesionTrabajoServicio: (...args: unknown[]) => mocks.cerrar(...args),
+  fechaHoraLocalTallerAIso: (valor: string) => `taller:${valor}`,
   limpiarHoraFinSesionServicio: (...args: unknown[]) => mocks.limpiar(...args),
+  registrarHoraFinSesionServicio: (...args: unknown[]) => mocks.registrarHora(...args),
+  registrarJustificacionCierreSesionServicio: (...args: unknown[]) => mocks.registrarJustificacion(...args),
   registrarMotivoExcesoSesionServicio: (...args: unknown[]) => mocks.registrarMotivo(...args),
   mensajeErrorSesion: () => 'error de sesión',
 }));
@@ -75,6 +80,12 @@ beforeEach(() => {
   mocks.can.mockResolvedValue(true);
   mocks.sesion.mockResolvedValue({ data: SESION, error: null });
   mocks.cerrar.mockResolvedValue({ id: SESION.id, horasNetas: 1 });
+  mocks.registrarHora.mockResolvedValue('2026-12-01T09:30:00-08:00');
+  mocks.registrarJustificacion.mockResolvedValue({
+    autorizacionId: null,
+    estado: null,
+    exceso: 0,
+  });
   mocks.log.mockResolvedValue(undefined);
 });
 
@@ -120,5 +131,46 @@ describe('cierre supervisor del lote', () => {
 
     expect(resultado.exito).toBe(false);
     expect(mocks.cerrar).not.toHaveBeenCalled();
+  });
+
+  it('autoriza el exceso con la hora real y lo atribuye al administrador', async () => {
+    const resultado = await cerrarSesionSupervisorAccion({
+      ...ENTRADA,
+      motivoExceso: 'OLVIDE_CERRAR',
+      detalleExceso: 'Hora real declarada por ítem: IT01 09:30',
+    });
+
+    expect(resultado.exito).toBe(true);
+    expect(mocks.registrarHora).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        sesionId: SESION.id,
+        operadorId: SESION.operador_id,
+        fechaFin: `taller:${ENTRADA.horaFin}`,
+      }),
+    );
+    expect(mocks.registrarJustificacion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        sesionId: SESION.id,
+        operadorId: SESION.operador_id,
+        actorId: ADMIN.id,
+        motivo: 'Hora real declarada por ítem: IT01 09:30',
+      }),
+    );
+    expect(mocks.registrarMotivo).toHaveBeenCalledTimes(1);
+    expect(mocks.cerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it('no autoriza exceso cuando el cierre solo pausa', async () => {
+    await cerrarSesionSupervisorAccion({
+      ...ENTRADA,
+      estadoDestino: 'pausada',
+      motivoPausa: 'MATERIAL',
+      motivoExceso: 'OTRO',
+      detalleExceso: 'Se pausó para esperar material',
+    });
+
+    expect(mocks.registrarJustificacion).not.toHaveBeenCalled();
   });
 });

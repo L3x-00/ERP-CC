@@ -139,6 +139,18 @@ describe('DialogoCierreLote', () => {
     expect(screen.getByText(/Faltó lámina/)).toBeTruthy();
   });
 
+  it('muestra el motivo del consumo después de los ítems y antes de las pausas', () => {
+    renderizar();
+    fireEvent.change(screen.getByTestId('cierre-piezas-IT01'), { target: { value: '1' } });
+
+    const motivo = screen.getByText('Motivo del consumo de material del lote');
+    const pausas = screen.getByText('Pausas del lote');
+    const item = screen.getByTestId('cierre-item-partida-1');
+
+    expect(item.compareDocumentPosition(motivo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(motivo.compareDocumentPosition(pausas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('prellena una hora real por ítem sin proponer horas futuras', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
@@ -249,7 +261,7 @@ describe('DialogoCierreLote', () => {
     expect(mocks.cerrarSesion).not.toHaveBeenCalled();
   });
 
-  it('cierra un lote pausado por jornada con las horas hasta el corte y pide el motivo', async () => {
+  it('cierra un lote pausado por jornada en un clic con el motivo preseleccionado', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     // Corte a las 15:00 de Tijuana (22:00Z). El reloj del test es 9 h después.
     vi.setSystemTime(new Date('2026-11-22T06:00:00.000Z'));
@@ -269,13 +281,11 @@ describe('DialogoCierreLote', () => {
     renderizar(pausado);
 
     expect(screen.getByTestId('corte-jornada-cierre-lote').textContent).toContain('Pausada por jornada');
+    expect(screen.getByTestId('corte-jornada-cierre-lote').textContent).toContain('14:00');
+    expect(screen.getByTestId('motivo-exceso-inline')).toBeTruthy();
     expect(horasDeEntrada()[1]).toBe('14:00');
 
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
-    expect(mocks.cerrarSesion).not.toHaveBeenCalled();
-    expect(screen.getByTestId('motivo-exceso-lote')).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('confirmar-motivo-exceso'));
 
     await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
     const payload = mocks.cerrarSesion.mock.calls[0]![0];
@@ -303,10 +313,9 @@ describe('DialogoCierreLote', () => {
       },
     });
 
-    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
     fireEvent.change(screen.getByTestId('motivo-exceso-opcion'), { target: { value: 'OTRO' } });
     fireEvent.change(screen.getByTestId('motivo-exceso-detalle'), { target: { value: 'corto' } });
-    fireEvent.click(screen.getByTestId('confirmar-motivo-exceso'));
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
 
     expect(screen.getByRole('alert').textContent).toContain('al menos 10');
     expect(mocks.cerrarSesion).not.toHaveBeenCalled();

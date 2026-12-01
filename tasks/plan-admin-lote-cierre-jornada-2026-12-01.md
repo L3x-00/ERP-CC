@@ -1,5 +1,12 @@
 # Plan — Lote pausado en la vista admin y cierre por hora real (2026-12-01)
 
+> **Superado parcialmente el 2026-12-01.** La decisión de pedir una segunda
+> confirmación cuando el último fin queda antes del corte, y de bloquear el
+> cierre cuando el fin real supera la jornada, se sustituyó por
+> `tasks/plan-cierre-lote-ux-2026-12-01.md`: el operador ve inicio, corte y hora
+> real, justifica el exceso en el mismo clic y siempre tiene salida. Este plan
+> conserva el historial de la pausa por jornada y del cierre administrativo.
+
 Nivel: **T3** — toca dos RPC de sesión (`registrar_hora_fin_sesion` y
 `limpiar_hora_fin_sesion`), un backfill de `corridas.estado`, la cadena de cierre
 administrativo (esquema, action, servicio), UI del tablero admin y el formulario

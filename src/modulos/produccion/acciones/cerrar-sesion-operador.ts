@@ -7,8 +7,11 @@ import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import {
   ErrorProduccion,
   cerrarSesionTrabajoServicio,
+  fechaHoraLocalTallerAIso,
   limpiarHoraFinSesionServicio,
   mensajeErrorSesion,
+  registrarHoraFinSesionServicio,
+  registrarJustificacionCierreSesionServicio,
   registrarMotivoExcesoSesionServicio,
   type CierreSesionRegistrado,
 } from '@/modulos/produccion/servicios/indice';
@@ -43,18 +46,37 @@ export async function cerrarSesionOperadorAccion(
     };
   }
 
+  const admin = crearClienteSupabaseAdmin();
   try {
     // C31/A12: el motivo de la demora se guarda antes del cierre. La RPC de
     // cierre no cambia de firma y sigue su flujo normal.
     if (analisis.data.motivoExceso && analisis.data.detalleExceso) {
-      await registrarMotivoExcesoSesionServicio(crearClienteSupabaseAdmin(), {
+      // La hora real debe quedar declarada antes de medir el exceso: la RPC de
+      // justificación usa `fecha_fin_declarada`, igual que el cierre.
+      if (analisis.data.estadoDestino === 'finalizada' && analisis.data.horaFin) {
+        await registrarHoraFinSesionServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          operadorId: operador.id,
+          fechaFin: fechaHoraLocalTallerAIso(analisis.data.horaFin),
+        });
+        // El operador cierra con su hora real aunque el día supere la jornada:
+        // la autorización queda JUSTIFICADA y atada a esta sesión. Sin exceso
+        // no se crea ninguna fila.
+        await registrarJustificacionCierreSesionServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          operadorId: operador.id,
+          actorId: operador.id,
+          motivo: analisis.data.detalleExceso,
+        });
+      }
+      await registrarMotivoExcesoSesionServicio(admin, {
         sesionId: analisis.data.sesionId,
         operadorId: operador.id,
         motivoExceso: analisis.data.motivoExceso,
         detalleExceso: analisis.data.detalleExceso,
       });
     }
-    const sesion = await cerrarSesionTrabajoServicio(crearClienteSupabaseAdmin(), {
+    const sesion = await cerrarSesionTrabajoServicio(admin, {
       ...analisis.data,
       operadorId: operador.id,
     });
@@ -78,7 +100,7 @@ export async function cerrarSesionOperadorAccion(
     // C20: no dejar una hora declarada huérfana si el cierre no se completó.
     if (analisis.data.horaFin) {
       try {
-        await limpiarHoraFinSesionServicio(crearClienteSupabaseAdmin(), {
+        await limpiarHoraFinSesionServicio(admin, {
           sesionId: analisis.data.sesionId,
           operadorId: operador.id,
         });
