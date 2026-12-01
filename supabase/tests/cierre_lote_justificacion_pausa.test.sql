@@ -72,7 +72,10 @@ INSERT INTO public.sesiones_trabajo (
   '00000000-0000-4000-8000-0000000c2910', '00000000-0000-4000-8000-0000000c2904',
   '00000000-0000-4000-8000-0000000c2906', '00000000-0000-4000-8000-0000000c2908',
   '00000000-0000-4000-8000-0000000c2901', '00000000-0000-4000-8000-0000000c2909',
-  now() - interval '9 hours'
+  -- Día completo anterior: el corte de jornada y el exceso declarado no
+  -- dependen de la hora en que corra la prueba ni del descuento de comida.
+  (((now() AT TIME ZONE 'America/Tijuana')::date - 1) + time '00:00')
+    AT TIME ZONE 'America/Tijuana'
 );
 
 -- La sesión se pausa sola al cumplir la jornada de 8 h.
