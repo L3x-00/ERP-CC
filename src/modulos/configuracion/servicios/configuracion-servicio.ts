@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cache } from 'react';
+import { invalidarCatalogosEnCache } from '@/compartido/cache/kv-cache';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import type { Database, Json } from '@/compartido/tipos/supabase';
 import {
@@ -334,6 +335,8 @@ export async function guardarAreaTrabajoServicio(
     : cliente.from('areas_trabajo_config').insert(payload).select(columnas).single();
   const { data, error } = await consulta;
   if (error) throw error;
+  // Las áreas se leen desde caché de catálogos (RFQ, propuesta y Catálogos).
+  await invalidarCatalogosEnCache('guardar-area-trabajo');
   return filaAAreaTrabajo(data as FilaAreaTrabajoConfig);
 }
 

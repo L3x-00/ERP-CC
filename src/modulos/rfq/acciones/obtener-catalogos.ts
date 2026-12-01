@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 import type { RespuestaAccion } from '@/compartido/tipos/indice';
+import { CLAVE_RFQ, conCacheKV } from '@/compartido/cache/kv-cache';
 import { esMaterialVendible } from '@/modulos/catalogos/utilidades/indice';
 import { can } from '@/nucleo/autenticacion/verificar-permiso';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
@@ -59,7 +60,99 @@ export async function obtenerCatalogosRfqAccion(): Promise<RespuestaAccion<Catal
     can(usuario, 'catalogo_editar'),
   ]);
   const puedeConfigurarProcesos = tieneAccesoConfiguracion && (puedeVerProcesos || puedeEditarProcesos);
-  const [materiales, espesores, procesos, canales, proximasAcciones, usuarios] = await Promise.all([
+
+  let catalogos: CatalogosRfqEnCache;
+  try {
+    catalogos = await conCacheKV(CLAVE_RFQ, () => cargarCatalogosRfq(admin));
+  } catch (error) {
+    console.error('[RFQ] Error al cargar catálogos:', error instanceof Error ? error.message : error);
+    return { exito: false, error: 'No se pudieron cargar los catálogos' };
+  }
+
+  // Los usuarios activos dependen de altas y bajas de personal: nunca se cachean.
+  const { data: usuarios, error: errorUsuarios } = await admin
+    .from('usuarios')
+    .select('id, nombre_completo, rol')
+    .eq('activo', true)
+    .order('nombre_completo');
+  if (errorUsuarios) {
+    console.error('[RFQ] Error al cargar usuarios:', errorUsuarios.message);
+    return { exito: false, error: 'No se pudieron cargar los catálogos' };
+  }
+
+  return {
+    exito: true,
+    datos: {
+      materiales: catalogos.materiales.map((fila) => ({
+        id: fila.id,
+        codigo: fila.codigo,
+        nombre: fila.nombre,
+      })),
+      materialesVendibles: catalogos.materiales
+        .filter((fila) => esMaterialVendible(fila.metadata))
+        .map((fila) => ({
+          id: fila.id,
+          codigo: fila.codigo,
+          nombre: fila.nombre,
+        })),
+      espesores: catalogos.espesores.map((fila) => ({
+        id: fila.id,
+        materialId: fila.material_id,
+        etiqueta: fila.etiqueta,
+        espesorMm: Number(fila.espesor_mm),
+      })),
+      procesos: catalogos.procesos.map((fila) => ({
+        id: fila.id,
+        codigo: fila.codigo,
+        nombre: fila.nombre,
+        requiereArchivoTecnico: fila.requiere_archivo_tecnico,
+        areaTrabajoCodigo: fila.area_trabajo_codigo,
+      })),
+      canales: catalogos.canales.map((fila) => ({
+        codigo: fila.codigo,
+        nombre: fila.nombre,
+        esOtro: fila.es_otro,
+        activo: fila.activo,
+      })),
+      proximasAcciones: catalogos.proximasAcciones.map((fila) => ({
+        codigo: fila.codigo,
+        nombre: fila.nombre,
+        esOtro: fila.es_otro,
+      })),
+      usuarios: (usuarios ?? []).map((fila) => ({
+        id: fila.id,
+        nombre: fila.nombre_completo,
+        rol: fila.rol,
+      })),
+      puedeConfigurarProcesos,
+      puedeEditarProcesos,
+    },
+  };
+}
+
+type ClienteAdmin = ReturnType<typeof crearClienteSupabaseAdmin>;
+
+/** Filas crudas de catálogo que consume la ficha; se cachean como un solo valor. */
+type CatalogosRfqEnCache = {
+  materiales: { id: string; codigo: string; nombre: string; metadata: unknown }[];
+  espesores: { id: string; material_id: string; etiqueta: string; espesor_mm: number }[];
+  procesos: {
+    id: string;
+    codigo: string;
+    nombre: string;
+    requiere_archivo_tecnico: boolean;
+    area_trabajo_codigo: string | null;
+  }[];
+  canales: { codigo: string; nombre: string; es_otro: boolean; activo: boolean }[];
+  proximasAcciones: { codigo: string; nombre: string; es_otro: boolean }[];
+};
+
+/**
+ * Lectura única de los catálogos activos del RFQ. Lanza si Supabase falla: la
+ * capa de caché no guarda fallos.
+ */
+async function cargarCatalogosRfq(admin: ClienteAdmin): Promise<CatalogosRfqEnCache> {
+  const [materiales, espesores, procesos, canales, proximasAcciones] = await Promise.all([
     admin
       .from('catalogo_materiales')
       .select('id, codigo, nombre, metadata')
@@ -84,72 +177,22 @@ export async function obtenerCatalogosRfqAccion(): Promise<RespuestaAccion<Catal
       .select('codigo, nombre, es_otro')
       .eq('activo', true)
       .order('orden'),
-    admin
-      .from('usuarios')
-      .select('id, nombre_completo, rol')
-      .eq('activo', true)
-      .order('nombre_completo'),
   ]);
 
-  if (
-    materiales.error ||
-    espesores.error ||
-    procesos.error ||
-    canales.error ||
-    proximasAcciones.error ||
-    usuarios.error
-  ) {
-    console.error('[RFQ] Error al cargar catálogos:', materiales.error?.message ?? espesores.error?.message);
-    return { exito: false, error: 'No se pudieron cargar los catálogos' };
-  }
+  const error =
+    materiales.error ??
+    espesores.error ??
+    procesos.error ??
+    canales.error ??
+    proximasAcciones.error;
+  if (error) throw error;
 
   return {
-    exito: true,
-    datos: {
-      materiales: (materiales.data ?? []).map((fila) => ({
-        id: fila.id,
-        codigo: fila.codigo,
-        nombre: fila.nombre,
-      })),
-      materialesVendibles: (materiales.data ?? [])
-        .filter((fila) => esMaterialVendible(fila.metadata))
-        .map((fila) => ({
-          id: fila.id,
-          codigo: fila.codigo,
-          nombre: fila.nombre,
-        })),
-      espesores: (espesores.data ?? []).map((fila) => ({
-        id: fila.id,
-        materialId: fila.material_id,
-        etiqueta: fila.etiqueta,
-        espesorMm: Number(fila.espesor_mm),
-      })),
-      procesos: (procesos.data ?? []).map((fila) => ({
-        id: fila.id,
-        codigo: fila.codigo,
-        nombre: fila.nombre,
-        requiereArchivoTecnico: fila.requiere_archivo_tecnico,
-        areaTrabajoCodigo: fila.area_trabajo_codigo,
-      })),
-      canales: (canales.data ?? []).map((fila) => ({
-        codigo: fila.codigo,
-        nombre: fila.nombre,
-        esOtro: fila.es_otro,
-        activo: fila.activo,
-      })),
-      proximasAcciones: (proximasAcciones.data ?? []).map((fila) => ({
-        codigo: fila.codigo,
-        nombre: fila.nombre,
-        esOtro: fila.es_otro,
-      })),
-      usuarios: (usuarios.data ?? []).map((fila) => ({
-        id: fila.id,
-        nombre: fila.nombre_completo,
-        rol: fila.rol,
-      })),
-      puedeConfigurarProcesos,
-      puedeEditarProcesos,
-    },
+    materiales: (materiales.data ?? []) as CatalogosRfqEnCache['materiales'],
+    espesores: (espesores.data ?? []) as CatalogosRfqEnCache['espesores'],
+    procesos: (procesos.data ?? []) as CatalogosRfqEnCache['procesos'],
+    canales: (canales.data ?? []) as CatalogosRfqEnCache['canales'],
+    proximasAcciones: (proximasAcciones.data ?? []) as CatalogosRfqEnCache['proximasAcciones'],
   };
 }
 

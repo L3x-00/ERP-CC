@@ -9,6 +9,15 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // Caché de catálogos (materiales, espesores, procesos, grupos, canales y
+  // áreas). La invalidación se hace en la misma mutación; ver
+  // `src/compartido/cache/kv-cache.ts`.
+  "kv_namespaces": [
+    {
+      "binding": "ERP_KV",
+      "id": "1c267a04185b4ad6bbe20f564ef7c410"
+    }
+  ],
   // Logs y trazas en el panel de Cloudflare.
   "observability": {
     "enabled": true

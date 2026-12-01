@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 import type { RespuestaAccion } from '@/compartido/tipos/indice';
+import { invalidarCatalogosEnCache } from '@/compartido/cache/kv-cache';
 import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtener-usuario-servidor';
 import { can } from '@/nucleo/autenticacion/verificar-permiso';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
@@ -41,5 +42,7 @@ export async function asignarProcesosAGrupoAccion(
     console.error('[CATALOGOS] Error al vincular procesos al grupo:', error.message);
     return { exito: false, error: 'No se pudieron vincular los procesos al grupo' };
   }
+  // La RPC cambia `catalogo_procesos.grupo_equipo_id`, que se cachea.
+  await invalidarCatalogosEnCache('asignar-procesos-grupo');
   return { exito: true, datos: { procesos: Number(data ?? 0) } };
 }
