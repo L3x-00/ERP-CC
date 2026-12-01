@@ -296,6 +296,9 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     const bloqueProcesos = page.getByTestId(`avance-procesos-${caso.partidaId}`);
     await expect(bloqueProcesos).toContainText('Corte: 0/10 · 10 pend · 0%');
     await expect(bloqueProcesos).toContainText('Doblado: 0/10 · 10 pend · 0%');
+    // Se cierra el desglose: con el <details> abierto, el centro de la tarjeta
+    // cae dentro del panel (que detiene la propagacion) y el clic no la abre.
+    await tarjeta.getByText(/Ver avance por proceso/).click();
 
     // Sesión 1: Corte 4.
     await tarjeta.click();
