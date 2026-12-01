@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 import { diaDeJornada } from './utilidades/dias';
 
@@ -406,9 +406,24 @@ test.describe.serial('flujo completo de órdenes de producción', () => {
     // C13.1: el consumo se captura en el cierre de sesión; el modal de gestión
     // ya no duplica el formulario de consumo.
     await page.goto('/operador/mi-panel');
-    await expect(page.getByRole('button', { name: 'Gestionar proceso' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Gestionar proceso' }).click();
-    await expect(page.getByTestId('control-piso')).toHaveAttribute('data-hidratado', 'true');
+    // Un clic antes de que el componente cliente hidrate se pierde sin abrir
+    // el dialogo (CUELLOS §96). Se reintenta hasta que la ficha aparezca.
+    const botonGestionar = page.getByRole('button', { name: 'Gestionar proceso' });
+    const fichaProceso = page.getByTestId('detalle-proceso-integrado');
+    await expect(botonGestionar).toBeEnabled();
+    await expect
+      .poll(async () => {
+        if (await fichaProceso.count() > 0) return true;
+        if (await botonGestionar.isVisible().catch(() => false)) {
+          await botonGestionar.click({ timeout: 2_000 }).catch(() => {});
+        }
+        return (await fichaProceso.count()) > 0;
+      }, { timeout: 30_000 })
+      .toBe(true);
+    // C13.1: el consumo se captura en el cierre de sesión; la ficha no
+    // duplica el formulario. (El panel de materiales solo aparece cuando la
+    // operación tiene un reclamo asociado; el inicio directo no lo crea, así
+    // que aquí no se exige su presencia.)
     await expect(page.getByTestId('material-consumo')).toHaveCount(0);
     await expect(page.getByTestId('registrar-consumo')).toHaveCount(0);
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './utilidades/prueba';
 import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 import type { Database } from '@/compartido/tipos/supabase';
 import { hoyIso, sumarDias } from '@/modulos/planeacion/utilidades/fechas-planeacion';

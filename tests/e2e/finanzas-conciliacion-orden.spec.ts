@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 
 import type { Database } from '@/compartido/tipos/supabase';
+import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
 
 type ContextoAceptacion = {
   admin: SupabaseClient<Database>;
@@ -260,7 +261,7 @@ async function prepararContexto(): Promise<ContextoAceptacion> {
     moneda: 'MXN',
     tipo_cambio: 1,
     estado_pago: 'pagado',
-    fecha_gasto: new Date().toISOString(),
+    fecha_gasto: fechaLocalNegocio(),
     creado_por: usuarioId,
   });
   if (gasto.error) throw new Error(`No se creó el gasto directo E2E: ${gasto.error.message}`);

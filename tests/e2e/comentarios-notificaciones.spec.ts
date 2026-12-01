@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 /** Carga las variables locales sin imprimir credenciales en el reporte. */

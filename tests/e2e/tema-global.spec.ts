@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './utilidades/prueba';
 import { porTestIdVisible } from './utilidades/visibilidad-streaming';
 
 type Credenciales = { correo: string; contrasena: string };

@@ -1,7 +1,7 @@
 ﻿import { randomInt, randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 type ContextoE2E = {
@@ -291,11 +291,22 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     const tarjeta = page.getByTestId(`tarjeta-produccion-${caso.ordenId}`);
     await expect(tarjeta).toContainText('Bandeja');
     const bloqueProcesos = page.getByTestId(`avance-procesos-${caso.partidaId}`);
+    // El desglose vive dentro de un <details> cerrado y el cierre de cada
+    // sesión vuelve a montar la tarjeta. Se abre por el atributo: el
+    // <summary> queda inestable mientras React re-renderiza y un clic normal
+    // agota el plazo esperando a que se estabilice.
+    const asegurarDesglose = async () => {
+      if (!(await bloqueProcesos.isVisible().catch(() => false))) {
+        await tarjeta.locator('details').evaluate((nodo) => nodo.setAttribute('open', ''));
+      }
+    };
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Corte: 0/10 · 10 pend · 0%');
     await expect(bloqueProcesos).toContainText('Doblado: 0/10 · 10 pend · 0%');
 
-    // Sesión 1: Corte 4.
-    await tarjeta.click();
+    // Sesión 1: Corte 4. Se pulsa el encabezado de la tarjeta: con el <details>
+    // abierto, su centro cae dentro del panel (que detiene la propagacion).
+    await tarjeta.click({ position: { x: 16, y: 16 } });
     await page.getByTestId('iniciar-sesion-produccion').click();
     await confirmarChecklistInicio(page);
     await expect(page.getByRole('status')).toContainText('Sesión iniciada');
@@ -308,6 +319,7 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     await expect(page.getByTestId('resumen-cierre-sesion')).toContainText('Material usado');
     await page.getByRole('button', { name: 'Entendido' }).click();
 
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Corte: 4/10 · 6 pend · 40%');
     await expect(tarjeta).toContainText('0/10 piezas');
     await expect(tarjeta).not.toContainText('Lista');
@@ -329,6 +341,7 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     await expect(page.getByTestId('resumen-cierre-sesion')).toContainText('Material usado');
     await page.getByRole('button', { name: 'Entendido' }).click();
 
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Corte: 10/10 · 0 pend · 100%');
     await expect(bloqueProcesos).toContainText('Doblado: 0/10 · 10 pend · 0%');
     await expect(tarjeta).toContainText('0/10 piezas');
@@ -346,6 +359,7 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     await page.getByTestId('cerrar-sesion-produccion').click();
     await expect(page.getByRole('status')).toContainText('Piezas consumidas: 10');
 
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Doblado: 10/10 · 0 pend · 100%');
     await expect(tarjeta).toContainText('10/10 piezas');
     await expect(tarjeta).toContainText('Lista');
