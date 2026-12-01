@@ -46,7 +46,7 @@ describe('resolverSitioPublico', () => {
 
   it('ignora VERCEL_URL: la plataforma retirada ya no define la URL pública', () => {
     vi.stubEnv('NEXT_PUBLIC_SITIO_URL', '');
-    vi.stubEnv('VERCEL_URL', 'erp-cc-flame.vercel.app');
+    vi.stubEnv('VERCEL_URL', 'sitio-legado.invalid');
     expect(resolverSitioPublico()).toBeNull();
   });
 
