@@ -1,7 +1,7 @@
 # Reporte final — Prueba E2E en producción ORCA MFG ERP (CC Manufacturing Group)
 
 **Fecha de ejecución:** 2026-11-17 (hora Tijuana, UTC-8)
-**Ambiente:** `https://erp-cc-flame.vercel.app` (PRODUCCIÓN) · Supabase `pwnecbcynnqnvfwmvrnn`
+**Ambiente:** `https://erp-cc-flame.vercel.app` (PRODUCCIÓN en esa fecha; Vercel quedó retirado el 2026-11-29 y la producción actual es `https://erp-cc.cc-manufacturing.workers.dev`) · Supabase `pwnecbcynnqnvfwmvrnn`
 **Alcance:** flujo completo RFQ → propuesta (A/B/C) → orden → planeación → producción → entrega → cobro → cierre, con foco en los cambios C20/C21 de los PR #195 y #196 (último RP fusionado a `main`, commit `495dccf`).
 **Ejecutor:** la IA que actuó como desarrolladora en esta sesión, con autorización para ejecutar, verificar y fusionar cuando todas las pruebas pasan. No se usaron credenciales distintas a las proporcionadas para login; el arnés Playwright se ejecutó localmente.
 **Evidencia:** retirada del repositorio a petición del PO. Este informe conserva resultados, textos literales de UI y verificaciones; las capturas y scripts de la prueba ya no forman parte del árbol.
@@ -250,7 +250,7 @@ Las cuatro incidencias medias restantes se corrigieron **sin alterar reglas de n
 
 ### Re-verificación en producción
 
-Tras el despliegue del commit que cierra B-1/B-2/B-3 se ejecutan, contra `https://erp-cc-flame.vercel.app` y reutilizando el caso `RFQ-1126_08` / `O-1126_07`:
+Tras el despliegue del commit que cierra B-1/B-2/B-3 se ejecutan, contra `https://erp-cc-flame.vercel.app` (dominio retirado el 2026-11-29; hoy la producción es `https://erp-cc.cc-manufacturing.workers.dev`) y reutilizando el caso `RFQ-1126_08` / `O-1126_07`:
 
 Se verificó M-1 (aviso desde `/pipeline`), M-2 (adjuntos históricos), M-5 (pestaña Revisar y bundle desplegado) y B-1 («0,01 h» en el cierre); B-2 confirmó la descarga directa de los dos PDF y B-3 el logout de admin y de operador con navegación confirmada. Los scripts y capturas de esa pasada fueron retirados del repositorio junto con el resto de la evidencia.
 
@@ -260,7 +260,7 @@ A-1, M-3 y M-4 requieren generar escenarios nuevos en producción (material sin 
 
 ## 14. Resultado de la re-verificación en producción (2026-11-17, tras el despliegue)
 
-Ejecutada contra `https://erp-cc-flame.vercel.app` reutilizando el caso `RFQ-1126_08` / `O-1126_07` / `CNC-1126_08`. Sin borrado ni modificación de datos de negocio.
+Ejecutada contra `https://erp-cc-flame.vercel.app` (retirado el 2026-11-29) reutilizando el caso `RFQ-1126_08` / `O-1126_07` / `CNC-1126_08`. Sin borrado ni modificación de datos de negocio.
 
 | Comprobación | Resultado | Detalle |
 |---|---|---|
