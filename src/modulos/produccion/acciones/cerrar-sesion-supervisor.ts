@@ -8,6 +8,7 @@ import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import {
   ErrorProduccion,
   cerrarSesionTrabajoServicio,
+  limpiarHoraFinSesionServicio,
   mensajeErrorSesion,
   registrarMotivoExcesoSesionServicio,
   type CierreSesionRegistrado,
@@ -64,6 +65,7 @@ export async function cerrarSesionSupervisorAccion(
     const cierre = await cerrarSesionTrabajoServicio(admin, {
       ...analisis.data,
       operadorId: sesion.operador_id,
+      actorId: usuario.id,
     });
     await registrarLog(usuario, 'cerrar_sesion_trabajo_supervisor', 'produccion', cierre.id, {
       sesionId: analisis.data.sesionId,
@@ -77,6 +79,17 @@ export async function cerrarSesionSupervisorAccion(
   } catch (error) {
     const codigo = error instanceof ErrorProduccion ? error.codigo : 'desconocido';
     console.error('[PRODUCCION] Error al cerrar sesión como administrador:', error);
+    // C20: no dejar una hora declarada huérfana si el cierre no se completó.
+    if (analisis.data.horaFin) {
+      try {
+        await limpiarHoraFinSesionServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          operadorId: sesion.operador_id,
+        });
+      } catch (errorLimpieza) {
+        console.error('[PRODUCCION] No se pudo limpiar la hora declarada:', errorLimpieza);
+      }
+    }
     await registrarLog(usuario, 'cierre_sesion_supervisor_rechazado', 'produccion', analisis.data.sesionId, {
       codigo,
       operadorId: sesion.operador_id,

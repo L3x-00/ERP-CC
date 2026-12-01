@@ -29,6 +29,7 @@ import { FichaOrdenProduccion } from '@/modulos/produccion/componentes/ficha-ord
 import { HiloComentarios } from '@/modulos/comentarios/componentes/indice';
 import { KanbanProduccion, ETIQUETAS_ESTADO } from '@/modulos/produccion/componentes/kanban-produccion';
 import { DialogoDetalleLote } from '@/modulos/produccion/componentes/dialogo-detalle-lote';
+import { DialogoCierreLote } from '@/modulos/produccion/componentes/dialogo-cierre-lote';
 import {
   ordenConcluida,
   ordenSoloConsultaEnProduccion,
@@ -84,6 +85,9 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
   const [procesando, setProcesando] = useState(false);
   const [corridaSeleccionadaCruda, setCorridaSeleccionadaId] = useState<string | null>(null);
   const [loteAbierto, setLoteAbierto] = useState<LoteTablero | null>(null);
+  // Cierre administrativo del lote pausado por jornada: mismo formulario que el
+  // operador, resuelto en el servidor como supervisor.
+  const [loteEnCierre, setLoteEnCierre] = useState<LoteTablero | null>(null);
   // El modo se fija al abrir: una orden que termina mientras el panel está
   // abierto conserva el flujo de operación (entrega parcial/total de los E2E).
   const [modoPanel, setModoPanel] = useState<'operar' | 'detalle' | null>(() => {
@@ -373,7 +377,20 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
           ? datos.lotes?.find((lote) => lote.id === loteAbierto.id) ?? loteAbierto
           : null}
         puedeOperar={false}
+        puedeCerrarPendiente={esAdmin && puedeReasignar}
+        onFinalizar={(lote) => {
+          setLoteAbierto(null);
+          setLoteEnCierre(lote);
+        }}
         onCerrar={() => setLoteAbierto(null)}
+      />
+      <DialogoCierreLote
+        lote={loteEnCierre
+          ? datos.lotes?.find((lote) => lote.id === loteEnCierre.id) ?? loteEnCierre
+          : null}
+        modo="supervisor"
+        onCerrar={() => setLoteEnCierre(null)}
+        onCerrado={() => { void refrescar(); }}
       />
       {/* Supervisión global: no depende de la orden elegida. */}
       <PanelRecursosLiberados />

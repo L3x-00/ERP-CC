@@ -28,6 +28,8 @@ import { ETIQUETA_ESTADO_LOTE } from './tarjeta-lote';
 interface PropsDialogoDetalleLote {
   lote: LoteTablero | null;
   puedeOperar: boolean;
+  /** Admin habilitado para cerrar un lote pausado por jornada. */
+  puedeCerrarPendiente?: boolean;
   procesando?: boolean;
   onIniciar?: (lote: LoteTablero, fecha: string, turno: string) => void;
   motivosPausa?: readonly MotivoPausaCatalogo[];
@@ -52,6 +54,7 @@ interface PropsDialogoDetalleLote {
 export function DialogoDetalleLote({
   lote,
   puedeOperar,
+  puedeCerrarPendiente = false,
   procesando = false,
   motivosPausa,
   onIniciar,
@@ -75,6 +78,17 @@ export function DialogoDetalleLote({
   // Pausa automática por jornada: toda la corrida queda pendiente de avance y
   // solo se cierra con el formulario conjunto del lote.
   const pendienteAvance = sesion?.pendienteActualizacionAvance === true;
+  // La corrida puede conservar un estado previo a la sincronización de la pausa
+  // por jornada; el pendiente manda para mostrar «Pausada».
+  const estadoMostrado = lote && pendienteAvance
+    && lote.estado !== 'COMPLETADA'
+    && lote.estado !== 'CANCELADA'
+    ? 'PAUSADA'
+    : lote?.estado;
+  const cierreAdminDisponible = puedeCerrarPendiente
+    && pendienteAvance
+    && (lote?.items.length ?? 0) >= 2;
+  const sesionActiva = sesion?.estadoSesion === 'activa';
   const itemSesion = sesion ? lote?.items.find((item) => item.partidaId === sesion.partidaId) : undefined;
   const piezasDeclaradas = Number(piezasPausa);
   const topePiezas = itemSesion?.pendientePiezas ?? lote?.cantidadPlanificada ?? 0;
@@ -98,7 +112,9 @@ export function DialogoDetalleLote({
           </DialogHeader>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variante="info">{ETIQUETA_ESTADO_LOTE[lote.estado]}</Badge>
+            <Badge variante={estadoMostrado === 'PAUSADA' ? 'alerta' : 'info'}>
+              {estadoMostrado ? ETIQUETA_ESTADO_LOTE[estadoMostrado] : '—'}
+            </Badge>
             <span className="text-sm font-medium text-texto-primario">{lote.procesoNombre}</span>
             <span className="text-xs text-texto-secundario">
               {formatearNumero(lote.cantidadPlanificada, 0)} piezas en {lote.items.length} ítems
@@ -169,11 +185,19 @@ export function DialogoDetalleLote({
                     <span data-testid="tiempo-acumulado-lote">
                       Tiempo acumulado: <strong>{tiempoAcumuladoLegible(sesion.horasNetas)}</strong>
                     </span>
-                    <ContadorSesionVivo
-                      fechaInicio={sesion.fechaInicio}
-                      limiteHoras={lote.limiteHoras ?? 0}
-                      testId="contador-sesion-lote"
-                    />
+                    {sesionActiva ? (
+                      <ContadorSesionVivo
+                        fechaInicio={sesion.fechaInicio}
+                        limiteHoras={lote.limiteHoras ?? 0}
+                        testId="contador-sesion-lote"
+                      />
+                    ) : (
+                      <Badge variante="alerta" data-testid="estado-pausa-lote">
+                        {pendienteAvance
+                          ? `Pausada por jornada${sesion.fechaFin ? ` · corte ${etiquetaFechaHora(sesion.fechaFin)}` : ''}`
+                          : `Pausada${sesion.fechaFin ? ` ${etiquetaFechaHora(sesion.fechaFin)}` : ''}${sesion.motivoPausa ? ` · ${sesion.motivoPausa}` : ''}`}
+                      </Badge>
+                    )}
                     <span className="text-xs text-texto-secundario">
                       Sesión iniciada {etiquetaFechaHora(sesion.fechaInicio)}
                       {sesion.operadorNombre ? ` · ${sesion.operadorNombre}` : ''}
@@ -194,9 +218,9 @@ export function DialogoDetalleLote({
                       aprobarlas ítem por ítem antes de finalizar el lote.
                     </p>
                   ) : null}
-                  {puedeOperar ? (
+                  {puedeOperar || cierreAdminDisponible ? (
                     <div className="grid gap-2 border-t border-borde pt-2">
-                      {lote.estado === 'EN_PROCESO' ? (
+                      {puedeOperar && lote.estado === 'EN_PROCESO' ? (
                         <>
                           <label className="grid gap-1 text-xs font-medium text-texto-secundario">
                             Motivo de pausa
@@ -243,7 +267,7 @@ export function DialogoDetalleLote({
                         </>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
-                        {onPausar && lote.estado === 'EN_PROCESO' ? (
+                        {onPausar && puedeOperar && lote.estado === 'EN_PROCESO' ? (
                           <Button
                             type="button"
                             variante="contorno"
@@ -258,7 +282,7 @@ export function DialogoDetalleLote({
                             {procesando ? 'Pausando…' : 'Pausar sesión'}
                           </Button>
                         ) : null}
-                        {onFinalizar ? (
+                        {onFinalizar && (puedeOperar || cierreAdminDisponible) ? (
                           <Button
                             type="button"
                             disabled={procesando || (lote.estado === 'PAUSADA' && !pendienteAvance)}
@@ -267,14 +291,16 @@ export function DialogoDetalleLote({
                           >
                             {procesando
                               ? 'Abriendo formulario…'
-                              : pendienteAvance
-                                ? 'Actualizar avance y finalizar'
-                                : lote.estado === 'PAUSADA'
-                                  ? 'Continúa la sesión pausada'
-                                  : 'Finalizar lote'}
+                              : cierreAdminDisponible
+                                ? 'Cerrar lote pausado'
+                                : pendienteAvance
+                                  ? 'Actualizar avance y finalizar'
+                                  : lote.estado === 'PAUSADA'
+                                    ? 'Continúa la sesión pausada'
+                                    : 'Finalizar lote'}
                           </Button>
                         ) : null}
-                        {lote.estado === 'PAUSADA' && !pendienteAvance && onReanudar ? (
+                        {puedeOperar && lote.estado === 'PAUSADA' && !pendienteAvance && onReanudar ? (
                           <Button
                             type="button"
                             variante="secundario"
@@ -286,7 +312,7 @@ export function DialogoDetalleLote({
                           </Button>
                         ) : null}
                       </div>
-                      {onFinalizar ? (
+                      {onFinalizar && puedeOperar ? (
                         <p className="text-xs text-texto-secundario">
                           {pendienteAvance
                             ? 'La jornada se cumplió antes de declarar el avance. Usa «Actualizar avance y finalizar» para capturar piezas, tiempo, primera pieza y consumo de todo el lote.'

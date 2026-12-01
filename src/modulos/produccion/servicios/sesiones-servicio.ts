@@ -530,6 +530,8 @@ export async function cerrarSesionTrabajoServicio(
   admin: SupabaseClient<Database>,
   entrada: CerrarSesionInput & {
     operadorId: string;
+    /** Actor que ejecuta el cierre; el admin cierra en nombre del operador dueño. */
+    actorId?: string;
   },
 ): Promise<CierreSesionRegistrado> {
   // C20: si el operador declaró la hora real de fin, se guarda antes del cierre
@@ -569,7 +571,7 @@ export async function cerrarSesionTrabajoServicio(
           : null,
       })),
       p_notas: entrada.notas ?? '',
-      p_actor_id: entrada.operadorId,
+      p_actor_id: entrada.actorId ?? entrada.operadorId,
     });
     if (error) lanzarErrorProduccion(error.message);
 

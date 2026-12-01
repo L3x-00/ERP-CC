@@ -49,10 +49,17 @@ export function TarjetaLote({
     : onAbrirOrden
       ? () => onAbrirOrden(lote.ordenId)
       : undefined;
+  // Una pausa automática por jornada deja el lote pendiente de declarar avance
+  // aunque la corrida siga con estado viejo: la tarjeta debe leerse «Pausada».
+  const estadoMostrado: EstadoCorrida = lote.sesion?.pendienteActualizacionAvance
+    && lote.estado !== 'COMPLETADA'
+    && lote.estado !== 'CANCELADA'
+    ? 'PAUSADA'
+    : lote.estado;
   return (
     <div
       data-testid={testId}
-      data-estado-lote={lote.estado}
+      data-estado-lote={estadoMostrado}
       role={abrir ? 'button' : undefined}
       tabIndex={abrir ? 0 : undefined}
       aria-label={abrir ? `Abrir lote ${lote.codigo} de ${lote.folioOrden}` : undefined}
@@ -74,7 +81,11 @@ export function TarjetaLote({
         <div className="min-w-0">
           {compacta ? null : (
             <p className="text-xs font-semibold uppercase tracking-wide text-acento-texto">
-              {lote.estado === 'PLANIFICADA' ? 'Lote en bandeja' : 'Lote en curso'}
+              {estadoMostrado === 'PLANIFICADA'
+                ? 'Lote en bandeja'
+                : estadoMostrado === 'PAUSADA'
+                  ? 'Lote pausado'
+                  : 'Lote en curso'}
             </p>
           )}
           <strong className={cn(
@@ -84,8 +95,8 @@ export function TarjetaLote({
             {compacta ? `Lote ${lote.codigo}` : lote.codigo}
           </strong>
         </div>
-        <Badge variante={VARIANTE_ESTADO_LOTE[lote.estado]}>
-          {ETIQUETA_ESTADO_LOTE[lote.estado]}
+        <Badge variante={VARIANTE_ESTADO_LOTE[estadoMostrado]}>
+          {ETIQUETA_ESTADO_LOTE[estadoMostrado]}
         </Badge>
       </div>
       <p className="truncate text-xs text-texto-secundario">

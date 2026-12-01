@@ -88,4 +88,54 @@ describe('Kanban de Producción con lotes', () => {
     expect(screen.getByRole('region', { name: 'Bandeja' })
       .querySelector('[data-testid="tarjeta-lote-produccion-corrida-2"]')).toBeNull();
   });
+
+  it('pinta solo el lote pendiente en Pausada y oculta la tarjeta duplicada de la orden', () => {
+    const ordenPausada = {
+      id: 'orden-1',
+      folio: 'O-1126_02',
+      estadoKanban: 'pausada',
+      esInterna: false,
+      clienteNombre: 'Manufacturing Group',
+      partidas: [],
+      sesiones: [],
+      notasEntrega: [],
+      fechaCompromiso: '2026-12-05',
+    } as never;
+    render(createElement(KanbanProduccion, {
+      ordenes: [ordenPausada],
+      lotes: [{
+        ...LOTE,
+        id: 'corrida-pausada',
+        codigo: 'LAS09',
+        estado: 'EN_PROCESO',
+        ordenId: 'orden-1',
+        sesion: {
+          sesionId: 'sesion-1',
+          partidaId: 'partida-1',
+          programacionId: 'programacion-1',
+          actualizadoEnEsperado: '2026-11-27T10:00:00.000Z',
+          fechaInicio: '2026-11-27T15:00:00.000Z',
+          fechaFin: '2026-11-27T22:00:00.000Z',
+          estadoSesion: 'pausada',
+          horasNetas: 6,
+          operadorNombre: 'Jorge Ramírez',
+          motivoPausa: 'FIN_JORNADA',
+          pendienteActualizacionAvance: true,
+        },
+      }],
+      ordenSeleccionadaId: null,
+      estadosActivos: [],
+      actualizando: false,
+      onSeleccionarOrden: vi.fn(),
+      onAlternarEstado: vi.fn(),
+    }));
+
+    const pausada = screen.getByRole('region', { name: 'Pausada' });
+    const tarjetaLote = pausada.querySelector('[data-testid="tarjeta-lote-produccion-corrida-pausada"]');
+    expect(tarjetaLote).not.toBeNull();
+    expect(tarjetaLote!.textContent).toContain('Pausada');
+    expect(pausada.querySelector('[data-testid="tarjeta-produccion-orden-1"]')).toBeNull();
+    expect(screen.getByRole('region', { name: 'En proceso' })
+      .querySelector('[data-testid="tarjeta-lote-produccion-corrida-pausada"]')).toBeNull();
+  });
 });
