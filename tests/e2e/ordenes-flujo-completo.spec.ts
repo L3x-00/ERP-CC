@@ -407,19 +407,23 @@ test.describe.serial('flujo completo de órdenes de producción', () => {
     // ya no duplica el formulario de consumo.
     await page.goto('/operador/mi-panel');
     // Un clic antes de que el componente cliente hidrate se pierde sin abrir
-    // el dialogo (CUELLOS §96). Se reintenta hasta que el panel aparezca.
+    // el dialogo (CUELLOS §96). Se reintenta hasta que la ficha aparezca.
     const botonGestionar = page.getByRole('button', { name: 'Gestionar proceso' });
+    const fichaProceso = page.getByTestId('detalle-proceso-integrado');
     await expect(botonGestionar).toBeEnabled();
     await expect
       .poll(async () => {
-        if (await page.getByTestId('control-piso').count() > 0) return true;
+        if (await fichaProceso.count() > 0) return true;
         if (await botonGestionar.isVisible().catch(() => false)) {
           await botonGestionar.click({ timeout: 2_000 }).catch(() => {});
         }
-        return (await page.getByTestId('control-piso').count()) > 0;
+        return (await fichaProceso.count()) > 0;
       }, { timeout: 30_000 })
       .toBe(true);
-    await expect(page.getByTestId('control-piso')).toHaveAttribute('data-hidratado', 'true');
+    // C13.1: el consumo se captura en el cierre de sesión; la ficha no
+    // duplica el formulario. (El panel de materiales solo aparece cuando la
+    // operación tiene un reclamo asociado; el inicio directo no lo crea, así
+    // que aquí no se exige su presencia.)
     await expect(page.getByTestId('material-consumo')).toHaveCount(0);
     await expect(page.getByTestId('registrar-consumo')).toHaveCount(0);
 

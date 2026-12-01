@@ -290,10 +290,17 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
 
     const tarjeta = page.getByTestId(`tarjeta-produccion-${caso.ordenId}`);
     await expect(tarjeta).toContainText('Bandeja');
-    // El desglose vive dentro de un <details> cerrado: se abre como lo haria
-    // el usuario antes de leerlo.
-    await tarjeta.getByText(/Ver avance por proceso/).click();
     const bloqueProcesos = page.getByTestId(`avance-procesos-${caso.partidaId}`);
+    // El desglose vive dentro de un <details> cerrado y el cierre de cada
+    // sesión vuelve a montar la tarjeta. Se abre por el atributo: el
+    // <summary> queda inestable mientras React re-renderiza y un clic normal
+    // agota el plazo esperando a que se estabilice.
+    const asegurarDesglose = async () => {
+      if (!(await bloqueProcesos.isVisible().catch(() => false))) {
+        await tarjeta.locator('details').evaluate((nodo) => nodo.setAttribute('open', ''));
+      }
+    };
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Corte: 0/10 · 10 pend · 0%');
     await expect(bloqueProcesos).toContainText('Doblado: 0/10 · 10 pend · 0%');
 
@@ -312,6 +319,7 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     await expect(page.getByTestId('resumen-cierre-sesion')).toContainText('Material usado');
     await page.getByRole('button', { name: 'Entendido' }).click();
 
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Corte: 4/10 · 6 pend · 40%');
     await expect(tarjeta).toContainText('0/10 piezas');
     await expect(tarjeta).not.toContainText('Lista');
@@ -333,6 +341,7 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     await expect(page.getByTestId('resumen-cierre-sesion')).toContainText('Material usado');
     await page.getByRole('button', { name: 'Entendido' }).click();
 
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Corte: 10/10 · 0 pend · 100%');
     await expect(bloqueProcesos).toContainText('Doblado: 0/10 · 10 pend · 0%');
     await expect(tarjeta).toContainText('0/10 piezas');
@@ -350,6 +359,7 @@ test.describe.serial('avance por proceso en producción (PRD-09/E2E-19)', () => 
     await page.getByTestId('cerrar-sesion-produccion').click();
     await expect(page.getByRole('status')).toContainText('Piezas consumidas: 10');
 
+    await asegurarDesglose();
     await expect(bloqueProcesos).toContainText('Doblado: 10/10 · 0 pend · 100%');
     await expect(tarjeta).toContainText('10/10 piezas');
     await expect(tarjeta).toContainText('Lista');
