@@ -71,7 +71,7 @@ El código y las migraciones viven en este repositorio. El agente con control fu
 - **CFDI/PAC:** el ERP no timbra facturas; falta definir proveedor y alcance fiscal.
 - **Portal de cliente:** módulo preparado en el dominio, sin flujo de producción habilitado.
 - **Ajuste manual del costo real (F10):** parcial por decisión del PO.
-- **Migraciones recientes:** C18/C19/C20/C21 están en `main` y fueron aplicadas en remoto por el PO; no reaplicarlas ni usar `db push`.
+- **Migraciones recientes:** C18/C19/C20/C21 están en `main` y ya fueron aplicadas en remoto; no reaplicarlas ni usar `db push` sin reconciliar el ledger.
 - **Análisis de UI:** `analisis-ui-configuracion.md` recoge observaciones del PO pendientes de priorizar.
 
 ## Documentos relacionados
