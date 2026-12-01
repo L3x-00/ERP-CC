@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 
 /**
  * Regresión local de H12 (`__name is not defined`, ver
