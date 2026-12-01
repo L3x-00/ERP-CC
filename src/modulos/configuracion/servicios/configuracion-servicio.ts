@@ -6,12 +6,14 @@ import {
   filaAAreaTrabajo,
   filaAConfiguracionSistema,
   filaACuentaBancaria,
+  tipoCambioDiarioDesdeFila,
   type AreaTrabajoConfig,
   type ConfiguracionSistema,
   type CuentaBancaria,
   type FilaAreaTrabajoConfig,
   type FilaConfiguracionSistema,
   type FilaCuentaBancaria,
+  type FilaTipoCambioDiario,
 } from '@/modulos/configuracion/tipos/indice';
 import type {
   AreaTrabajoInput,
@@ -109,18 +111,41 @@ function filaDesdeRpc(valor: Json): FilaConfiguracionSistema {
   };
 }
 
+/**
+ * Columnas que `filaAConfiguracionSistema` consume. La tabla tiene exactamente
+ * estas 12: no hay `*` que recortar sin perder bloques que los fallbacks
+ * necesitan. La lectura ligera del layout va aparte (H6).
+ */
+const COLUMNAS_CONFIGURACION_GENERAL = [
+  'id',
+  'empresa_json',
+  'tarifas_json',
+  'plantillas_doc_json',
+  'tiers_json',
+  'categorias_gasto_json',
+  'tipo_cambio_usd',
+  'tipo_cambio_actualizado_en',
+  'tipo_cambio_actualizado_por',
+  'iva_porcentaje_default',
+  'actualizado_por',
+  'actualizado_en',
+].join(', ');
+
+/** Columnas estrictas del encabezado: solo el estado del TC diario (H6). */
+const COLUMNAS_TIPO_CAMBIO_DIARIO = 'tipo_cambio_usd, tipo_cambio_actualizado_en';
+
 /** Lee el singleton y aplica fallbacks de contrato en un único punto. */
 export async function obtenerConfiguracionGeneral(
   cliente: ClienteConfiguracion = crearClienteSupabaseAdmin(),
 ): Promise<ConfiguracionSistema> {
   const { data, error } = await cliente
     .from('configuracion_sistema')
-    .select('*')
+    .select(COLUMNAS_CONFIGURACION_GENERAL)
     .eq('id', 'main')
     .maybeSingle();
 
   if (error) throw error;
-  return combinarConfiguracion(data);
+  return combinarConfiguracion(data as FilaConfiguracionSistema | null);
 }
 
 /**
@@ -136,6 +161,28 @@ export async function obtenerConfiguracionGeneral(
  * cliente (`obtenerConfiguracionGeneral(cliente)`), que no pasa por aquí.
  */
 const configuracionDeLaPeticion = cache(async () => obtenerConfiguracionGeneral());
+
+/** Consulta de dos columnas para el encabezado (H6); no trae ningún JSONB. */
+async function consultarFilaTipoCambioDiario(
+  cliente: ClienteConfiguracion,
+): Promise<FilaTipoCambioDiario | null> {
+  const { data, error } = await cliente
+    .from('configuracion_sistema')
+    .select(COLUMNAS_TIPO_CAMBIO_DIARIO)
+    .eq('id', 'main')
+    .maybeSingle();
+
+  if (error) throw error;
+  return (data ?? null) as FilaTipoCambioDiario | null;
+}
+
+/**
+ * Lectura ligera del mismo singleton para el layout. Se cachea por petición
+ * para que el encabezado no repita la consulta al navegar dentro del shell.
+ */
+const tipoCambioDiarioDeLaPeticion = cache(async () =>
+  consultarFilaTipoCambioDiario(crearClienteSupabaseAdmin()),
+);
 
 /**
  * Actualiza solo una sección bajo el lock de la RPC. `datos` es JSON para
@@ -182,12 +229,11 @@ export async function obtenerEstadoTipoCambioDiario(
   cliente?: ClienteConfiguracion,
   ahora: Date = new Date(),
 ): Promise<EstadoTipoCambioDiario> {
-  const configuracion = cliente
-    ? await obtenerConfiguracionGeneral(cliente)
-    : await configuracionDeLaPeticion();
+  const fila = cliente
+    ? await consultarFilaTipoCambioDiario(cliente)
+    : await tipoCambioDiarioDeLaPeticion();
   return evaluarTipoCambioDiario({
-    tipoCambioActualizadoEn: configuracion.tipoCambioActualizadoEn,
-    tipoCambioUsd: configuracion.tipoCambioUsd,
+    ...tipoCambioDiarioDesdeFila(fila),
     ahora,
   });
 }
