@@ -21,7 +21,7 @@ El sistema está en producción y cubre el ciclo completo de manufactura. Este d
 - **Ajuste manual del costo real (F10):** parcial por decisión del PO; el costo se completa en el cierre administrativo.
 - **Parser automático DXF:** diferido; la cotización parte de captura manual y RFQ.
 - **Analítica avanzada:** el dashboard cubre los roles actuales; no hay BI externo ni reportes configurables.
-- **Migraciones:** las migraciones nuevas se crean y validan en local; el PO las aplica en Supabase remoto antes del despliegue.
+- **Migraciones:** las migraciones nuevas se crean y validan en local; el agente con control las aplica en Supabase remoto (en orden, verificando la huella y registrando `supabase_migrations.schema_migrations`) antes de desplegar el código que las usa. El PO puede aplicarlas cuando lo prefiera.
 
 ## Decisiones de negocio pendientes
 

@@ -113,7 +113,7 @@ DB-20 (checklist CI reforzado)
 | **DB-06** | Proyección explícita de columnas en servicios con `.select('*')`, derivando la lista blanca de `src/compartido/tipos/supabase.ts` y los mappers. | Typecheck + E2E de PIN, catálogos y propuesta. | Columnas obligatorias a conservar: `pin_operador`, `pin_cambiado_en`, `ancho_mm`, `largo_mm`, `snapshot_cabecera`, `requiere_revision_*`, `prefijo_corrida`, `tarifa_hora`, `estacion_tarifa`, `firma_cliente_url`, `motivo_anulacion`. Verificar `information_schema.column_privileges` especialmente en `logs` y `sesiones_trabajo`. |
 | **DB-07** *(hardening, no corrección de hallazgo retirado)* | Publicar contrato de locks y ejecutar suite ABBA de los 5 pares críticos. | 0 deadlocks; pgTAP en verde. | No cambia comportamiento; el orden de locks ya existe y está probado en parte. |
 
-**Checkpoint Fase 1:** repetir DB-00; PR por corte con typecheck, lint, Vitest focal, pgTAP focal y evidencia. El PO fusiona.
+**Checkpoint Fase 1:** repetir DB-00; PR por corte con typecheck, lint, Vitest focal, pgTAP focal y evidencia. El agente con control fusiona cuando todas las capas de CI/CD y los gates locales están en verde (el PO puede hacerlo cuando prefiera).
 
 ---
 
@@ -178,7 +178,7 @@ Cada PR de base de datos debe verificar:
 - [ ] pgTAP completo cuando se toquen `permisos_rol`, RLS o RPC de permisos (`orca-ejecutar-tanda` / `gates.ps1 -Pgtap`).
 - [ ] Patrones `total` en el clasificador para `src/nucleo/autenticacion/` y `src/modulos/permisos/`.
 - [ ] Paridad remota por **huella de esquema**, nunca por `migration list` (CUELLOS §3).
-- [ ] CI verde sobre el `headSha` real; el PO fusiona.
+- [ ] CI verde sobre el `headSha` real; el agente con control fusiona en `main`, aplica las migraciones remotas y despliega.
 
 ---
 

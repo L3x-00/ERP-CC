@@ -15,8 +15,8 @@ Todo archivo de texto del repositorio se guarda en **UTF-8 sin BOM**. Está proh
 | `toomanyrequests: Rate exceeded` al levantar Supabase | Límite de descargas de Docker Hub | Es infraestructura: relanzar solo el job fallido (`gh run rerun <id> --failed`), sin tocar código |
 | `supabase start` termina en `No such container: supabase_db_ERP-CC` tras errores `429` de `public.ecr.aws` o `ghcr.io` | El diagnóstico de salud intenta consultar un contenedor que nunca llegó a crearse porque las imágenes del stack se descargaron en paralelo y el registro compartido limitó las peticiones | Autenticar GHCR y precargar secuencialmente las imágenes exactas del CLI, etiquetándolas para su origen antes de `supabase start`; el contenedor ausente es un síntoma, no la causa |
 
-| "CI en verde" que en realidad era de otro commit | Se vigiló la última corrida de la rama sin comprobar su `headSha`; además el PR ya estaba fusionado y los commits nuevos no tenían PR abierto, así que no corría CI | Antes de reportar CI, comprobar que la corrida corresponde al commit (`gh run list --json headSha`). Tras un merge del PO, abrir un PR nuevo para los commits siguientes |
-| El PO fusiona un PR **mientras su CI sigue corriendo** y el veredicto llega después (caso real: PR #70, C8.4) | La fusión no espera a la corrida; el repo ya está en otro estado cuando se retoma | Al retomar tras un merge, confirmar el veredicto del `headSha` fusionado; si concluyó rojo, corregirlo en el PR siguiente (nunca reescribir `main`) |
+| "CI en verde" que en realidad era de otro commit | Se vigiló la última corrida de la rama sin comprobar su `headSha`; además el PR ya estaba fusionado y los commits nuevos no tenían PR abierto, así que no corría CI | Antes de reportar CI, comprobar que la corrida corresponde al commit (`gh run list --json headSha`). Tras cada merge, abrir un PR nuevo para los commits siguientes |
+| Se fusiona un PR **mientras su CI sigue corriendo** y el veredicto llega después (caso real: PR #70, C8.4) | La fusión no espera a la corrida; el repo ya está en otro estado cuando se retoma | Al retomar tras un merge, confirmar el veredicto del `headSha` fusionado; si concluyó rojo, corregirlo en el PR siguiente (nunca reescribir `main`) |
 
 **Regla de diagnóstico:** ante un CI rojo, leer primero `gh run view <id> --log-failed` y clasificar cada fallo como **infraestructura** (relanzar), **aislamiento de prueba** (corregir la prueba) o **defecto** (corregir el producto). Revisar todos los jobs fallidos antes de corregir: arreglar un fallo, esperar 15 minutos y descubrir el siguiente fue el bucle más caro.
 
@@ -80,7 +80,7 @@ Todo archivo de texto del repositorio se guarda en **UTF-8 sin BOM**. Está proh
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
-| `supabase migration list --linked` mostraba 108 migraciones pendientes que sí estaban aplicadas | El PO aplica migraciones pegándolas en el SQL Editor; el historial `supabase_migrations` no se actualiza | Nunca `supabase db push` sin reconciliar. Verificar el remoto por **huella de esquema** (funciones, columnas, triggers, políticas e índices) con `supabase db query --linked` y registrar lo aplicado con `supabase migration repair --status applied <versión> --linked` |
+| `supabase migration list --linked` mostraba 108 migraciones pendientes que sí estaban aplicadas | Se aplicaban migraciones pegándolas en el SQL Editor; el historial `supabase_migrations` no se actualiza | Nunca `supabase db push` sin reconciliar. Verificar el remoto por **huella de esquema** (funciones, columnas, triggers, políticas e índices) con `supabase db query --linked` y registrar lo aplicado con `supabase migration repair --status applied <versión> --linked` |
 | Funciones locales con "??" en lugar de tildes | Pasar SQL por una tubería de PowerShell degrada UTF-8 | Aplicar en local con `supabase migration up --local` o `psql -f`; nunca `Get-Content … \| psql` |
 | Migración vacía con marca de tiempo anterior a las aplicadas | Archivo creado y abandonado por un agente | Una migración nueva siempre lleva marca posterior a la última aplicada y contenido; no dejar archivos vacíos |
 | `supabase db diff --linked` muere en «failed to provision the shadow database» | El provisionador reaplica las migraciones y las que parchean `pg_get_functiondef` con `replace` (p. ej. C3.3b) fallan en ese entorno aunque apliquen bien en `supabase start`/CI | No usar `db diff` como única verificación de paridad; contrastar por huella de esquema y por inventario de objetos (`pg_tables`/`pg_proc`/enums) local vs remoto, que además se puede hashear para comparar |
@@ -107,7 +107,7 @@ Todo archivo de texto del repositorio se guarda en **UTF-8 sin BOM**. Está proh
 | `e2e-focal` falla porque `/iniciar-sesion` responde 404 | Cache `.next` corrupta tras matar `next dev` a mitad de una compilación | Borrar `.next` y repetir (`entorno.ps1 -LimpiarNext`; `gates.ps1` ya lo borra) |
 | `e2e-focal.ps1` termina con «El servidor no respondió en 120 s» y el `.err` del log dice que `pnpm` «no se reconoce como un comando» | El shim `%LOCALAPPDATA%\pnpm\bin\pnpm.CMD` apunta a un store global inexistente y `cmd.exe` lo resuelve antes que el pnpm de `%APPDATA%\npm`, que sí funciona | Invocar el focal con el pnpm funcional (copia del script que llama a `%APPDATA%\npm\pnpm.cmd`) o reparar el shim con `pnpm setup`; no es defecto del spec ni del producto |
 | Ediciones por script (`sed`, `.mjs` en heredoc) aplicadas dos veces, sin efecto o con `\U` interpretado como escape | Archivos en CRLF (autocrlf) comparados como LF; backslashes dentro de plantillas JS/heredocs | Edición por lote con `.agents/skills/orca-ejecutar-tanda/scripts/editar.mjs <spec.json>` (atómica, conserva CRLF, exige anclas únicas; `--seco` valida) o un `Edit` puntual; los scripts se escriben con `Write`, no con heredoc |
-| Tras el merge del PO, `git checkout main` aborta, `pull --ff-only` avanza la rama equivocada o `branch -d` rechaza la rama fusionada | Archivos locales modificados sin versionar y merges de GitHub que no son ancestros fast-forward | `git fetch origin; git checkout -B main origin/main` y `git branch -D <rama>` tras confirmar `MERGED` con `gh pr view` |
+| Tras el merge, `git checkout main` aborta, `pull --ff-only` avanza la rama equivocada o `branch -d` rechaza la rama fusionada | Archivos locales modificados sin versionar y merges de GitHub que no son ancestros fast-forward | `git fetch origin; git checkout -B main origin/main` y `git branch -D <rama>` tras confirmar `MERGED` con `gh pr view` |
 | Cada espera de CI consume varias llamadas de 10 min | Bucles de sondeo en primer plano contra el tope del tool | `ci.ps1` con `run_in_background: true`: avisa al terminar; mientras tanto se actualiza la documentación |
 | Cada contexto nuevo relee fichas y planes completos | Sin resumen operativo de la tanda siguiente | `CHECKPOINT-EJECUCION.md` §4 lleva el digest de la tanda activa (archivos, reglas, pruebas, rama); se lee solo eso y la sección puntual de la ficha (`grep -n '^## '` + lectura por rango) |
 | Al depurar SQL con `docker exec … psql` desde PowerShell, una función «no se crea» sin error visible y luego falla con `function … does not exist` | Las comillas dobles de PowerShell expanden `$fn$`/`$function$` del cuerpo dollar-quoted antes de llegar a psql (la tubería «traga» la creación) | Para cuerpos SQL con `$…$`: escribir el `.sql` con `Write`/`Set-Content` y ejecutarlo con `docker cp` + `psql -f`; nunca pasar cuerpos dollar-quoted por tubería de comillas dobles |
@@ -132,7 +132,15 @@ Todo archivo de texto del repositorio se guarda en **UTF-8 sin BOM**. Está proh
 
 ## 5. Integración a producción
 
-El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes trabajan en la rama, suben commits y dejan el PR con CI en verde; no mergean a `main`. Las migraciones las aplica el PO en remoto, junto con el despliegue del código que las usa.
+El agente con control cierra el ciclo completo, no solo el PR:
+
+1. Deja el PR con **todas** las capas de CI/CD de GitHub en verde y con los gates locales proporcionales en verde (tipos, lint, unitarias, pgTAP, integración y E2E cuando apliquen). Nunca se fusiona en rojo, cancelado o con capas obligatorias pendientes.
+2. Fusiona el PR en `main` con `gh pr merge` (merge commit; sin `--force` ni `--no-verify`).
+3. Aplica en Supabase remoto las migraciones nuevas, en orden, con `supabase db query --linked` dentro de una transacción; verifica la huella (`md5(prosrc)`, ACL, constraints) y registra cada versión en `supabase_migrations.schema_migrations`. Nada de `supabase db push` sin reconciliar el ledger.
+4. Despliega en Cloudflare Workers con `pnpm deploy` cuando el PR cambia el código que se sirve (no en cambios solo de documentación) y verifica el `BUILD_ID` desplegado y `/iniciar-sesion`.
+5. Registra en memoria el merge, las migraciones aplicadas y la versión desplegada.
+
+El Product Owner conserva la potestad de ejecutar cualquiera de esos pasos; si lo hace, el agente confirma el estado y continúa desde ahí.
 
 ## 6. Codificación al editar archivos con acentos
 

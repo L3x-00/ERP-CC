@@ -7,7 +7,7 @@ ERP de CC Manufacturing Group / Mi Robot Centro CNC para cotización, órdenes, 
 El sistema está **en producción** y cubre el ciclo completo de manufactura: comercial (RFQ, pipeline y propuestas), órdenes, planeación y capacidad, piso de taller, entregas, cobranza, tesorería, compras, gastos, facturación interna, dashboard por rol y configuración maestra.
 
 - El detalle operativo vigente está en [`docs/estado-actual.md`](docs/estado-actual.md).
-- El PO fusiona cada PR y aplica las migraciones en Supabase remoto. Las migraciones nuevas se crean y validan **solo en local**.
+- El agente con control fusiona cada PR cuando **todas** las capas de CI/CD de GitHub y los gates locales están en verde, aplica las migraciones en Supabase remoto (en orden y registrando el ledger) y despliega en Cloudflare Workers; el PO puede ejecutar cualquiera de esos pasos cuando lo prefiera. Las migraciones nuevas se crean y validan **solo en local** antes de aplicarse.
 - El ERP no timbra CFDI; el alcance fiscal sigue pendiente de decisión.
 
 ## Stack
@@ -69,7 +69,7 @@ Los gates y el cierre de una tanda están en `.agents/skills/cerrar-tanda/` y `.
 
 ## Reglas de integración
 
-- Una rama por cambio desde `origin/main`; PR verde y revisión; **el PO fusiona**, no el agente.
-- Nunca `git add -A`, `push --force`, `db push` masivo ni migraciones remotas.
+- Una rama por cambio desde `origin/main`; PR con todas las capas de CI/CD de GitHub y los gates locales en verde; **el agente con control fusiona, aplica las migraciones remotas y despliega** (el PO puede hacerlo cuando prefiera).
+- Nunca `git add -A`, `push --force`, `--no-verify` ni `supabase db push` sin reconciliar el ledger.
 - No se versionan `.env` reales, evidencia local de pruebas ni archivos `scratch-*`.
 - Las respuestas registradas del cliente mandan sobre los defaults de las fichas.
