@@ -64,9 +64,10 @@ export function VistaKanbanOperador({
 }: PropsVistaKanbanOperador) {
   // El lote sustituye a la tarjeta de sus ítems en las columnas activas. Se
   // filtra solo el render: los procesos siguen completos para resúmenes,
-  // sugerencias, calendario y acciones rápidas. «Actualizar avance» NO se
-  // filtra: el avance pendiente de una pausa debe seguir siendo visible.
-  const columnasConLote = new Set(['bandeja', 'en_proceso', 'pausada']);
+  // sugerencias, calendario y acciones rápidas. «Actualizar avance» también se
+  // filtra: la pausa por jornada deja pendiente toda la corrida y la tarjeta
+  // del lote (no el ítem representante) es la que abre el cierre conjunto.
+  const columnasConLote = new Set(['bandeja', 'en_proceso', 'pausada', 'actualizar_avance']);
   const clavesLote = new Set(
     (lotes ?? []).flatMap((lote) => lote.items.map((item) => claveLotePartida(item.partidaId, lote.procesoNombre))),
   );
@@ -76,7 +77,10 @@ export function VistaKanbanOperador({
       data-testid="vista-kanban-operador"
     >
       {COLUMNAS_ESPACIO_OPERADOR.map((columna) => {
-        const lotesDelEstado = lotes?.filter((lote) => columnaOperadorLote(lote.estado) === columna) ?? [];
+        const lotesDelEstado = lotes?.filter((lote) => columnaOperadorLote(
+          lote.estado,
+          lote.sesion?.pendienteActualizacionAvance === true,
+        ) === columna) ?? [];
         const procesosVisibles = columnasConLote.has(columna) && clavesLote.size > 0
           ? procesos.filter((proceso) => !clavesLote.has(claveLotePartida(proceso.partidaId, proceso.procesoNombre)))
           : procesos;

@@ -72,6 +72,9 @@ export function DialogoDetalleLote({
   const requiereNota = motivosPausa?.find((motivo) => motivo.codigo === motivoPausa)?.requiereNota
     ?? ['FALLA', 'OTRA', 'problema_tecnico', 'mantenimiento', 'otro'].includes(motivoPausa);
   const sesion = lote?.sesion ?? null;
+  // Pausa automática por jornada: toda la corrida queda pendiente de avance y
+  // solo se cierra con el formulario conjunto del lote.
+  const pendienteAvance = sesion?.pendienteActualizacionAvance === true;
   const itemSesion = sesion ? lote?.items.find((item) => item.partidaId === sesion.partidaId) : undefined;
   const piezasDeclaradas = Number(piezasPausa);
   const topePiezas = itemSesion?.pendientePiezas ?? lote?.cantidadPlanificada ?? 0;
@@ -258,18 +261,20 @@ export function DialogoDetalleLote({
                         {onFinalizar ? (
                           <Button
                             type="button"
-                            disabled={procesando || lote.estado === 'PAUSADA'}
+                            disabled={procesando || (lote.estado === 'PAUSADA' && !pendienteAvance)}
                             onClick={() => onFinalizar(lote)}
                             data-testid="finalizar-lote"
                           >
                             {procesando
                               ? 'Abriendo formulario…'
-                              : lote.estado === 'PAUSADA'
-                                ? 'Continúa la sesión pausada'
-                                : 'Finalizar lote'}
+                              : pendienteAvance
+                                ? 'Actualizar avance y finalizar'
+                                : lote.estado === 'PAUSADA'
+                                  ? 'Continúa la sesión pausada'
+                                  : 'Finalizar lote'}
                           </Button>
                         ) : null}
-                        {lote.estado === 'PAUSADA' && onReanudar ? (
+                        {lote.estado === 'PAUSADA' && !pendienteAvance && onReanudar ? (
                           <Button
                             type="button"
                             variante="secundario"
@@ -283,9 +288,11 @@ export function DialogoDetalleLote({
                       </div>
                       {onFinalizar ? (
                         <p className="text-xs text-texto-secundario">
-                          {lote.estado === 'PAUSADA'
-                            ? 'Continúa la sesión pausada para finalizar el lote.'
-                            : '«Finalizar lote» abre un solo formulario para capturar piezas, tiempo, primera pieza y consumo de cada ítem.'}
+                          {pendienteAvance
+                            ? 'La jornada se cumplió antes de declarar el avance. Usa «Actualizar avance y finalizar» para capturar piezas, tiempo, primera pieza y consumo de todo el lote.'
+                            : lote.estado === 'PAUSADA'
+                              ? 'Continúa la sesión pausada para finalizar el lote.'
+                              : '«Finalizar lote» abre un solo formulario para capturar piezas, tiempo, primera pieza y consumo de cada ítem.'}
                         </p>
                       ) : null}
                     </div>
