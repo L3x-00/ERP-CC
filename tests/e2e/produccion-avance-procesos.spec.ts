@@ -1,7 +1,7 @@
 ﻿import { randomInt, randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 type ContextoE2E = {

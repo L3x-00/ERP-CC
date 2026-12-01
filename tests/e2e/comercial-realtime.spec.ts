@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 // Nunca lee .env.local: las credenciales se reciben del stack de pruebas.

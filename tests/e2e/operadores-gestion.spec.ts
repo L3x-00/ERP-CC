@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 // playwright.config.ts rechaza cualquier URL que no sea loopback antes de cargar specs.

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './utilidades/prueba';
 import type { Database, Json } from '@/compartido/tipos/supabase';
 
 type Credenciales = { correo: string; contrasena: string };
