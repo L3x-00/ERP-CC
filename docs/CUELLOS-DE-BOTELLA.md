@@ -726,3 +726,9 @@ El PO fusiona a `main` (y por tanto a producción) desde GitHub. Los agentes tra
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | Abrir una pantalla costaba ~57 peticiones y 24 RSC de prefetch; cada shell resolvía sesión, usuario, permisos y configuración, y el sistema parecía caerse "justo al entrar" | Las 16 rutas del menú tienen `loading.tsx`, y Next precarga el shell de toda ruta dinámica con `loading`; el `<Link>` del menú, siempre en viewport, no llevaba `prefetch={false}` | El menú principal no precarga: los 12 enlaces de `barra-lateral.tsx` usan `prefetch={false}` y la navegación explícita sigue igual. El prefetch se reserva para enlaces contextuales donde el destino se visita de verdad. La prueba unitaria intercepta `next/link` y falla si algún módulo vuelve a precargar |
+
+## 98. El PDF se generaba en el cliente, pero su motor viajaba en el handler del Worker
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El PDF de nota de entrega y el de propuesta se arman en el navegador, pero el bundle del Worker del servidor (OpenNext) pesaba 13,7 MB y arrastraba `pdfkit`, `fontkit`, `@react-pdf` y `react-pdf` | El `await import('@react-pdf/renderer')` vivía dentro de un componente marcado como cliente que **también renderiza en el servidor**: el import estático del módulo entraba al grafo SSR y el empaquetador rastreaba el árbol entero del motor PDF | El motor de PDF solo puede importarse desde un módulo que nunca se evalúe en el servidor: un archivo cliente aparte (`.tsx`/`.ts` sin lógica de servidor) cargado con `next/dynamic(..., { ssr: false })`. Comprobar el efecto en el tamaño de `handler.mjs` de `opennextjs-cloudflare build`, no solo en el bundle del navegador: `pdfkit`/`fontkit` fuera del trazado es la señal de que el import salió del grafo SSR |
