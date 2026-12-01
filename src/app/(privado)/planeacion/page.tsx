@@ -23,7 +23,6 @@ import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import { crearClienteSupabaseServidor } from '@/nucleo/supabase/servidor';
 import { dividirEnLotes } from '@/modulos/ordenes/utilidades/lotes';
 import { obtenerCompatibilidadRecursosServicio } from '@/modulos/planeacion/servicios/compatibilidad-servicio';
-import { pausarSesionesJornadaExcedidaServicio } from '@/modulos/produccion/servicios/corridas-servicio';
 import { prepararPartidasProgramables } from '@/modulos/planeacion/utilidades/partidas-programables';
 import { hoyIso } from '@/modulos/planeacion/utilidades/fechas-planeacion';
 
@@ -65,14 +64,10 @@ export default async function PaginaPlaneacion({
 
   const cliente = await crearClienteSupabaseServidor();
   const admin = crearClienteSupabaseAdmin();
-  // C27: Planeación también detiene el reloj. Si un operador cumple la jornada
-  // acumulada del día, la sesión debe pasar a «Pausada» aunque nadie tenga
-  // abierto el piso de Producción. Es idempotente y no bloquea la lectura.
-  try {
-    await pausarSesionesJornadaExcedidaServicio(admin, { operadorId: null });
-  } catch (error) {
-    console.error('[PLANEACION] No se pudieron pausar las sesiones vencidas:', error);
-  }
+  // C27: la pausa por jornada excedida ya no corre en este render. La ejecuta
+  // el Worker de cron `erp-cron-pausa-jornada` cada 5 minutos contra
+  // `/api/cron/pausa-jornada` (ver `cron/pausa-jornada/`). Así el barrido deja
+  // de consumir CPU en cada visita a Planeación.
   const operadores = await obtenerOperadoresPlaneacionServicio(admin);
   const parametros = searchParams ? await searchParams : {};
   const reclamoId = typeof parametros.reclamoId === 'string' ? parametros.reclamoId : null;

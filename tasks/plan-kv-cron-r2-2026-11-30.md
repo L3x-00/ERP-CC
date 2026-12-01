@@ -83,5 +83,5 @@ Base: `main` = `9650248` (tras T1–T5 y el fixture E2E de streaming).
 
 ## Registro durable
 
-- `docs/CUELLOS-DE-BOTELLA.md`: §100 (KV: invalidación desde el escritor real, consumidores directos, tipado del binding, límite de propagación) y §101 (cron: por qué la pausa sale del render y cómo se protege el endpoint).
+- `docs/CUELLOS-DE-BOTELLA.md`: §101 (KV: invalidación desde el escritor real, consumidores directos, tipado del binding, límite de propagación) y §102 (cron: por qué la pausa sale del render y cómo se protege el endpoint).
 - `.ai-shared`: estado del corte y R2 bloqueada.
