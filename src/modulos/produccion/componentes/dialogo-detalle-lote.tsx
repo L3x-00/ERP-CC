@@ -19,7 +19,7 @@ import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
 import { MOTIVOS_PAUSA_CATALOGO } from '@/modulos/produccion/tipos/indice';
 import type { MotivoPausaCatalogo } from '@/modulos/produccion/servicios/consultas-b6-servicio';
 import {
-  etiquetaFechaHora,
+  etiquetaFechaHoraNegocio,
   tiempoAcumuladoLegible,
 } from '@/modulos/produccion/utilidades/formato-operador';
 import { ContadorSesionVivo } from './contador-sesion-vivo';
@@ -194,12 +194,12 @@ export function DialogoDetalleLote({
                     ) : (
                       <Badge variante="alerta" data-testid="estado-pausa-lote">
                         {pendienteAvance
-                          ? `Pausada por jornada${sesion.fechaFin ? ` · corte ${etiquetaFechaHora(sesion.fechaFin)}` : ''}`
-                          : `Pausada${sesion.fechaFin ? ` ${etiquetaFechaHora(sesion.fechaFin)}` : ''}${sesion.motivoPausa ? ` · ${sesion.motivoPausa}` : ''}`}
+                          ? `Pausada por jornada${sesion.fechaFin ? ` · corte ${etiquetaFechaHoraNegocio(sesion.fechaFin)}` : ''}`
+                          : `Pausada${sesion.fechaFin ? ` ${etiquetaFechaHoraNegocio(sesion.fechaFin)}` : ''}${sesion.motivoPausa ? ` · ${sesion.motivoPausa}` : ''}`}
                       </Badge>
                     )}
                     <span className="text-xs text-texto-secundario">
-                      Sesión iniciada {etiquetaFechaHora(sesion.fechaInicio)}
+                      Sesión iniciada {etiquetaFechaHoraNegocio(sesion.fechaInicio)} (hora del taller)
                       {sesion.operadorNombre ? ` · ${sesion.operadorNombre}` : ''}
                     </span>
                   </div>

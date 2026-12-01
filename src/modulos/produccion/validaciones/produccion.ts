@@ -101,6 +101,13 @@ export const esquemaCerrarSesion = z
         message: 'No se debe registrar consumo final al pausar',
       });
     }
+    if (valor.motivoExceso && !valor.detalleExceso) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['detalleExceso'],
+        message: 'Indica el detalle del motivo del exceso',
+      });
+    }
   });
 
 /**
@@ -178,6 +185,13 @@ export const esquemaCerrarSesionSupervisor = z
         code: 'custom',
         path: ['consumo'],
         message: 'No se debe registrar consumo final al pausar',
+      });
+    }
+    if (valor.motivoExceso && !valor.detalleExceso) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['detalleExceso'],
+        message: 'Indica el detalle del motivo del exceso',
       });
     }
   });

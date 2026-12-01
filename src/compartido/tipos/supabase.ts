@@ -7512,6 +7512,19 @@ export type Database = {
         }
         Returns: Json
       }
+      registrar_justificacion_cierre_sesion: {
+        Args: {
+          p_actor_id: string
+          p_motivo: string
+          p_operador_id: string
+          p_sesion_id: string
+        }
+        Returns: {
+          autorizacion_id: string | null
+          estado: string | null
+          exceso: number | null
+        }[]
+      }
       registrar_motivo_exceso_sesion: {
         Args: {
           p_detalle: string

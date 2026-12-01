@@ -261,6 +261,37 @@ export async function justificarHorasExtraOperadorServicio(
   };
 }
 
+export type JustificacionCierreRegistrada = {
+  autorizacionId: string | null;
+  estado: string | null;
+  exceso: number;
+};
+
+/**
+ * Cierre de lote: prepara la autorización del exceso del día con la hora real
+ * declarada. El operador dueño la deja JUSTIFICADA; un administrador, VIGENTE.
+ * Sin exceso devuelve `autorizacionId = null` y el cierre sigue normal.
+ */
+export async function registrarJustificacionCierreSesionServicio(
+  admin: Admin,
+  entrada: { sesionId: string; operadorId: string; actorId: string; motivo: string },
+): Promise<JustificacionCierreRegistrada> {
+  const { data, error } = await admin.rpc('registrar_justificacion_cierre_sesion', {
+    p_sesion_id: entrada.sesionId,
+    p_operador_id: entrada.operadorId,
+    p_actor_id: entrada.actorId,
+    p_motivo: entrada.motivo,
+  });
+  if (error) lanzarErrorProduccion(error.message);
+
+  const fila = ((data ?? []) as Record<string, unknown>[])[0] ?? {};
+  return {
+    autorizacionId: typeof fila.autorizacion_id === 'string' ? fila.autorizacion_id : null,
+    estado: typeof fila.estado === 'string' ? fila.estado : null,
+    exceso: numero(fila.exceso),
+  };
+}
+
 /** C12: Admin/Management aprueba (VIGENTE) o rechaza (RECHAZADA) una solicitud pendiente. */
 export async function resolverSolicitudHorasExtraServicio(
   admin: Admin,

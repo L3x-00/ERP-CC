@@ -42,6 +42,7 @@ export {
   crearCorridaServicio,
   justificarHorasExtraOperadorServicio,
   pausarSesionesJornadaExcedidaServicio,
+  registrarJustificacionCierreSesionServicio,
   reclamarRecursoLiberadoServicio,
   resolverSolicitudHorasExtraServicio,
   solicitarHorasExtraOperadorServicio,
@@ -49,6 +50,7 @@ export {
 
 export type {
   AutorizacionHorasExtraRegistrada,
+  JustificacionCierreRegistrada,
   ReclamacionRecurso,
   ResultadoCerrarJornada,
   ResultadoEstadoCorrida,

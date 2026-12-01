@@ -8,8 +8,11 @@ import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import {
   ErrorProduccion,
   cerrarSesionTrabajoServicio,
+  fechaHoraLocalTallerAIso,
   limpiarHoraFinSesionServicio,
   mensajeErrorSesion,
+  registrarHoraFinSesionServicio,
+  registrarJustificacionCierreSesionServicio,
   registrarMotivoExcesoSesionServicio,
   type CierreSesionRegistrado,
 } from '@/modulos/produccion/servicios/indice';
@@ -55,6 +58,23 @@ export async function cerrarSesionSupervisorAccion(
     // C31/A12: si el cierre administrativo trae motivo de demora, se guarda
     // con el operador dueño de la sesión antes de cerrar.
     if (analisis.data.motivoExceso && analisis.data.detalleExceso) {
+      // La hora real primero: la autorización del exceso se mide con
+      // `fecha_fin_declarada`, igual que el cierre.
+      if (analisis.data.estadoDestino === 'finalizada' && analisis.data.horaFin) {
+        await registrarHoraFinSesionServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          operadorId: sesion.operador_id,
+          fechaFin: fechaHoraLocalTallerAIso(analisis.data.horaFin),
+        });
+        // El administrador autoriza el exceso del día con VIGENTE; queda
+        // registrado que él lo autorizó aunque la sesión sea del operador.
+        await registrarJustificacionCierreSesionServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          operadorId: sesion.operador_id,
+          actorId: usuario.id,
+          motivo: analisis.data.detalleExceso,
+        });
+      }
       await registrarMotivoExcesoSesionServicio(admin, {
         sesionId: analisis.data.sesionId,
         operadorId: sesion.operador_id,
