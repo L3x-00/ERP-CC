@@ -444,5 +444,17 @@ Verificación ejecutada:
 | E2E `lotes-ciclo-completo` | actualizado al formulario de hora real |
 | Escaneo de mojibake en el diff | solo las menciones didácticas de CUELLOS §1 |
 
-Pendiente por autorización del PO: aplicar la migración en remoto y desplegar en
-Cloudflare. El dato real `LAS09` se corrige con el backfill al aplicar.
+Cierre remoto (2026-12-01, autorizado por el PO):
+
+- PR #388 fusionado en `main` como `27f105a` con el CI de 8 capas en verde.
+- Migración `20261201120000` aplicada en remoto con `supabase db query --linked
+  --file` dentro de una transacción y registrada en
+  `supabase_migrations.schema_migrations`. Huellas `md5(prosrc)` idénticas a
+  local (`registrar_hora_fin_sesion` = `d7061fce…`,
+  `limpiar_hora_fin_sesion` = `aade9f57…`); ACL solo `postgres` y
+  `service_role`.
+- Backfill: `LAS09` pasó de `EN_PROCESO` a `PAUSADA`; quedan 0 corridas por
+  corregir.
+- Despliegue Cloudflare desde `27f105a`: versión `a95e415c-5985-4818-8e84-c2817c318368`,
+  `BUILD_ID` remoto `lbdCMiSK7TjPOL_mxo52R` (idéntico al build local) y
+  `/iniciar-sesion` responde 200.
