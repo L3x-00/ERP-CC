@@ -5,6 +5,7 @@ import type {
 } from '@/modulos/produccion/tipos/espacio-operador';
 import {
   motivoNoAgrupable,
+  motivoSinSugerenciaLote,
   sugerenciasDeAgrupacion,
 } from '@/modulos/produccion/utilidades/agrupacion-corridas';
 
@@ -99,5 +100,73 @@ describe('sugerencias de agrupación de corridas', () => {
     expect(sugerencias[0]!.mensaje).toContain('IT01');
     expect(sugerencias[0]!.mensaje).toContain('IT02');
     expect(sugerencias[0]!.mensaje).toContain('IT03');
+  });
+});
+
+describe('motivoSinSugerenciaLote', () => {
+  it('explica que el otro ítem usa otro calibre cuando no se pueden agrupar', () => {
+    const propio = proceso({ id: 'p1', codigoPieza: 'IT01' });
+    const otro = proceso({
+      id: 'p2',
+      codigoPieza: 'IT02',
+      material: materialDe(MATERIAL, 'LAM-CR-16', 1.9),
+    });
+
+    const motivo = motivoSinSugerenciaLote(propio, [propio, otro]);
+    expect(motivo).toContain('IT02');
+    expect(motivo).toContain('mismo material y calibre');
+    expect(motivo).toContain('LAM-CR-16');
+  });
+
+  it('no inventa un motivo cuando los ítems sí pueden agruparse', () => {
+    const propio = proceso({ id: 'p1', codigoPieza: 'IT01' });
+    const otro = proceso({ id: 'p2', codigoPieza: 'IT02' });
+    expect(motivoSinSugerenciaLote(propio, [propio, otro])).toBeNull();
+  });
+
+  it('no muestra el aviso sin otros ítems del mismo proceso inicial u orden', () => {
+    const propio = proceso({ id: 'p1', codigoPieza: 'IT01' });
+    const otroProceso = proceso({ id: 'p2', codigoPieza: 'IT02', procesoNombre: 'Doblado' });
+    const otraOrden = proceso({ id: 'p3', codigoPieza: 'IT03', ordenId: 'otra' });
+    expect(motivoSinSugerenciaLote(propio, [propio])).toBeNull();
+    expect(motivoSinSugerenciaLote(propio, [propio, otroProceso])).toBeNull();
+    expect(motivoSinSugerenciaLote(propio, [propio, otraOrden])).toBeNull();
+  });
+
+  it('no culpa al calibre cuando la causa real es otra (reclamo, lote o secuencia)', () => {
+    const propio = proceso({ id: 'p1', codigoPieza: 'IT01' });
+    const otro = proceso({ id: 'p2', codigoPieza: 'IT02', material: materialDe(MATERIAL, 'LAM-CR-16', 1.9) });
+    const reclamado = { ...propio, reclamo: { id: 'r' } as never };
+    const enLote = { ...propio, loteId: 'corrida-1', loteCodigo: 'LAS01' };
+    expect(motivoSinSugerenciaLote(reclamado, [reclamado, otro])).toBeNull();
+    expect(motivoSinSugerenciaLote(enLote, [enLote, otro])).toBeNull();
+    expect(motivoSinSugerenciaLote({ ...propio, secuencia: 2 }, [{ ...propio, secuencia: 2 }, otro])).toBeNull();
+  });
+
+  it('no culpa al calibre cuando el compañero ya no es agrupable', () => {
+    const propio = proceso({ id: 'p1', codigoPieza: 'IT01' });
+    const companeroEnLote = proceso({
+      id: 'p2',
+      codigoPieza: 'IT02',
+      material: materialDe(MATERIAL, 'LAM-CR-16', 1.9),
+      loteId: 'corrida-1',
+      loteCodigo: 'LAS01',
+    });
+    expect(motivoSinSugerenciaLote(propio, [propio, companeroEnLote])).toBeNull();
+
+    const companeroSinCalibre = proceso({
+      id: 'p3',
+      codigoPieza: 'IT03',
+      material: materialDe(MATERIAL, 'LAM-CR-16', null),
+    });
+    expect(motivoSinSugerenciaLote(propio, [propio, companeroSinCalibre])).toBeNull();
+  });
+
+  it('explica cuando el propio ítem no tiene material confirmado', () => {
+    const propio = proceso({ id: 'p1', codigoPieza: 'IT01', material: null });
+    const otro = proceso({ id: 'p2', codigoPieza: 'IT02' });
+    const motivo = motivoSinSugerenciaLote(propio, [propio, otro]);
+    expect(motivo).toContain('material');
+    expect(motivo).toContain('Planeación');
   });
 });

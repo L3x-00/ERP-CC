@@ -2396,6 +2396,208 @@ describe('DetalleProcesoOperador — consumo y reprogramación', () => {
     expect(onIniciarSiguiente).toHaveBeenCalledWith('meta-2', '2026-10-28', 'matutino');
   });
 
+  it('no ofrece iniciar el paso siguiente si otro operador ya lo reservó', () => {
+    const onAbrirSiguiente = vi.fn();
+    render(createElement(DetalleProcesoOperador, {
+      proceso: {
+        ...proceso,
+        procesoCompleto: true,
+        puedeIniciar: false,
+        loteId: null,
+        metaProcesoId: 'meta-1',
+        procesosRuteo: [
+          {
+            id: 'meta-1', secuencia: 1, nombre: 'CORTE LASER',
+            metaPiezas: 100, hechoPiezas: 100, completado: true,
+          },
+          {
+            id: 'meta-2', secuencia: 2, nombre: 'DOB',
+            metaPiezas: 100, hechoPiezas: 0, completado: false,
+          },
+        ],
+      },
+      procesoSiguiente: {
+        ...proceso,
+        id: 'proceso-2',
+        metaProcesoId: 'meta-2',
+        procesoNombre: 'DOB',
+        secuencia: 2,
+        procesoCompleto: false,
+        puedeIniciar: false,
+        sesionActiva: null,
+        reclamo: { id: 'reclamo-2' } as never,
+        reclamadoPorMi: false,
+        nombreReclamante: 'alex',
+        motivoNoInicia: 'Otro operador tiene el proceso',
+      },
+      onAbrirSiguiente,
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      onIniciarSiguiente: vi.fn(),
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.queryByTestId('iniciar-siguiente-proceso-detalle')).toBeNull();
+    const aviso = screen.getByTestId('siguiente-proceso-no-inicia');
+    expect(aviso.textContent).toContain('alex');
+    expect(aviso.textContent).toContain('libere');
+    const verProceso = screen.getByTestId('abrir-siguiente-proceso-detalle');
+    fireEvent.click(verProceso);
+    expect(onAbrirSiguiente).toHaveBeenCalledTimes(1);
+  });
+
+  it('mantiene el botón de inicio cuando el paso siguiente sí puede iniciarse', () => {
+    render(createElement(DetalleProcesoOperador, {
+      proceso: {
+        ...proceso,
+        procesoCompleto: true,
+        puedeIniciar: false,
+        loteId: null,
+        procesosRuteo: [
+          {
+            id: 'meta-1', secuencia: 1, nombre: 'CORTE LASER',
+            metaPiezas: 100, hechoPiezas: 100, completado: true,
+          },
+          {
+            id: 'meta-2', secuencia: 2, nombre: 'DOB',
+            metaPiezas: 100, hechoPiezas: 0, completado: false,
+          },
+        ],
+      },
+      procesoSiguiente: {
+        ...proceso,
+        id: 'proceso-2',
+        metaProcesoId: 'meta-2',
+        procesoNombre: 'DOB',
+        secuencia: 2,
+        procesoCompleto: false,
+        puedeIniciar: true,
+        sesionActiva: null,
+        reclamo: null,
+      },
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      onIniciarSiguiente: vi.fn(),
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.queryByTestId('siguiente-proceso-no-inicia')).toBeNull();
+    expect(screen.getByTestId('iniciar-siguiente-proceso-detalle')).not.toBeNull();
+  });
+
+  it('explica por qué el ítem no puede agruparse en un lote', () => {
+    render(createElement(DetalleProcesoOperador, {
+      proceso: { ...proceso, procesoCompleto: false, puedeIniciar: true },
+      motivoSinLote: 'No se puede crear un lote: el otro ítem usa otro calibre.',
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.getByTestId('motivo-sin-lote').textContent).toContain('otro calibre');
+    expect(screen.queryByTestId('crear-lote-detalle-clave')).toBeNull();
+  });
+
+  it('avisa cuando el paso siguiente tiene el equipo ocupado por otro proceso', () => {
+    render(createElement(DetalleProcesoOperador, {
+      proceso: {
+        ...proceso,
+        procesoCompleto: true,
+        puedeIniciar: false,
+        loteId: null,
+        procesosRuteo: [
+          {
+            id: 'meta-1', secuencia: 1, nombre: 'CORTE LASER',
+            metaPiezas: 100, hechoPiezas: 100, completado: true,
+          },
+          {
+            id: 'meta-2', secuencia: 2, nombre: 'DOB',
+            metaPiezas: 100, hechoPiezas: 0, completado: false,
+          },
+        ],
+      },
+      procesoSiguiente: {
+        ...proceso,
+        id: 'proceso-2',
+        metaProcesoId: 'meta-2',
+        procesoNombre: 'DOB',
+        secuencia: 2,
+        procesoCompleto: false,
+        puedeIniciar: true,
+        sesionActiva: null,
+        reclamo: null,
+        equipoOcupadoPor: 'DOB-01 está ocupado por la orden OP-009. Pide que lo liberen.',
+      },
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      onIniciarSiguiente: vi.fn(),
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.queryByTestId('iniciar-siguiente-proceso-detalle')).toBeNull();
+    expect(screen.getByTestId('siguiente-proceso-no-inicia').textContent).toContain('DOB-01');
+  });
+
   it('no ofrece iniciar dos veces aunque el servicio marque podeIniciar en una operación concluida', () => {
     render(createElement(DetalleProcesoOperador, {
       proceso: {
