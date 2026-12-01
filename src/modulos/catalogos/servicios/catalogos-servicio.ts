@@ -32,8 +32,24 @@ import type {
   ListarVersionesInput,
 } from '@/modulos/catalogos/validaciones/indice';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
+import { claveCatalogo, conCacheKV, invalidarCatalogosEnCache } from '@/compartido/cache/kv-cache';
 
 export type ClienteCatalogos = SupabaseClient<Database>;
+
+/*
+ * Caché de catálogos (ronda 2, punto D).
+ *
+ * Los `listar*` se sirven desde Cloudflare KV durante 5 min. Son datos globales
+ * del negocio: no dependen del usuario ni de sus permisos, por eso se comparten
+ * entre peticiones. La autorización sigue resolviéndose en cada petición con
+ * `can()` y RLS.
+ *
+ * Condición de uso: el caché solo es válido si el cliente inyectado es el de
+ * servicio (`crearClienteSupabaseAdmin`). Un cliente con RLS de usuario
+ * devolvería un subconjunto de filas que no se puede compartir; hoy todos los
+ * llamadores pasan el cliente admin. Si aparece uno con sesión, debe leer sin
+ * caché.
+ */
 
 export interface DatosCatalogosBaseServicio {
   materiales: MaterialCatalogo[];
@@ -50,6 +66,15 @@ export async function listarMateriales(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<MaterialCatalogo[]> {
+  return conCacheKV(claveCatalogo('materiales', soloActivos ? 'activos' : 'todos'), () =>
+    cargarMateriales(cliente, soloActivos),
+  );
+}
+
+async function cargarMateriales(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+  soloActivos = false,
+): Promise<MaterialCatalogo[]> {
   let consulta = cliente.from('catalogo_materiales').select('id, codigo, nombre, activo, orden, ancho_mm, largo_mm, metadata, creado_en, actualizado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
@@ -60,6 +85,15 @@ export async function listarMateriales(
 }
 
 export async function listarEspesores(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+  soloActivos = false,
+): Promise<EspesorCatalogo[]> {
+  return conCacheKV(claveCatalogo('espesores', soloActivos ? 'activos' : 'todos'), () =>
+    cargarEspesores(cliente, soloActivos),
+  );
+}
+
+async function cargarEspesores(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<EspesorCatalogo[]> {
@@ -77,6 +111,15 @@ export async function listarProcesos(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<ProcesoCatalogo[]> {
+  return conCacheKV(claveCatalogo('procesos', soloActivos ? 'activos' : 'todos'), () =>
+    cargarProcesos(cliente, soloActivos),
+  );
+}
+
+async function cargarProcesos(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+  soloActivos = false,
+): Promise<ProcesoCatalogo[]> {
   let consulta = cliente.from('catalogo_procesos').select('id, codigo, nombre, prefijo_corrida, grupo_planeado_id, grupo_equipo_id, area_trabajo_codigo, requiere_archivo_tecnico, requiere_primera_pieza, intervalo_inspeccion_lote, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
@@ -87,6 +130,15 @@ export async function listarProcesos(
 }
 
 export async function listarGruposEquipo(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+  soloActivos = false,
+): Promise<GrupoEquipoCatalogo[]> {
+  return conCacheKV(claveCatalogo('grupos-equipo', soloActivos ? 'activos' : 'todos'), () =>
+    cargarGruposEquipo(cliente, soloActivos),
+  );
+}
+
+async function cargarGruposEquipo(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<GrupoEquipoCatalogo[]> {
@@ -103,6 +155,15 @@ export async function listarGruposPlaneados(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<GrupoPlaneadoCatalogo[]> {
+  return conCacheKV(claveCatalogo('grupos-planeados', soloActivos ? 'activos' : 'todos'), () =>
+    cargarGruposPlaneados(cliente, soloActivos),
+  );
+}
+
+async function cargarGruposPlaneados(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+  soloActivos = false,
+): Promise<GrupoPlaneadoCatalogo[]> {
   let consulta = cliente.from('grupos_planeados').select('id, codigo, nombre, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
@@ -113,6 +174,15 @@ export async function listarGruposPlaneados(
 }
 
 export async function listarProximasAcciones(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+  soloActivos = false,
+): Promise<ProximaAccionCatalogo[]> {
+  return conCacheKV(claveCatalogo('proximas-acciones', soloActivos ? 'activos' : 'todos'), () =>
+    cargarProximasAcciones(cliente, soloActivos),
+  );
+}
+
+async function cargarProximasAcciones(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<ProximaAccionCatalogo[]> {
@@ -129,6 +199,15 @@ export async function listarCanales(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
   soloActivos = false,
 ): Promise<CanalCatalogo[]> {
+  return conCacheKV(claveCatalogo('canales', soloActivos ? 'activos' : 'todos'), () =>
+    cargarCanales(cliente, soloActivos),
+  );
+}
+
+async function cargarCanales(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+  soloActivos = false,
+): Promise<CanalCatalogo[]> {
   let consulta = cliente.from('catalogo_canales').select('id, codigo, nombre, es_otro, activo, orden, creado_en');
   if (soloActivos) consulta = consulta.eq('activo', true);
   const { data, error } = await consulta
@@ -140,6 +219,14 @@ export async function listarCanales(
 
 /** Catálogo de taller de solo lectura para enlazar procesos (B1.5). */
 export async function listarAreasTrabajoOpciones(
+  cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
+): Promise<AreaTrabajoOpcion[]> {
+  return conCacheKV(claveCatalogo('areas-trabajo', 'todos'), () =>
+    cargarAreasTrabajoOpciones(cliente),
+  );
+}
+
+async function cargarAreasTrabajoOpciones(
   cliente: ClienteCatalogos = crearClienteSupabaseAdmin(),
 ): Promise<AreaTrabajoOpcion[]> {
   const { data, error } = await cliente
@@ -215,6 +302,7 @@ export async function guardarMaterialServicio(
     : cliente.from('catalogo_materiales').insert(payload).select('id, codigo, nombre, activo, orden, ancho_mm, largo_mm, metadata, creado_en, actualizado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
+  await invalidarCatalogosEnCache('guardar-material');
   return filaAMaterial(data);
 }
 
@@ -234,6 +322,7 @@ export async function guardarEspesorServicio(
     : cliente.from('catalogo_espesores').insert(payload).select('id, material_id, etiqueta, espesor_mm, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
+  await invalidarCatalogosEnCache('guardar-espesor');
   return filaAEspesor(data);
 }
 
@@ -259,6 +348,7 @@ export async function guardarProcesoServicio(
     : cliente.from('catalogo_procesos').insert(payload).select('id, codigo, nombre, prefijo_corrida, grupo_planeado_id, grupo_equipo_id, area_trabajo_codigo, requiere_archivo_tecnico, requiere_primera_pieza, intervalo_inspeccion_lote, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
+  await invalidarCatalogosEnCache('guardar-proceso');
   return filaAProceso(data);
 }
 
@@ -280,6 +370,7 @@ export async function guardarGrupoEquipoServicio(
     : cliente.from('grupos_equipo').insert(payload).select('id, codigo, nombre, activo, orden, creado_en, tarifa_hora, tarifa_moneda, estacion_tarifa').single();
   const { data, error } = await consulta;
   if (error) throw error;
+  await invalidarCatalogosEnCache('guardar-grupo-equipo');
   return filaAGrupoEquipo(data);
 }
 
@@ -298,6 +389,7 @@ export async function guardarGrupoPlaneadoServicio(
     : cliente.from('grupos_planeados').insert(payload).select('id, codigo, nombre, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
+  await invalidarCatalogosEnCache('guardar-grupo-planeado');
   return filaAGrupoPlaneado(data);
 }
 
@@ -317,6 +409,7 @@ export async function guardarProximaAccionServicio(
     : cliente.from('catalogo_proximas_acciones').insert(payload).select('id, codigo, nombre, es_otro, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
+  await invalidarCatalogosEnCache('guardar-proxima-accion');
   return filaAProximaAccion(data);
 }
 
@@ -340,6 +433,7 @@ export async function guardarCanalServicio(
     : cliente.from('catalogo_canales').insert(payload).select('id, codigo, nombre, es_otro, activo, orden, creado_en').single();
   const { data, error } = await consulta;
   if (error) throw error;
+  await invalidarCatalogosEnCache('guardar-canal');
   return filaACanal(data);
 }
 
@@ -439,7 +533,9 @@ export async function alternarActivoServicio(
     }
   };
 
-  return actualizar(entrada.entidad, entrada.id, entrada.activo);
+  const resultado = await actualizar(entrada.entidad, entrada.id, entrada.activo);
+  await invalidarCatalogosEnCache(`alternar-${entrada.entidad}`);
+  return resultado;
 }
 
 /** Historial descendente de un registro; la UI muestra snapshots y actor. */
