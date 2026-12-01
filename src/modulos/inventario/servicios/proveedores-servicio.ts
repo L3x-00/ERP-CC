@@ -61,7 +61,7 @@ export async function obtenerProveedorPorIdServicio(
 ): Promise<Proveedor | null> {
   const { data, error } = await cliente
     .from('proveedores')
-    .select('*')
+    .select('id, nombre_comercial, razon_social, rfc, contacto_nombre, correo, telefono, direccion, creado_en, actualizado_en')
     .eq('id', id)
     .maybeSingle();
 
@@ -87,7 +87,9 @@ export async function crearProveedorServicio(
       telefono: datos.telefono,
       direccion: datos.direccion ?? null,
     })
-    .select('*')
+    .select(
+      'id, nombre_comercial, razon_social, rfc, contacto_nombre, correo, telefono, direccion, creado_en, actualizado_en',
+    )
     .single();
 
   if (error) {
@@ -118,7 +120,7 @@ export async function actualizarProveedorServicio(
     .from('proveedores')
     .update(parche)
     .eq('id', id)
-    .select('*')
+    .select('id, nombre_comercial, razon_social, rfc, contacto_nombre, correo, telefono, direccion, creado_en, actualizado_en')
     .single();
 
   if (error) {

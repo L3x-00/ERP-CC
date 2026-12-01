@@ -47,7 +47,7 @@ export async function cerrarSesionAccion(): Promise<never> {
       const admin = crearClienteSupabaseAdmin();
       const { data: fila } = await admin
         .from('usuarios')
-        .select('*')
+        .select('id, email, nombre_completo, rol, pin_operador, pin_cambiado_en, activo, ultimo_login_at, creado_en, actualizado_en')
         .eq('id', sesionOperador.usuarioId)
         .single();
 

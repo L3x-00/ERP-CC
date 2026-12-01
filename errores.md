@@ -173,10 +173,16 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | --- | --- | --- |
 | El layout privado hacía un `select('*')` sobre `configuracion_sistema` en cada render para decidir si mostraba el recordatorio del TC diario: ≈1.5 KB y cinco JSONB validados para usar dos columnas | `obtenerEstadoTipoCambioDiario()` compartía `obtenerConfiguracionGeneral()`, cuyo contrato es la configuración entera | La lectura del encabezado proyecta solo `tipo_cambio_usd` y `tipo_cambio_actualizado_en`, se cachea por petición con una función de cero argumentos y normaliza con la misma función que la configuración completa (`tipoCambioDiarioDesdeFila`) para no divergir. Prueba: el cliente falso de `tests/unitarias/configuracion-tipo-cambio-cliente.test.ts` falla si se vuelve a pedir `*` (CUELLOS §95) |
 
+## 29. Proyectar columnas con `select('*')`: el ahorro se pierde si el mapper lee fuera de la proyección
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| DB-06 buscaba bajar el payload de las lecturas del tablero, pero `tsc` falló en cascada: primero en los mappers, luego en los tests y al final en un servicio que leía columnas que la proyección no traía | La fila se consume en dos niveles: el mapper `filaA*` y el servicio que la usa directamente (`es_externo`, `proveedor_externo`). Proyectar solo lo que lee el mapper deja columnas fuera y el error aparece en compilación, no en producción | Antes de recortar un `select('*')`, listar todos los accesos `fila.<columna>` del servicio. Declarar la proyección junto al mapper (`COLUMNAS_*`) y tipar la fila como `Pick<Tables<'tabla'>, ...>`; ajustar los fixtures de los tests de mappers a esa forma. Un test estático que prohíbe `.select('*')` en los servicios calientes evita la recaída (CUELLOS §99) |
+
+
 ## 30. El tema claro/oscuro nunca se aplicaba: `__name is not defined` en el HTML
 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | En producción el `<html>` no recibía `light` ni `dark`, el tema se quedaba en el valor del servidor y la elección no sobrevivía a una recarga. En consola: `ReferenceError: __name is not defined`. El resto de la página funcionaba | `next-themes` serializa su script de arranque con `Function.prototype.toString()` (campo `dangerouslySetInnerHTML`). El minificador de Turbopack usa `keepNames` e inyecta `__name(fn, "fn")` —un ayudante que existe en el bundle pero **no** dentro del string— y esa llamada quedaba **fuera** del `try`, matando el script antes de aplicar la clase | Un script inline que se construye por stringificación no puede depender de ayudantes del empaquetador. El script de tema se inyecta como **texto literal** (ES5, sin flechas ni `let/const`) desde `src/compartido/componentes/tema/tema.ts` y el proveedor de React solo sincroniza estado y `localStorage`. Prueba doble: unitaria que prohíbe `next-themes` en `src` y verificador de build que falla si cualquier HTML generado contiene `__name(` | |
 
- df84978 (fix(tema): inyectar el tema como texto literal y evitar __name (T1))

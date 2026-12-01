@@ -289,7 +289,7 @@ export async function obtenerPagosCuentaServicio(
 ): Promise<PagoAR[]> {
   const { data, error } = await cliente
     .from('pagos_ar')
-    .select('*')
+    .select('id, ar_id, folio_recibo, solicitud_id, monto_pagado, moneda_pago, tipo_cambio_pago, monto_aplicado_ar, monto_sobrepago_ar, metodo_pago, referencia_bancaria, cuenta_bancaria_id, notas, creado_por, creado_en')
     .eq('ar_id', arId)
     .order('creado_en', { ascending: false });
   if (error) throw new ErrorCobranza('desconocido', error.message);
@@ -302,7 +302,7 @@ export async function obtenerMovimientosSaldoFavorServicio(
 ): Promise<MovimientoSaldoFavor[]> {
   const { data, error } = await cliente
     .from('movimientos_saldo_favor')
-    .select('*')
+    .select('id, cliente_id, ar_id_origen, pago_ar_id, monto, moneda, tipo, descripcion, creado_por, creado_en')
     .eq('cliente_id', clienteId)
     .order('creado_en', { ascending: false });
   if (error) throw new ErrorCobranza('desconocido', error.message);

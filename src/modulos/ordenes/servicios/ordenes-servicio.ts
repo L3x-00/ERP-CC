@@ -3,6 +3,7 @@ import type { Json, Database } from '@/compartido/tipos/supabase';
 import { dividirEnLotes } from '@/modulos/ordenes/utilidades/lotes';
 import {
   COLUMNAS_ORDEN_OPERATIVA,
+  COLUMNAS_PARTIDA_OPERATIVA,
   ESTADOS_ORDEN_PRODUCCION,
   filaAOrdenOperativa,
   filaAPartida,
@@ -463,7 +464,7 @@ export async function obtenerOrdenConPartidasServicio(
 
   const { data: filasPartidas, error: errorPartidas } = await cliente
     .from('partidas_orden_produccion')
-    .select('*')
+    .select(COLUMNAS_PARTIDA_OPERATIVA)
     .eq('orden_id', ordenId)
     .order('creado_en', { ascending: true });
 
@@ -561,7 +562,7 @@ export async function obtenerOrdenesConPartidasDePisoServicio(
 ): Promise<OrdenConPartidas[]> {
   let consulta = admin
     .from('partidas_orden_produccion')
-    .select('*')
+    .select(COLUMNAS_PARTIDA_OPERATIVA)
     .order('creado_en', { ascending: true });
   if (operadorId !== null) {
     consulta = consulta.eq('operador_asignado_id', operadorId);
@@ -628,7 +629,9 @@ export async function obtenerConsumosPartidasServicio(
 
   const { data, error } = await cliente
     .from('registros_consumo_material')
-    .select('*')
+    .select(
+      'id, partida_id, catalogo_material_id, material_id, cantidad_usada, cantidad_scrap, costo_unitario_momento, creado_en',
+    )
     .in('partida_id', idsUnicos)
     .order('partida_id', { ascending: true })
     .order('creado_en', { ascending: true });

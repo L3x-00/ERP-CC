@@ -38,7 +38,22 @@ export const ETIQUETAS_URGENCIA: Record<UrgenciaProceso, string> = {
   normal: 'Normal',
 };
 
-export type FilaReclamoProcesoOperador = Tables<'reclamos_proceso_operador'>;
+export type FilaReclamoProcesoOperador = Pick<
+  Tables<'reclamos_proceso_operador'>,
+  | 'id'
+  | 'orden_id'
+  | 'partida_id'
+  | 'meta_proceso_id'
+  | 'programacion_id'
+  | 'reasignacion_correlation_id'
+  | 'operador_id'
+  | 'fecha'
+  | 'turno'
+  | 'horas_estimadas'
+  | 'estado'
+  | 'creado_en'
+  | 'actualizado_en'
+>;
 
 export interface ReclamoProcesoOperador {
   id: string;

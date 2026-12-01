@@ -26,7 +26,7 @@ export async function obtenerColaCompras(
   const [comprasResp, proveedoresResp, ordenesResp, materialesResp, costosResp] = await Promise.all([
     cliente
       .from('compras')
-      .select('*')
+      .select('id, folio_sii, proveedor_id, orden_id, estado, monto_subtotal, monto_iva, monto_total, moneda, tipo_cambio, saldo_pendiente, fecha_compra, fecha_vencimiento, notas, motivo_cancelacion, actualizado_en, recibida_en, rubro_costo, concepto, material_id, cantidad, unidad, costo_unitario, creado_en, cancelada_en, creado_por')
       .order('creado_en', { ascending: false })
       .limit(limite),
     cliente

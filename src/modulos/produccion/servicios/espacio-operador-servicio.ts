@@ -4,14 +4,22 @@ import type { Database, Tables } from '@/compartido/tipos/supabase';
 import { listarArchivosFichaOrden } from '@/modulos/ordenes/servicios/archivos-ficha-servicio';
 import { pausarSesionesJornadaExcedidaServicio } from '@/modulos/produccion/servicios/corridas-servicio';
 import { esSnapshotOrdenSii } from '@/modulos/ordenes/tipos/orden-sii';
-import { COLUMNAS_ORDEN_OPERATIVA, filaAOrdenOperativa, filaAPartida } from '@/modulos/ordenes/tipos/ordenes';
+import {
+  COLUMNAS_ORDEN_OPERATIVA,
+  COLUMNAS_PARTIDA_OPERATIVA,
+  filaAOrdenOperativa,
+  filaAPartida,
+  type FilaPartidaOperativa,
+} from '@/modulos/ordenes/tipos/ordenes';
 import {
   COLUMNAS_SESION_TRABAJO_OPERATIVA,
   filaASesionTrabajo,
   type SesionTrabajo,
 } from '@/modulos/produccion/tipos/produccion';
 import {
+  COLUMNAS_PROGRAMACION_AREA,
   filaAProgramacionArea,
+  type FilaProgramacionArea,
   type ProgramacionArea,
 } from '@/modulos/planeacion/tipos/indice';
 import {
@@ -53,8 +61,10 @@ import { obtenerCorridasConPrimeraPiezaPendiente } from '@/modulos/produccion/se
 import type { LoteTablero } from '@/modulos/produccion/tipos/corridas';
 
 type Admin = SupabaseClient<Database>;
-type FilaPartida = Tables<'partidas_orden_produccion'>;
-type FilaMeta = Tables<'metas_proceso_partida'>;
+type FilaMeta = Pick<
+  Tables<'metas_proceso_partida'>,
+  'id' | 'partida_id' | 'secuencia' | 'nombre' | 'meta_piezas'
+>;
 type FilaRecursoResumen = { id: string; codigo: string; nombre: string };
 
 export interface DatosEspacioOperador {
@@ -84,7 +94,7 @@ function fechaIsoLocal(ahora: Date = new Date()): string {
 
 /** Horas de una operación: programación vigente o reparto del tiempo estimado. */
 export function estimarHorasProceso(
-  partida: Pick<FilaPartida, 'tiempo_estimado_minutos'>,
+  partida: Pick<FilaPartidaOperativa, 'tiempo_estimado_minutos'>,
   programacion: Pick<ProgramacionArea, 'horasEstimadas'> | null,
   totalMetas: number,
   tieneMeta: boolean,
@@ -468,7 +478,12 @@ export async function obtenerEspacioOperadorServicio(
       .neq('estado', 'cancelada')
       .is('archivada_en', null)
       .order('fecha_compromiso'),
-    cliente.from('reclamos_proceso_operador').select('*').eq('estado', 'activo'),
+    cliente
+      .from('reclamos_proceso_operador')
+      .select(
+        'id, orden_id, partida_id, meta_proceso_id, programacion_id, reasignacion_correlation_id, operador_id, fecha, turno, horas_estimadas, estado, creado_en, actualizado_en',
+      )
+      .eq('estado', 'activo'),
     cliente
       .from('areas_trabajo_config')
       .select('codigo, nombre, padre_codigo, area_planeacion, color_hex')
@@ -495,10 +510,10 @@ export async function obtenerEspacioOperadorServicio(
 
   // Solo se cargan partidas, metas y programaciones de las órdenes vigentes:
   // las tablas históricas crecen con cada ciclo y no deben entrar al tablero.
-  const filasPartidas = await obtenerFilasEnLotes<FilaPartida>(ordenIds, async (lote) => {
+  const filasPartidas = await obtenerFilasEnLotes<FilaPartidaOperativa>(ordenIds, async (lote) => {
     const { data, error: errorLote } = await cliente
       .from('partidas_orden_produccion')
-      .select('*')
+      .select(COLUMNAS_PARTIDA_OPERATIVA)
       .in('orden_id', lote)
       .order('creado_en');
     return { data, error: errorLote };
@@ -509,15 +524,15 @@ export async function obtenerEspacioOperadorServicio(
     obtenerFilasEnLotes<FilaMeta>(partidaIds, async (lote) => {
       const { data, error: errorLote } = await cliente
         .from('metas_proceso_partida')
-        .select('*')
+        .select('id, partida_id, secuencia, nombre, meta_piezas')
         .in('partida_id', lote)
         .order('secuencia');
       return { data, error: errorLote };
     }),
-    obtenerFilasEnLotes<Tables<'programacion_areas'>>(partidaIds, async (lote) => {
+    obtenerFilasEnLotes<FilaProgramacionArea>(partidaIds, async (lote) => {
       const { data, error: errorLote } = await cliente
         .from('programacion_areas')
-        .select('*')
+        .select(COLUMNAS_PROGRAMACION_AREA)
         .in('partida_id', lote)
         .neq('estado_planeacion', 'cancelada')
         .order('secuencia');

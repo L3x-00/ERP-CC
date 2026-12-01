@@ -57,7 +57,7 @@ export function EstadoCuentaClienteBoton({
           .maybeSingle(),
         cliente
           .from('cuentas_por_cobrar')
-          .select('*')
+          .select('id, referencia_interna, orden_id, cliente_id, folio_factura_remision, monto_total, saldo_pendiente, moneda, tipo_cambio_origen, estado, fecha_emision, fecha_vencimiento, cobrable_desde, abono_heredado, creado_en, actualizado_en')
           .eq('cliente_id', clienteId)
           .order('fecha_vencimiento', { ascending: true }),
         cliente

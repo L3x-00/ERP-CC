@@ -2,12 +2,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/compartido/tipos/supabase';
 import {
   COLUMNAS_ORDEN_OPERATIVA,
+  COLUMNAS_PARTIDA_OPERATIVA,
   filaAOrdenOperativa,
   filaAPartida,
   type OrdenOperativa,
   type Partida,
 } from '@/modulos/ordenes/tipos/ordenes';
 import {
+  COLUMNAS_PROGRAMACION_AREA,
   COLUMNAS_RECURSO_PLANEACION_OPERATIVO,
   filaAProgramacionArea,
   filaARecursoPlaneacion,
@@ -227,14 +229,14 @@ export async function obtenerDatosTableroProduccionServicio(
     return consulta.order('fecha_compromiso');
   })();
   const consultaPartidas = (() => {
-    let consulta = cliente.from('partidas_orden_produccion').select('*');
+    let consulta = cliente.from('partidas_orden_produccion').select(COLUMNAS_PARTIDA_OPERATIVA);
     if (filtros.ordenId) consulta = consulta.eq('orden_id', filtros.ordenId);
     return consulta.order('creado_en');
   })();
   const consultaProgramaciones = (() => {
     let consulta = cliente
       .from('programacion_areas')
-      .select('*')
+      .select(COLUMNAS_PROGRAMACION_AREA)
       .neq('estado_planeacion', 'cancelada');
     if (filtros.ordenId) consulta = consulta.eq('orden_id', filtros.ordenId);
     return consulta.order('secuencia');
@@ -242,7 +244,7 @@ export async function obtenerDatosTableroProduccionServicio(
   const consultaNotas = (() => {
     let consulta = cliente
       .from('notas_entrega')
-      .select('*')
+      .select('id, orden_id, folio, folio_sii, recibido_por, firma_cliente_url, es_parcial, creado_por, creado_en, estado')
       .order('creado_en', { ascending: false });
     if (filtros.ordenId) consulta = consulta.eq('orden_id', filtros.ordenId);
     return consulta;
@@ -254,13 +256,19 @@ export async function obtenerDatosTableroProduccionServicio(
     consultaProgramaciones,
     obtenerTodasLasSesiones(cliente, filtros.ordenId),
     consultaNotas,
-    cliente.from('partidas_nota_entrega').select('*'),
+    cliente
+      .from('partidas_nota_entrega')
+      .select('id, nota_entrega_id, partida_id, cantidad_entregada, cantidad_solicitada'),
     cliente
       .from('recursos_planeacion')
       .select(COLUMNAS_RECURSO_PLANEACION_OPERATIVO)
       .eq('activo', true)
       .order('codigo'),
-    cliente.from('metas_proceso_partida').select('*').order('partida_id').order('secuencia'),
+    cliente
+      .from('metas_proceso_partida')
+      .select('id, partida_id, secuencia, nombre, meta_piezas')
+      .order('partida_id')
+      .order('secuencia'),
     obtenerAvancesProceso(cliente),
   ]);
 

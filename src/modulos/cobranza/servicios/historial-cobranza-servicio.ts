@@ -222,7 +222,7 @@ export async function obtenerReciboPagoServicio(
 ): Promise<ReciboPagoPersistido> {
   const { data: filaPago, error: errorPago } = await cliente
     .from('pagos_ar')
-    .select('*')
+    .select('id, ar_id, folio_recibo, solicitud_id, monto_pagado, moneda_pago, tipo_cambio_pago, monto_aplicado_ar, monto_sobrepago_ar, metodo_pago, referencia_bancaria, cuenta_bancaria_id, notas, creado_por, creado_en')
     .eq('id', entrada.pagoId)
     .maybeSingle();
   if (errorPago) throw new ErrorCobranza('desconocido', errorPago.message);

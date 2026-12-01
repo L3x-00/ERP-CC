@@ -127,7 +127,7 @@ export async function obtenerFichaOrdenServicio(
       .order('creado_en', { ascending: false }),
     cliente
       .from('orden_eventos_cambio')
-      .select('*')
+      .select('id, orden_id, tipo, motivo, actor_id, detalle, creado_en')
       .eq('orden_id', ordenId)
       .order('creado_en', { ascending: false })
       .limit(50),

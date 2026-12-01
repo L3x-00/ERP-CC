@@ -59,7 +59,7 @@ export async function obtenerColaFacturas(
 ): Promise<ColaFacturas> {
   const { data: filas, error } = await cliente
     .from('facturas')
-    .select('*')
+    .select('id, estado, cliente_id, orden_id, entrega_id, cuenta_id, subtotal, iva, total, folio_fiscal, rfc_receptor, uuid_fiscal, emitida_en, cancelada_en, motivo_cancelacion, fecha_vencimiento, creado_por, creado_en, actualizado_en')
     .order('creado_en', { ascending: false })
     .limit(limite);
   if (error) {
@@ -224,7 +224,7 @@ export async function prepararFacturaEntrega(
       : Promise.resolve({ data: null }),
     cliente
       .from('facturas')
-      .select('*')
+      .select('id, estado, cliente_id, orden_id, entrega_id, cuenta_id, subtotal, iva, total, folio_fiscal, rfc_receptor, uuid_fiscal, emitida_en, cancelada_en, motivo_cancelacion, fecha_vencimiento, creado_por, creado_en, actualizado_en')
       .eq('entrega_id', entregaId)
       .neq('estado', 'CANCELADA')
       .maybeSingle(),

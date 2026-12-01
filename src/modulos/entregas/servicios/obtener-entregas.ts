@@ -20,7 +20,7 @@ export async function obtenerEntregasDeOrden(
 ): Promise<EntregaConRenglones[]> {
   const { data: notas, error } = await cliente
     .from('notas_entrega')
-    .select('*')
+    .select('id, folio, folio_sii, orden_id, es_parcial, recibido_por, recibido_por_id, entregado_por_id, solicitud_id, firma_cliente_url, fecha_entrega, creado_por, creado_en, actualizado_en, estado, motivo_anulacion, anulacion_solicitud_id, anulada_en, anulada_por, nota_sustituta_id')
     .eq('orden_id', ordenId)
     .order('creado_en', { ascending: false });
   if (error) {
@@ -31,7 +31,7 @@ export async function obtenerEntregasDeOrden(
 
   const { data: renglones } = await cliente
     .from('partidas_nota_entrega')
-    .select('*')
+    .select('id, nota_entrega_id, partida_id, codigo_item, cantidad_solicitada, cantidad_entregada')
     .in(
       'nota_entrega_id',
       entregas.map((entrega) => entrega.id),
@@ -177,7 +177,7 @@ export async function obtenerColaEntregas(
 ): Promise<EntregaCola[]> {
   const { data: notas, error } = await cliente
     .from('notas_entrega')
-    .select('*')
+    .select('id, folio, folio_sii, orden_id, es_parcial, recibido_por, recibido_por_id, entregado_por_id, solicitud_id, firma_cliente_url, fecha_entrega, creado_por, creado_en, actualizado_en, estado, motivo_anulacion, anulacion_solicitud_id, anulada_en, anulada_por, nota_sustituta_id')
     .order('creado_en', { ascending: false })
     .limit(limite);
   if (error) {
@@ -194,7 +194,7 @@ export async function obtenerColaEntregas(
       .in('id', ordenIds),
     cliente
       .from('partidas_nota_entrega')
-      .select('*')
+      .select('id, nota_entrega_id, partida_id, codigo_item, cantidad_solicitada, cantidad_entregada')
       .in(
         'nota_entrega_id',
         entregas.map((entrega) => entrega.id),
@@ -355,7 +355,7 @@ export async function obtenerDetalleEntrega(
 ): Promise<DetalleEntrega | null> {
   const { data: nota, error } = await cliente
     .from('notas_entrega')
-    .select('*')
+    .select('id, folio, folio_sii, orden_id, es_parcial, recibido_por, recibido_por_id, entregado_por_id, solicitud_id, firma_cliente_url, fecha_entrega, creado_por, creado_en, actualizado_en, estado, motivo_anulacion, anulacion_solicitud_id, anulada_en, anulada_por, nota_sustituta_id')
     .eq('id', notaId)
     .maybeSingle();
   if (error) {
@@ -367,7 +367,7 @@ export async function obtenerDetalleEntrega(
   const [{ data: renglones }, { data: orden }, { data: partidasOrden }] = await Promise.all([
     cliente
       .from('partidas_nota_entrega')
-      .select('*')
+      .select('id, nota_entrega_id, partida_id, codigo_item, cantidad_solicitada, cantidad_entregada')
       .eq('nota_entrega_id', notaId),
     cliente
       .from('ordenes_produccion')
