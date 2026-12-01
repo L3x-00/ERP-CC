@@ -2,8 +2,10 @@
 import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
 import { DialogoCierreLote } from '@/modulos/produccion/componentes/dialogo-cierre-lote';
 import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
+import { ahoraHoraInputNegocio } from '@/modulos/produccion/utilidades/horas-extra';
 
 const mocks = vi.hoisted(() => ({
   cerrarSesion: vi.fn(),
@@ -20,6 +22,7 @@ vi.mock('@/modulos/produccion/acciones/registrar-inspeccion', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 const HACE_UNA_HORA = new Date(Date.now() - 60 * 60_000).toISOString();
@@ -89,11 +92,22 @@ const LOTE: LoteTablero = {
   ],
 };
 
-function renderizar(): { onCerrado: ReturnType<typeof vi.fn>; onCerrar: ReturnType<typeof vi.fn> } {
+function renderizar(lote: LoteTablero = LOTE): {
+  onCerrado: ReturnType<typeof vi.fn>;
+  onCerrar: ReturnType<typeof vi.fn>;
+} {
   const onCerrado = vi.fn();
   const onCerrar = vi.fn();
-  render(createElement(DialogoCierreLote, { lote: LOTE, onCerrar, onCerrado }));
+  render(createElement(DialogoCierreLote, { lote, onCerrar, onCerrado }));
   return { onCerrado, onCerrar };
+}
+
+/** Fija el inicio de la sesión relativo al reloj (real o simulado) del test. */
+function loteConInicio(fechaInicio: Date): LoteTablero {
+  return {
+    ...LOTE,
+    sesion: { ...LOTE.sesion!, fechaInicio: fechaInicio.toISOString() },
+  };
 }
 
 describe('DialogoCierreLote', () => {
@@ -118,8 +132,13 @@ describe('DialogoCierreLote', () => {
   });
 
   it('reparte el tiempo, captura el consumo por ítem y cierra el lote', async () => {
+    // 10:38 en Tijuana: la sesión de 60 min no cruza la comida y el reparto es 30/30.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     mocks.cerrarSesion.mockResolvedValue({ exito: true });
-    const { onCerrado, onCerrar } = renderizar();
+    const { onCerrado, onCerrar } = renderizar(
+      loteConInicio(new Date(Date.now() - 60 * 60_000)),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /Repartir el tiempo/ }));
     expect((screen.getByTestId('cierre-minutos-IT01') as HTMLInputElement).value).toBe('30');
@@ -142,6 +161,7 @@ describe('DialogoCierreLote', () => {
       estadoDestino: 'finalizada',
       piezasProducidas: 3,
     });
+    expect(payload.horaFin).toBeUndefined();
     expect(payload.itemsIntegrados).toHaveLength(2);
     expect(payload.itemsIntegrados[0]).toMatchObject({
       partidaId: 'partida-1',
@@ -153,9 +173,55 @@ describe('DialogoCierreLote', () => {
     expect(onCerrar).toHaveBeenCalled();
   });
 
-  it('no exige consumo al ítem que no produjo piezas', async () => {
+  it('no llama al cierre si la hora de fin está adelantada respecto al taller', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
+
+    const horaFutura = ahoraHoraInputNegocio(new Date(Date.now() + 2 * 60 * 60_000));
+    fireEvent.change(screen.getByTestId('hora-fin-cierre-lote'), {
+      target: { value: horaFutura },
+    });
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
+
+    expect(screen.getByRole('alert').textContent).toContain('deja el campo vacío');
+    expect(mocks.cerrarSesion).not.toHaveBeenCalled();
+  });
+
+  it('envía la hora de fin declarada con la fecha de negocio de la sesión', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    const inicio = new Date(Date.now() - 60 * 60_000);
     mocks.cerrarSesion.mockResolvedValue({ exito: true });
-    renderizar();
+    renderizar(loteConInicio(inicio));
+
+    const horaFin = ahoraHoraInputNegocio(new Date(Date.now() - 30 * 60_000));
+    fireEvent.change(screen.getByTestId('hora-fin-cierre-lote'), {
+      target: { value: horaFin },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Repartir el tiempo/ }));
+    expect((screen.getByTestId('cierre-minutos-IT01') as HTMLInputElement).value).toBe('15');
+    expect((screen.getByTestId('cierre-minutos-IT02') as HTMLInputElement).value).toBe('15');
+
+    fireEvent.change(screen.getByTestId('cierre-piezas-IT01'), { target: { value: '1' } });
+    fireEvent.change(screen.getByTestId('cierre-usado-IT01'), { target: { value: '1' } });
+    fireEvent.change(screen.getByTestId('cierre-motivo-IT01'), { target: { value: 'Corte' } });
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
+
+    await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
+    const payload = mocks.cerrarSesion.mock.calls[0]![0];
+    expect(payload.horaFin).toBe(`${fechaLocalNegocio(inicio)}T${horaFin}`);
+    expect(payload.itemsIntegrados.reduce(
+      (suma: number, item: { minutos: number }) => suma + item.minutos,
+      0,
+    )).toBe(30);
+  });
+
+  it('no exige consumo al ítem que no produjo piezas', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    mocks.cerrarSesion.mockResolvedValue({ exito: true });
+    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
     fireEvent.click(screen.getByRole('button', { name: /Repartir el tiempo/ }));
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
 
@@ -166,12 +232,14 @@ describe('DialogoCierreLote', () => {
   });
 
   it('muestra el error del servidor cuando el cierre falla', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     mocks.cerrarSesion.mockResolvedValue({
       exito: false,
       codigo: 'consumo_material_requerido',
       error: 'consumo_material_requerido',
     });
-    renderizar();
+    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
 
     fireEvent.click(screen.getByRole('button', { name: /Repartir el tiempo/ }));
     fireEvent.change(screen.getByTestId('cierre-piezas-IT01'), { target: { value: '3' } });

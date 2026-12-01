@@ -4,7 +4,7 @@
  * supera la jornada, la RPC exige autorización. Reanudar el mismo día no reinicia
  * el contador. El aviso es informativo: la base decide y consume la autorización.
  */
-import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
+import { fechaLocalNegocio, sumarDiasFecha } from '@/compartido/utilidades/fecha-negocio';
 import { fechaHoraLocalTallerAIso } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
 
 export const HORAS_JORNADA_PREDETERMINADA = 8;
@@ -73,6 +73,34 @@ export function fechaHoraNegocioDesdeHora(
   fecha: string = fechaLocalNegocio(),
 ): string {
   return `${fecha.slice(0, 10)}T${hora.slice(0, 5)}`;
+}
+
+/**
+ * C31/A20: resuelve una hora mural del taller contra una sesión concreta.
+ * Prueba el día de inicio y el siguiente (turnos que cruzan medianoche) y
+ * devuelve el primer instante que cae entre el inicio y la hora actual más la
+ * tolerancia de dos minutos que aplica `registrar_hora_fin_sesion`.
+ * Devuelve `null` si la hora no es válida para esa sesión.
+ */
+export function resolverHoraFinSesion(
+  hora: string,
+  fechaInicioSesion: string,
+  ahora: Date = new Date(),
+): { valor: string; instante: Date } | null {
+  if (!/^\d{2}:\d{2}$/u.test(hora)) return null;
+  const inicio = new Date(fechaInicioSesion);
+  if (Number.isNaN(inicio.getTime())) return null;
+  const fechaInicio = fechaLocalNegocio(inicio);
+  const limite = ahora.getTime() + 120_000;
+  for (const fecha of [fechaInicio, sumarDiasFecha(fechaInicio, 1)]) {
+    const valor = `${fecha}T${hora.slice(0, 5)}`;
+    const instante = new Date(fechaHoraLocalTallerAIso(valor));
+    if (Number.isNaN(instante.getTime())) continue;
+    if (instante.getTime() >= inicio.getTime() && instante.getTime() <= limite) {
+      return { valor, instante };
+    }
+  }
+  return null;
 }
 
 /**

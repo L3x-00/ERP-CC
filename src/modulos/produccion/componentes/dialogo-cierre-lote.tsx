@@ -13,11 +13,14 @@ import {
   DialogTitle,
 } from '@/compartido/componentes/ui/dialog';
 import { formatearNumero } from '@/compartido/utilidades/formatear';
-import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
 import { cerrarSesionOperadorAccion } from '@/modulos/produccion/acciones/cerrar-sesion-operador';
 import { registrarInspeccionAccion } from '@/modulos/produccion/acciones/registrar-inspeccion';
+import { calcularHorasSesion } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
 import type { CorridaItem, LoteTablero } from '@/modulos/produccion/tipos/indice';
-import { fechaHoraNegocioDesdeHora } from '@/modulos/produccion/utilidades/horas-extra';
+import {
+  ahoraHoraInputNegocio,
+  resolverHoraFinSesion,
+} from '@/modulos/produccion/utilidades/horas-extra';
 import { etiquetaFechaHora, tiempoAcumuladoLegible } from '@/modulos/produccion/utilidades/formato-operador';
 
 import { ContadorSesionVivo } from './contador-sesion-vivo';
@@ -70,6 +73,14 @@ function mensajeDeError(codigo: string | undefined, texto: string): string {
   }
 }
 
+/** Minutos netos (sin comida) que el servidor aceptará para repartir en el lote. */
+function minutosNetosSesion(inicio: Date, fin: Date): number {
+  if (!Number.isFinite(inicio.getTime()) || !Number.isFinite(fin.getTime()) || fin < inicio) {
+    return 0;
+  }
+  return Math.max(0, Math.floor(calcularHorasSesion(inicio, fin).horasNetas * 60));
+}
+
 /**
  * Cierre del lote en un solo formulario: piezas de la sesión, minutos, primera
  * pieza y consumo por ítem; pausas del lote como historial de solo lectura.
@@ -103,8 +114,16 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
     setLoteIdVisto(null);
   }
 
+  // Si el operador declara una hora de fin válida, el tope se calcula hasta esa
+  // hora (el servidor hace lo mismo y descuenta la comida); si no, hasta ahora.
+  const finDeclarado = lote?.sesion && horaFin.trim() !== ''
+    ? resolverHoraFinSesion(horaFin, lote.sesion.fechaInicio, new Date(ahora))
+    : null;
   const minutosSesion = lote?.sesion
-    ? Math.max(0, Math.floor((ahora - new Date(lote.sesion.fechaInicio).getTime()) / 60000))
+    ? minutosNetosSesion(
+      new Date(lote.sesion.fechaInicio),
+      finDeclarado?.instante ?? new Date(ahora),
+    )
     : 0;
 
   useEffect(() => {
@@ -200,6 +219,21 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
       return;
     }
 
+    // La hora de fin es opcional: si se captura, se interpreta en el taller y
+    // debe caer entre el inicio de la sesión y ahora (admite turno nocturno).
+    let horaFinPayload: string | undefined;
+    if (horaFin.trim() !== '') {
+      const resuelta = resolverHoraFinSesion(horaFin, sesion.fechaInicio, new Date(ahora));
+      if (!resuelta) {
+        setMensaje({
+          tipo: 'error',
+          texto: `La hora de fin debe estar entre el inicio de la sesión (${etiquetaFechaHora(sesion.fechaInicio)}) y la hora actual del taller (${ahoraHoraInputNegocio(new Date(ahora))}). Si acabas de terminar, deja el campo vacío.`,
+        });
+        return;
+      }
+      horaFinPayload = resuelta.valor;
+    }
+
     let totalMinutos = 0;
     const itemsIntegrados = [];
     for (const item of items) {
@@ -260,10 +294,12 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
         ...(consumo ? { consumo } : {}),
       });
     }
+    // El servidor acepta como máximo el tiempo neto de la sesión (con un minuto
+    // de gracia cuando aún no pasa de un minuto); replicarlo evita un rechazo tardío.
     if (totalMinutos > Math.max(minutosSesion, 1)) {
       setMensaje({
         tipo: 'error',
-        texto: `La suma de minutos (${totalMinutos}) supera el tiempo de la sesión (${minutosSesion} min).`,
+        texto: `La suma de minutos (${totalMinutos}) supera el tiempo neto de la sesión (${minutosSesion} min).`,
       });
       return;
     }
@@ -275,14 +311,7 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
         piezasProducidas: Number(filas[principal.partidaId]?.piezas ?? '0'),
         estadoDestino: 'finalizada',
         ...(notas.trim() ? { notas: notas.trim() } : {}),
-        ...(horaFin
-          ? {
-              horaFin: fechaHoraNegocioDesdeHora(
-                horaFin,
-                fechaLocalNegocio(new Date(sesion.fechaInicio)),
-              ),
-            }
-          : {}),
+        ...(horaFinPayload ? { horaFin: horaFinPayload } : {}),
         itemsIntegrados,
       });
       if (!respuesta.exito) {
@@ -544,9 +573,11 @@ export function DialogoCierreLote({ lote, onCerrar, onCerrado }: PropsDialogoCie
               type="time"
               value={horaFin}
               onChange={(evento) => setHoraFin(evento.target.value)}
+              data-testid="hora-fin-cierre-lote"
             />
             <span className="text-xs font-normal text-texto-tenue">
-              Solo si el lote terminó antes y la sesión quedó abierta.
+              Déjala vacía si terminaste ahora. Solo si el lote terminó antes y la
+              sesión quedó abierta; se interpreta en hora del taller (Tijuana).
             </span>
           </label>
         </div>

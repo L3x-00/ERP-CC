@@ -200,6 +200,19 @@ describe('DialogoDetalleLote', () => {
     expect(screen.getByTestId('equipo-ocupado-lote').textContent).toContain('O-1126_16');
   });
 
+  it('no muestra el aviso de equipo ocupado en un lote ya en marcha', () => {
+    render(createElement(DialogoDetalleLote, {
+      lote: LOTE_EN_CURSO,
+      puedeOperar: true,
+      mensajeEquipoOcupado: 'LASER-01 (LASER FIBRA) está ocupado por la orden O-1126_16 · IT01, operador alex.',
+      onIniciar: vi.fn(),
+      onPausar: vi.fn(),
+      onCerrar: vi.fn(),
+    }));
+
+    expect(screen.queryByTestId('equipo-ocupado-lote')).toBeNull();
+  });
+
   it('ofrece reanudar cuando el lote está pausado', () => {
     const onReanudar = vi.fn();
     render(createElement(DialogoDetalleLote, {
