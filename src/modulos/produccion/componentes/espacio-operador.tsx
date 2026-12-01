@@ -213,7 +213,9 @@ export function EspacioOperador({
       }
       return null;
     },
-    enabled: loteActual !== null,
+    // El aviso solo sirve antes de iniciar: en un lote ya en marcha la máquina
+    // está ocupada por el propio lote y el banner confunde al operador.
+    enabled: loteActual !== null && loteActual.estado === 'PLANIFICADA',
   });
   const gruposOrden = useMemo(() => agruparProcesosPorOrden(procesos), [procesos]);
   const sugerenciasCorrida = useMemo(() => sugerenciasDeAgrupacion(procesos), [procesos]);
@@ -1010,7 +1012,7 @@ export function EspacioOperador({
         puedeOperar={operativo}
         procesando={procesando !== null}
         motivosPausa={motivosPausa}
-        mensajeEquipoOcupado={ocupacionLote.data ?? null}
+        mensajeEquipoOcupado={loteActual?.estado === 'PLANIFICADA' ? (ocupacionLote.data ?? null) : null}
         onIniciar={abrirLote}
         onPausar={pausarLote}
         onReanudar={reanudarLote}

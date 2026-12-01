@@ -327,7 +327,7 @@ export function DialogoDetalleLote({
           )}
 
           <DialogFooter className="flex flex-wrap gap-2">
-            {mensajeEquipoOcupado ? (
+            {mensajeEquipoOcupado && lote.estado === 'PLANIFICADA' ? (
               <p
                 role="alert"
                 className="w-full rounded-md border border-advertencia/40 bg-advertencia-suave p-3 text-sm text-advertencia-texto"
