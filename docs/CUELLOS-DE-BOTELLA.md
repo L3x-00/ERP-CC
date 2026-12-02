@@ -852,3 +852,10 @@ Desde el 2026-12-02 la guardia de autorización (`obtenerUsuarioServidor`) usa l
 | --- | --- | --- |
 | El run de `main` falló dos veces en el shard 4 dentro de `preparar-supabase`: `Error response from daemon: Get "https://ghcr.io/v2/": EOF` y después `No such container: supabase_db_ERP-CC`; los otros tres shards pasaron | `docker login ghcr.io` era un paso obligatorio del composite: si el registro no respondía, el job abortaba antes de la precarga, que sí toleraba fallos. `supabase start` tampoco reintentaba un pull transitorio | La autenticación y la precarga son optimizaciones: el login falla a `::warning::`, la precarga cae a `public.ecr.aws` y etiqueta la imagen con el nombre de GHCR, y `supabase start` se reintenta 3 veces limpiando el arranque parcial. Un registro externo caído no debe bloquear el desarrollo; solo se reintenta el job si persiste |
 
+## 113. `cache()` deduplica catálogos solo si el cliente es la misma instancia y la prueba no lo puede ver
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| Planeación leía tres veces `grupos_equipo`, dos `catalogo_procesos` y dos `recursos_planeacion` activos por carga; al centralizar los lectores con `cache()` de React, las unitarias seguían verdes aunque el ahorro pudiera ser cero | `cache()` indexa por **identidad de argumentos**: con un cliente nuevo por llamada devuelve el valor sin deduplicar. Fuera de un render (Vitest) no hay dispatcher y `cache()` ejecuta la función siempre, así que las pruebas ven una lectura por servicio acierte o no. Un test que cachee el builder de PostgREST tampoco lo detecta: el builder ejecuta `_fetch` en cada `.then` | Los lectores reciben **el mismo cliente** creado una vez por petición y construyen la consulta **dentro** de la función `async` cacheada; las pruebas verifican forma y conteo por servicio, pero la deduplicación se mide en un **RSC real**: una página temporal llama dos veces a cada lector con el mismo cliente y renderiza el conteo (1 `from` por catálogo). No usar lectores de cero argumentos cuando hacen falta inyección de cliente y RLS |
+
+

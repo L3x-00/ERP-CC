@@ -7,6 +7,10 @@ import {
   type CompatibilidadRecursosPlaneacion,
   type OperacionCompatibilidadPlaneacion,
 } from '@/modulos/planeacion/utilidades/compatibilidad';
+import {
+  obtenerCatalogoProcesosPlaneacionServicio,
+  obtenerGruposEquipoPlaneacionServicio,
+} from '@/modulos/planeacion/servicios/catalogos-planeacion-servicio';
 
 /**
  * C9.2/P10: lee los grupos de equipo (catálogo de procesos, recursos y grupos)
@@ -41,19 +45,21 @@ export async function obtenerCompatibilidadRecursosServicio(
 ): Promise<CompatibilidadRecursosPlaneacion> {
   try {
     const [procesos, recursos, grupos] = await Promise.all([
-      cliente.from('catalogo_procesos').select('codigo, nombre, grupo_equipo_id'),
+      obtenerCatalogoProcesosPlaneacionServicio(cliente),
+      // Sin filtro `activo`: una máquina ya asignada puede estar inactiva y su
+      // grupo debe seguir resolviéndose para avisar de incompatibilidad.
       cliente.from('recursos_planeacion').select('id, codigo, grupo_equipo_id'),
-      cliente.from('grupos_equipo').select('id, nombre'),
+      obtenerGruposEquipoPlaneacionServicio(cliente),
     ]);
-    const errorLectura = procesos.error ?? recursos.error ?? grupos.error;
+    const errorLectura = procesos.error ?? recursos.error?.message ?? grupos.error;
     if (errorLectura) {
-      console.error('Planeación: no se pudieron leer los grupos de equipo', errorLectura.message);
+      console.error('Planeación: no se pudieron leer los grupos de equipo', errorLectura);
       return SIN_COMPATIBILIDAD;
     }
 
-    const nombrePorGrupo = new Map((grupos.data ?? []).map((grupo) => [grupo.id, grupo.nombre]));
+    const nombrePorGrupo = new Map(grupos.data.map((grupo) => [grupo.id, grupo.nombre]));
     const grupoPorProceso = new Map<string, string | null>();
-    for (const proceso of procesos.data ?? []) {
+    for (const proceso of procesos.data) {
       for (const clave of [proceso.codigo, proceso.nombre]) {
         if (clave) grupoPorProceso.set(normalizarTextoCatalogo(clave), proceso.grupo_equipo_id);
       }
