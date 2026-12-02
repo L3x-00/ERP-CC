@@ -831,3 +831,9 @@ El Product Owner conserva la potestad de ejecutar cualquiera de esos pasos; si l
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | La web completa respondía 500 después de desplegar; `wrangler tail` mostraba «Your project's URL and Key are required to create a Supabase client!» | El build se ejecutó en un worktree aislado sin `.env.local`: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` se inlinean en el bundle y quedaron vacías. `.dev.vars` y los secrets del Worker no las corrigen en runtime | Antes de `pnpm deploy`/`upload`, el directorio de build debe tener `.env.local` o las tres `NEXT_PUBLIC_*` exportadas. `scripts/verificar-sitio-url.mjs` carga `.env.local` y falla si falta la URL, la clave anónima o si el dominio es `*.vercel.app`. Tras desplegar, comprobar un GET real a `/` y `/login`, no solo un HEAD |
+
+## 110. El E2E del dashboard dependía de que otro spec creara una orden del periodo
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| `dashboard-roles.spec.ts:101` y `dashboard-visual-admin.spec.ts:56` fallaban en el shard 2 de `main` esperando la dona «Producción: conteo por estado»; el reintento del mismo run pasaba | La sección existe siempre, pero `GraficaDonaDashboard` se sustituye por `role="status"` «Sin datos para graficar en el periodo.» cuando el total es 0. El fixture E2E crea su orden con `fecha_compromiso` en 2100, así que el bloque solo tenía datos si otro spec del shard ya había dejado una orden del día. El snapshot del fallo mostraba «0 atrasadas · 0 en riesgo» y el aviso de periodo vacío | Una aserción de dashboard debe aceptar los estados reales de la gráfica: `tests/e2e/utilidades/dashboard-produccion.ts` (`esperarEstadoProduccion`) filtra la sección visible, exige siempre el badge «N atrasadas · M en riesgo», espera la dona **o** el aviso de periodo vacío y solo comprueba el centro «órdenes» cuando hay dona visible. Nunca condicionar un spec al efecto de otro spec sobre la misma base |
