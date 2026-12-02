@@ -294,7 +294,7 @@ test.describe.serial('órdenes heredadas y cola sin Repetir/Reactivar (ORD-06 / 
     await expect(page.getByTestId('ficha-crear-basada-en-anterior')).toBeVisible();
     await page.getByTestId('ficha-crear-basada-en-anterior').click();
     const dialogo = page.getByRole('dialog', { name: `Nueva orden basada en ${origen.folio}` });
-    await expect(dialogo).toContainText('solo datos técnicos');
+    await expect(dialogo).toContainText('material, calibre, medidas y ruteo');
     await expect(dialogo).toContainText('No copia precios ni cuentas por cobrar');
     await expect(dialogo.getByLabel('Fecha de compromiso')).toBeFocused();
     const directorioVisual = 'test-results/evidencia/ordenes-heredadas-reactivacion/visual';

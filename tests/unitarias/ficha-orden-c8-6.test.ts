@@ -39,7 +39,7 @@ describe('ficha de Orden C8.6 · nueva orden basada en anterior', () => {
 
     fireEvent.click(screen.getByTestId('ficha-crear-basada-en-anterior'));
 
-    expect(screen.getByRole('dialog').textContent).toContain('solo datos técnicos');
+    expect(screen.getByRole('dialog').textContent).toContain('material, calibre, medidas y ruteo');
     expect(screen.getByRole('dialog').textContent).toContain('No copia precios ni cuentas por cobrar');
   });
 
