@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from './utilidades/prueba';
 import { porTestIdVisible } from './utilidades/visibilidad-streaming';
+import { esperarProduccionGraficada } from './utilidades/dashboard-produccion';
 
 type CredencialesDashboard = {
   correo: string;
@@ -98,7 +99,7 @@ test.describe('Dashboard segmentado por rol', () => {
     await expect(page.getByRole('heading', { name: 'Finanzas' })).toBeVisible();
     const produccion = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Alertas de producción' }) });
     await expect(produccion.getByRole('heading', { name: 'Alertas de producción' })).toBeVisible();
-    await expect(produccion.getByRole('img', { name: /Producción: conteo por estado/i })).toBeVisible();
+    await esperarProduccionGraficada(produccion);
     await produccion.getByRole('button', { name: 'Ver desglose de producción' }).click();
     await expect(produccion.getByRole('list', { name: 'Desglose de producción' }).getByText('Completadas', { exact: true })).toBeVisible();
     await verificarVistaResponsiveDashboard(page);
