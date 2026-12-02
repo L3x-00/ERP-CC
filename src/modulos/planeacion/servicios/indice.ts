@@ -21,6 +21,14 @@ export { obtenerDetalleProgramacionServicio } from '@/modulos/planeacion/servici
 
 export { obtenerCompatibilidadRecursosServicio } from '@/modulos/planeacion/servicios/compatibilidad-servicio';
 
+export {
+  obtenerCatalogoProcesosPlaneacionServicio,
+  obtenerGruposEquipoPlaneacionServicio,
+  obtenerRecursosActivosPlaneacionServicio,
+} from '@/modulos/planeacion/servicios/catalogos-planeacion-servicio';
+
+export type { LecturaCatalogoPlaneacion } from '@/modulos/planeacion/servicios/catalogos-planeacion-servicio';
+
 export type {
   EntradaCompatibilidadPlaneacion,
   PartidaCompatibilidadPlaneacion,

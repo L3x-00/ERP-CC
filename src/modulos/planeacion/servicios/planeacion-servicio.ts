@@ -21,6 +21,10 @@ import type {
   ProgramarOrdenInput,
 } from '@/modulos/planeacion/validaciones/planeacion';
 import type { SolicitudProgramacionOperador } from '@/modulos/planeacion/componentes/operacion-planeacion';
+import {
+  obtenerGruposEquipoPlaneacionServicio,
+  obtenerRecursosActivosPlaneacionServicio,
+} from '@/modulos/planeacion/servicios/catalogos-planeacion-servicio';
 
 export type CodigoErrorPlaneacion =
   | 'asignaciones_no_disponibles'
@@ -633,26 +637,22 @@ export async function obtenerDatosCalendarioPlaneacionServicio(
   admin: SupabaseClient<Database>,
   filtros: FiltrosCalendarioPlaneacion,
 ): Promise<DatosCalendarioPlaneacion> {
-  const [programaciones, respuestaRecursos, respuestaGrupos, compromisos] = await Promise.all([
+  const [programaciones, recursosRespuesta, gruposRespuesta, compromisos] = await Promise.all([
     obtenerProgramacionesCalendarioServicio(cliente, filtros),
-    cliente
-      .from('recursos_planeacion')
-      .select('id, codigo, nombre, area, activo, grupo_equipo_id, creado_en, actualizado_en')
-      .eq('activo', true)
-      .order('codigo'),
-    cliente.from('grupos_equipo').select('id, nombre'),
+    obtenerRecursosActivosPlaneacionServicio(cliente),
+    obtenerGruposEquipoPlaneacionServicio(cliente),
     obtenerCompromisosCalendarioServicio(cliente, filtros),
   ]);
 
-  if (respuestaRecursos.error) lanzarErrorPlaneacion(respuestaRecursos.error.message);
-  if (respuestaGrupos.error) {
-    console.error('Planeación: no se pudieron leer los grupos de equipo', respuestaGrupos.error.message);
+  if (recursosRespuesta.error) lanzarErrorPlaneacion(recursosRespuesta.error);
+  if (gruposRespuesta.error) {
+    console.error('Planeación: no se pudieron leer los grupos de equipo', gruposRespuesta.error);
   }
 
   const nombrePorGrupo = new Map(
-    (respuestaGrupos.data ?? []).map((grupo) => [grupo.id, grupo.nombre]),
+    gruposRespuesta.data.map((grupo) => [grupo.id, grupo.nombre]),
   );
-  const recursos = (respuestaRecursos.data ?? []).map(
+  const recursos = recursosRespuesta.data.map(
     (recurso) => filaARecursoPlaneacion(recurso, nombrePorGrupo),
   );
   const recursosAutorizados = new Set(recursos.map((recurso) => recurso.id));

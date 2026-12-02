@@ -274,6 +274,34 @@ describe('PLA-05: bolsa de trabajo y huecos', () => {
     expect(operaciones.some((operacion) => /^(insert|update|upsert|delete):/.test(operacion))).toBe(false);
   });
 
+  it('lee cada catálogo compartido una sola vez por cálculo', async () => {
+    const { cliente, operaciones } = crearClienteDeSoloLectura({
+      ordenes_produccion: [{
+        id: 'orden-1',
+        folio: 'OP-000001',
+        estado: 'programada',
+        estado_sii: 'PLANIFICADA',
+      }],
+      partidas_orden_produccion: [{
+        id: 'partida-1',
+        orden_id: 'orden-1',
+        codigo_pieza: 'PZA-1',
+        area_trabajo_codigo: 'taller',
+        procesos: ['Corte'],
+        tiempo_estimado_minutos: 60,
+      }],
+      programacion_areas: [],
+      recursos_planeacion: [{ id: 'recurso-1', codigo: 'R-01', grupo_equipo_id: null }],
+      metas_proceso_partida: [],
+    });
+
+    await obtenerBolsaPlaneacionServicio(cliente, cliente, '2026-10-18');
+
+    for (const tabla of ['grupos_equipo', 'catalogo_procesos', 'recursos_planeacion']) {
+      expect(operaciones.filter((operacion) => operacion === `from:${tabla}`)).toHaveLength(1);
+    }
+  });
+
   it('resuelve el grupo de la operación con el mismo orden que la RPC (ruteo → catálogo → estación)', () => {
     const grupoPorProceso = new Map([['corte', 'grupo-proceso']]);
     const grupoPorCodigoRecurso = new Map([['cnc-01', 'grupo-maquina']]);

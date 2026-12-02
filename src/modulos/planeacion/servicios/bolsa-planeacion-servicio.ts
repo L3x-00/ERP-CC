@@ -2,6 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/compartido/tipos/supabase';
 import type { CargaCapacidadDiaria, TurnoPlaneacion } from '@/modulos/planeacion/tipos/indice';
 import { obtenerCargaCapacidadDiariaServicio } from '@/modulos/planeacion/servicios/planeacion-servicio';
+import {
+  obtenerCatalogoProcesosPlaneacionServicio,
+  obtenerGruposEquipoPlaneacionServicio,
+  obtenerRecursosActivosPlaneacionServicio,
+} from '@/modulos/planeacion/servicios/catalogos-planeacion-servicio';
 
 /**
  * PLA-05: bolsa de trabajo liberable. Las pausadas sin planear, el trabajo en
@@ -146,10 +151,6 @@ type FilaRuteo = Pick<
   Database['public']['Tables']['propuesta_item_ruteo']['Row'],
   'item_id' | 'secuencia' | 'grupo_equipo_id' | 'total_horas'
 >;
-type FilaProceso = Pick<
-  Database['public']['Tables']['catalogo_procesos']['Row'],
-  'codigo' | 'nombre' | 'grupo_equipo_id'
->;
 
 /** Normaliza nombres/códigos de catálogo igual que `privado.grupo_equipo_requerido_operacion`. */
 function normalizarCatalogo(texto: string): string {
@@ -249,7 +250,7 @@ export async function obtenerBolsaPlaneacionServicio(
     cliente.from('programacion_areas')
       .select('partida_id, secuencia, estado_planeacion, fecha_programada, meta_proceso_id')
       .in('orden_id', ordenesActivas.map((orden) => orden.id)),
-    cliente.from('recursos_planeacion').select('id, codigo, grupo_equipo_id').eq('activo', true),
+    obtenerRecursosActivosPlaneacionServicio(cliente),
   ]);
   if (errorPartidas || errorProgramaciones || recursosRespuesta.error) {
     throw new Error('No se pudo calcular la bolsa de Planeación');
@@ -280,15 +281,14 @@ export async function obtenerBolsaPlaneacionServicio(
       : cliente.from('propuesta_item_ruteo')
           .select('item_id, secuencia, grupo_equipo_id, total_horas')
           .in('item_id', itemIds),
-    cliente.from('catalogo_procesos').select('codigo, nombre, grupo_equipo_id'),
-    cliente.from('grupos_equipo').select('id, nombre'),
+    obtenerCatalogoProcesosPlaneacionServicio(cliente),
+    obtenerGruposEquipoPlaneacionServicio(cliente),
   ]);
   if (ruteoRespuesta.error || procesosRespuesta.error || gruposRespuesta.error) {
     console.error('Planeación: grupos de equipo no disponibles para la bolsa');
   }
   const nombrePorGrupo = new Map(
-    ((gruposRespuesta.data ?? []) as Array<{ id: string; nombre: string }>)
-      .map((grupo) => [grupo.id, grupo.nombre]),
+    gruposRespuesta.data.map((grupo) => [grupo.id, grupo.nombre]),
   );
   const ruteoPorClave = new Map<string, string | null>(
     ((ruteoRespuesta.data ?? []) as FilaRuteo[]).map((ruteo) => [
@@ -305,7 +305,7 @@ export async function obtenerBolsaPlaneacionServicio(
     ]),
   );
   const grupoPorProceso = new Map<string, string | null>();
-  for (const proceso of (procesosRespuesta.data ?? []) as FilaProceso[]) {
+  for (const proceso of procesosRespuesta.data) {
     for (const clave of [proceso.codigo, proceso.nombre]) {
       if (clave) grupoPorProceso.set(normalizarCatalogo(clave), proceso.grupo_equipo_id);
     }
