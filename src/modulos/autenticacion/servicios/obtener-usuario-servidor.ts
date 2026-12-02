@@ -1,6 +1,7 @@
 import { cache } from 'react';
 
 import { crearClienteSupabaseServidor } from '@/nucleo/supabase/servidor';
+import { obtenerIdUsuarioSesion } from '@/nucleo/autenticacion/usuario-id-sesion';
 import { PERMISOS } from '@/compartido/constantes/indice';
 import {
   filaAUsuario,
@@ -19,26 +20,31 @@ const COLUMNAS_USUARIO =
  * Obtiene el usuario autenticado actual con sus permisos resueltos.
  *
  * Versión para servidor (Server Actions y Server Components): usa el
- * cliente Supabase de servidor con las cookies de la petición. Consulta la
- * sesión con `auth.getUser()`, carga la fila de `usuarios` (sin
- * `pin_operador`) y resuelve los permisos desde `permisos_rol`; para rol
+ * cliente Supabase de servidor con las cookies de la petición. Valida la
+ * sesión con el JWT en el Worker (`getClaims`) y cae a `auth.getUser()` si la
+ * verificación local no es posible; después carga la fila de `usuarios` (sin
+ * `pin_operador`) y resuelve los permisos desde `permisos_rol`. Para rol
  * `admin` asigna los 10 permisos de `PERMISOS` sin consultar la base de
  * datos.
  *
  * @returns El usuario autenticado con permisos, o `null` si no hay sesión.
  */
-async function resolverUsuarioServidor(): Promise<UsuarioAutenticado | null> {
+/**
+ * Resuelve el usuario de la petición. Exportada para las pruebas del contrato;
+ * el punto de consumo es `obtenerUsuarioServidor`, que la memoiza por petición.
+ */
+export async function resolverUsuarioServidor(): Promise<UsuarioAutenticado | null> {
   const cliente = await crearClienteSupabaseServidor();
 
-  const { data: datosAuth, error: errorAuth } = await cliente.auth.getUser();
-  if (errorAuth || !datosAuth.user) {
+  const idUsuario = await obtenerIdUsuarioSesion(cliente.auth);
+  if (!idUsuario) {
     return null;
   }
 
   const { data: fila, error: errorFila } = await cliente
     .from('usuarios')
     .select(COLUMNAS_USUARIO)
-    .eq('id', datosAuth.user.id)
+    .eq('id', idUsuario)
     .maybeSingle();
 
   if (errorFila || !fila) {
