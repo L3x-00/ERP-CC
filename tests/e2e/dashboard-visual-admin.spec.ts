@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from './utilidades/prueba';
-import { esperarProduccionGraficada } from './utilidades/dashboard-produccion';
+import { esperarEstadoProduccion } from './utilidades/dashboard-produccion';
 
 type Credenciales = { correo: string; contrasena: string };
 
@@ -54,7 +54,7 @@ test.describe('Dashboard del administrador — vista resumida', () => {
     const alertas = page.locator('section').filter({
       has: page.getByRole('heading', { name: 'Alertas de producción' }),
     });
-    await esperarProduccionGraficada(alertas);
+    await esperarEstadoProduccion(alertas);
     await expect(page.getByRole('heading', { name: 'Pipeline del equipo' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Antigüedad de cartera', exact: true })).toBeVisible();
 

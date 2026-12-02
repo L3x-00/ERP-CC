@@ -49,6 +49,15 @@ pasó porque otro spec del mismo shard ya había dejado una orden del periodo. E
   shards de E2E en el PR.
 - CI del PR en verde antes de fusionar; push a `main` repite la suite completa.
 
+## Revisión adversarial
+
+Aplicado tras `cross-review`: el helper filtra la sección visible y cuenta solo la dona
+visible (CUELLOS §96), exige siempre el badge «N atrasadas · M en riesgo» para que el estado
+vacío no deje la sección sin comprobación de datos, se renombra a `esperarEstadoProduccion`
+(el nombre anterior prometía dona) y el comentario justifica los 20 s del chunk diferido.
+Pendiente aceptado como deuda: el `.or(...)` inline de «Mi pipeline» en `dashboard-roles`
+podría usar el mismo helper generalizado.
+
 ## Riesgos
 
 - Si la sección no llegara a pintarse, el helper sigue fallando: no relaja la aserción sobre
