@@ -273,8 +273,10 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
     await confirmarChecklistInicio(page);
     await expect(page.getByTestId('columna-en_proceso')).toContainText('C20-');
 
-    // La jornada se cumplió sin que el operador cerrara: el barrido del servidor
-    // pausa la sesión al recargar y el proceso cambia de columna.
+    // La jornada se cumplió sin que el operador cerrara. Ya no hay barrido en el
+    // render del servidor (CUELLOS §102): el vigilante del panel consulta al
+    // montar y pausa la sesión, así que primero esperamos el cambio de columna y
+    // solo después leemos la base; la consulta directa competía con la acción.
     // Diez horas de antigüedad garantizan el exceso de jornada sin depender de
     // la hora local en que corra el CI (medianoche fallaba si era de madrugada).
     const inicioSimulado = new Date(Date.now() - 10 * 60 * 60 * 1000).toISOString();
@@ -284,6 +286,7 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
       .eq('estado_sesion', 'activa');
     if (errorFecha) throw new Error(`No se pudo simular el fin de jornada: ${errorFecha.message}`);
     await page.reload();
+    await expect(page.getByTestId('columna-actualizar_avance')).toContainText('C20-');
     const { data: sesionPausada } = await caso.admin.from('sesiones_trabajo')
       .select('id, estado_sesion, pendiente_actualizacion_avance')
       .eq('partida_id', caso.partidaId)
@@ -291,7 +294,6 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
       .maybeSingle();
     expect(sesionPausada, 'La sesión debe quedar pausada por jornada').not.toBeNull();
     expect(sesionPausada?.pendiente_actualizacion_avance).toBe(true);
-    await expect(page.getByTestId('columna-actualizar_avance')).toContainText('C20-');
 
     // Declarar piezas y las horas que faltaron para la pausa.
     await page.locator('[data-testid^="actualizar-avance-proceso-"]').first().click();
