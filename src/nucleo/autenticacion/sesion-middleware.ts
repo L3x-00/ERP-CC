@@ -5,7 +5,8 @@ import type { JwksProyecto } from '@/nucleo/autenticacion/jwks-proyecto';
  *
  * El middleware decide *si hay sesión* para redirigir; la autorización real
  * (rol, permisos, `usuarios.activo`) la resuelve cada RSC con
- * `obtenerUsuarioServidor()`, que sigue consultando Auth y la fila del usuario.
+ * `obtenerUsuarioServidor()`, que valida el JWT en el Worker (`getClaims`, con
+ * caída a `getUser()`) y consulta la fila del usuario.
  */
 
 /** Subconjunto de `supabase.auth` que necesita el middleware. */
