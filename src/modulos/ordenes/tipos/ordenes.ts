@@ -72,8 +72,17 @@ export interface Orden {
   actualizadoEn: string;
 }
 
-/** Orden sin condición de pago ni montos; contrato serializable a Operación. */
-export type OrdenOperativa = Omit<Orden, 'condicionPago' | 'montoSinIva' | 'montoIva'>;
+/**
+ * Orden sin condición de pago ni montos; contrato serializable a Operación.
+ *
+ * C19: `cerradaAdminEn` viaja en la proyección operativa porque la cola de
+ * Órdenes distingue el cierre administrativo pendiente sin abrir la ficha. Es
+ * opcional a propósito: así la entidad completa `Orden` sigue siendo asignable
+ * a este contrato y sus fixtures no cambian.
+ */
+export type OrdenOperativa = Omit<Orden, 'condicionPago' | 'montoSinIva' | 'montoIva'> & {
+  cerradaAdminEn?: string | null;
+};
 
 export interface Partida {
   id: string;
@@ -161,10 +170,11 @@ export type FilaOrdenOperativa = Pick<
   | 'orden_origen_id'
   | 'creado_en'
   | 'actualizado_en'
+  | 'cerrada_admin_en'
 >;
 
 /** Lista positiva compartida por Órdenes y Producción; nunca usar `select('*')`. */
-export const COLUMNAS_ORDEN_OPERATIVA = 'id, folio, cliente_id, cotizacion_id, estado, estado_sii, folio_sii, prioridad, fecha_compromiso, fecha_compromiso_comercial, fecha_operativa, fecha_inicio, fecha_fin, motivo_cancelacion, es_interna, archivada_en, id_historico, referencia_externa, notas, fecha_trabajo, horas_estimadas, orden_origen_id, creado_en, actualizado_en';
+export const COLUMNAS_ORDEN_OPERATIVA = 'id, folio, cliente_id, cotizacion_id, estado, estado_sii, folio_sii, prioridad, fecha_compromiso, fecha_compromiso_comercial, fecha_operativa, fecha_inicio, fecha_fin, motivo_cancelacion, es_interna, archivada_en, id_historico, referencia_externa, notas, fecha_trabajo, horas_estimadas, orden_origen_id, creado_en, actualizado_en, cerrada_admin_en';
 /**
  * DB-06: columnas que consume `filaAPartida` (y el tablero de Producción).
  * `select('*')` traía además `metadata` y demás columnas de auditoría que
@@ -299,6 +309,7 @@ export function filaAOrdenOperativa(fila: FilaOrdenOperativa): OrdenOperativa {
     ordenOrigenId: fila.orden_origen_id,
     creadoEn: fila.creado_en,
     actualizadoEn: fila.actualizado_en,
+    cerradaAdminEn: fila.cerrada_admin_en,
   };
 }
 

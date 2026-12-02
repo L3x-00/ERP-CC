@@ -58,6 +58,7 @@ function orden(
     archivadaEn: null,
     esInterna: false,
     idHistorico: null,
+    cerradaAdminEn: null,
     partidas: [
       {
         id: `p-${folio}-1`, codigoPieza: 'P1', descripcion: null, cantidadSolicitada: 10,

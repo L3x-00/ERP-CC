@@ -18,6 +18,7 @@ import { formatearFecha, formatearHora, formatearNumero } from '@/compartido/uti
 import { obtenerResumenOrdenAccion } from '@/modulos/ordenes/acciones/obtener-resumen-orden';
 import { obtenerUrlArchivoFichaAccion } from '@/modulos/ordenes/acciones/obtener-url-archivo-ficha';
 import { formatearFechaCalendario } from '@/modulos/ordenes/utilidades/formato-ficha';
+import { cierreAdministrativoPendiente } from '@/modulos/ordenes/utilidades/cierre-administrativo';
 import {
   enlacePropuestaOrigen,
   enlaceRfqOrigen,
@@ -139,6 +140,11 @@ export function ModalResumenOrden({
               {resumen?.orden.folioSii ?? resumen?.orden.folio ?? folio}
             </span>
             {resumen ? <BadgeEstado estado={resumen.orden.estadoSii} /> : null}
+            {resumen && cierreAdministrativoPendiente(resumen.orden) ? (
+              <Badge variante="alerta" data-testid="resumen-cierre-admin-pendiente">
+                Cierre administrativo pendiente
+              </Badge>
+            ) : null}
             {resumen?.orden.esInterna ? <Badge variante="neutro">TI</Badge> : null}
             {resumen ? (
               <Badge variante={resumen.orden.prioridad === 'urgente' ? 'peligro' : resumen.orden.prioridad === 'alta' ? 'alerta' : 'neutro'}>

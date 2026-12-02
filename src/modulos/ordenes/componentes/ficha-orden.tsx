@@ -31,6 +31,7 @@ import { PanelRutaFicha } from '@/modulos/ordenes/componentes/panel-ruta-ficha';
 import { Tarjeta, Totales } from '@/modulos/ordenes/componentes/tarjeta-ficha';
 import { formatearFechaCalendario } from '@/modulos/ordenes/utilidades/formato-ficha';
 import { calcularSaldoEntrega, etiquetaEntrega } from '@/modulos/ordenes/utilidades/entrega-orden';
+import { cierreAdministrativoPendiente } from '@/modulos/ordenes/utilidades/cierre-administrativo';
 import { cambiarEstadoOrdenAccion } from '@/modulos/ordenes/acciones/cambiar-estado-orden';
 import { cerrarOrdenAdministrativaAccion } from '@/modulos/ordenes/acciones/cerrar-orden-administrativa';
 import { liberarOrdenAccion } from '@/modulos/ordenes/acciones/liberar-orden';
@@ -107,7 +108,10 @@ export function FichaOrden({
   const esTerminal = estado === 'CERRADA' || estado === 'CANCELADA';
   // M5: la entrega total cierra la orden, pero el cierre administrativo (costo y
   // margen) sigue siendo un paso aparte hasta que quede registrado.
-  const cierreAdminPendiente = estado === 'CERRADA' && ficha.orden.cerradaAdminEn === null;
+  const cierreAdminPendiente = cierreAdministrativoPendiente({
+    estadoSii: estado,
+    cerradaAdminEn: ficha.orden.cerradaAdminEn,
+  });
   const puedeCompletarCierre = estado === 'PRODUCCION_COMPLETADA' || cierreAdminPendiente;
   const puedeCrearBasadaEnAnterior = permisos.puedeCrearBasadaEnAnterior === true
     && ficha.orden.idHistorico === null

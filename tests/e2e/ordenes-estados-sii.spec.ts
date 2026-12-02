@@ -352,6 +352,14 @@ test.describe('Órdenes SII-B5 ola 2: estados derivados y acciones de negocio', 
       // La entrega total archiva la orden (OBS-21): sigue en la misma tabla, sin
       // cambiar de bandeja, y el cierre administrativo se ejecuta desde su ficha (C8.1).
       await expect(porTestIdVisible(page, `fila-orden-${folio}`)).toBeVisible();
+      // C19: la entrega total cierra la orden en SII y deja pendiente el cierre
+      // administrativo. La cola debe avisarlo sin abrir la ficha.
+      await expect.poll(async () => {
+        const { data } = await admin.from('ordenes_produccion')
+          .select('estado_sii, cerrada_admin_en').eq('id', contexto.ordenId).single();
+        return data ? `${data.estado_sii}|${data.cerrada_admin_en === null}` : null;
+      }).toBe('CERRADA|true');
+      await expect(porTestIdVisible(page, `cierre-admin-pendiente-${folio}`)).toBeVisible();
       await page.getByTestId(`abrir-ficha-${folio}`).click();
       await page.waitForURL((url) => url.pathname === `/ordenes/${contexto.ordenId}`);
       await expect(page.getByTestId('ficha-orden')).toBeVisible();
@@ -406,6 +414,9 @@ test.describe('Órdenes SII-B5 ola 2: estados derivados y acciones de negocio', 
       // La cola única refleja el cierre sin cambiar de bandeja.
       await page.goto('/ordenes');
       await expect(page.getByTestId(`estado-orden-${folio}`)).toContainText('Cerrada');
+      // C19: el cierre administrativo ya quedó registrado, así que la pastilla
+      // de pendiente desaparece de la fila.
+      await expect(page.getByTestId(`cierre-admin-pendiente-${folio}`)).toHaveCount(0);
 
       // Orden interna (TI) sin cliente, con material/espesor/proceso del
       // catálogo del fixture, creada desde la UI y cancelada con motivo (obs. cliente 5).

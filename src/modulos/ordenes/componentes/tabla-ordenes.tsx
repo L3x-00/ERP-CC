@@ -11,6 +11,7 @@ import { formatearFechaCalendario } from '@/modulos/ordenes/utilidades/formato-f
 import { BadgeEstado } from '@/compartido/componentes/diseno/badge-estado';
 import { BarraProgreso } from '@/compartido/componentes/diseno/barra-progreso';
 import { calcularSaldoEntrega } from '@/modulos/ordenes/utilidades/entrega-orden';
+import { cierreAdministrativoPendiente } from '@/modulos/ordenes/utilidades/cierre-administrativo';
 import {
   Tabla,
   TablaCelda,
@@ -88,6 +89,12 @@ export type OrdenTabla = {
   esInterna: boolean;
   /** ORD-06: ID del sistema anterior; null en órdenes del flujo actual. */
   idHistorico: string | null;
+  /**
+   * C19: fecha del cierre administrativo (costo y margen). `null` con estado
+   * CERRADA significa que la entrega cerró la orden y el registro sigue
+   * pendiente; la cola lo avisa sin abrir la ficha.
+   */
+  cerradaAdminEn: string | null;
   partidas: PartidaTabla[];
 };
 
@@ -427,6 +434,10 @@ export function TablaOrdenes({
                   saldoEntrega.solicitado > 0 && saldoEntrega.cierrePermitido;
                 const mostrarEntrega =
                   saldoEntrega.entregado > 0 || orden.estadoSii === 'PRODUCCION_COMPLETADA';
+                const cierreAdminPendiente = cierreAdministrativoPendiente({
+                  estadoSii: orden.estadoSii,
+                  cerradaAdminEn: orden.cerradaAdminEn,
+                });
                 const promesa = fechaPromesaOrden(orden);
                 const dias = diasParaCompromiso(promesa);
                 const promesaLegible = formatearFechaCalendario(promesa);
@@ -490,10 +501,21 @@ export function TablaOrdenes({
                       </span>
                     </th>
                     <TablaCelda>
-                      <span data-testid={`estado-orden-${folioVisible}`}>
-                        <BadgeEstado estado={orden.estadoSii} />
+                      <span data-testid={`estado-orden-${folioVisible}`} className="flex flex-col gap-1">
+                        <span className="flex flex-wrap items-center gap-1">
+                          <BadgeEstado estado={orden.estadoSii} />
+                          {cierreAdminPendiente ? (
+                            <span
+                              data-testid={`cierre-admin-pendiente-${folioVisible}`}
+                              title="La entrega cerró la orden; falta registrar el cierre administrativo (costo y margen)"
+                              className="rounded-full bg-advertencia-suave px-2 py-0.5 text-xs font-semibold text-advertencia-texto"
+                            >
+                              Cierre administrativo pendiente
+                            </span>
+                          ) : null}
+                        </span>
                         {mostrarEntrega ? (
-                          <span data-testid={`entrega-orden-${folioVisible}`} className="block text-xs font-normal tabular-nums text-texto-secundario">
+                          <span data-testid={`entrega-orden-${folioVisible}`} className="text-xs font-normal tabular-nums text-texto-secundario">
                             Entregado {saldoEntrega.entregado}/{saldoEntrega.solicitado}
                           </span>
                         ) : null}

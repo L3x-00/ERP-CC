@@ -118,6 +118,7 @@ export async function obtenerResumenOrdenServicio(
       fechaAprobacion: ficha.orden.creadoEn,
       notas: ficha.orden.notas,
       archivadaEn: ficha.orden.archivadaEn,
+      cerradaAdminEn: ficha.orden.cerradaAdminEn,
     },
     origen: ficha.origen,
     partidas: ficha.partidas.map((partida) => ({
