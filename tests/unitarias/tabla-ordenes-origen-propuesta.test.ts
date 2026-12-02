@@ -38,6 +38,7 @@ function orden(folio: string, extra: Partial<OrdenTabla> = {}): OrdenTabla {
     archivadaEn: null,
     esInterna: false,
     idHistorico: null,
+    cerradaAdminEn: null,
     partidas: [],
     ...extra,
   };

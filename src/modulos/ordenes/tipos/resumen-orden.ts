@@ -54,6 +54,8 @@ export interface ResumenOrden {
     fechaAprobacion: string;
     notas: string | null;
     archivadaEn: string | null;
+    /** C19: fecha del cierre administrativo; null con estado CERRADA = pendiente. */
+    cerradaAdminEn: string | null;
   };
   origen: OrigenComercialFicha | null;
   partidas: PartidaResumenOrden[];

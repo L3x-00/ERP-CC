@@ -40,6 +40,7 @@ const ORDENES: OrdenTabla[] = [
     archivadaEn: null,
     esInterna: false,
     idHistorico: null,
+    cerradaAdminEn: null,
     partidas: [],
   },
   {
@@ -55,6 +56,7 @@ const ORDENES: OrdenTabla[] = [
     archivadaEn: '2026-10-10T03:00:00.000Z',
     esInterna: false,
     idHistorico: null,
+    cerradaAdminEn: null,
     partidas: [],
   },
 ];

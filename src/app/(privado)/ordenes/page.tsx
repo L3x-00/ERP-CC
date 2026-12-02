@@ -90,6 +90,7 @@ export default async function PaginaOrdenes({ searchParams }: ParametrosPaginaOr
     archivadaEn: orden.archivadaEn,
     esInterna: orden.esInterna,
     idHistorico: orden.idHistorico,
+    cerradaAdminEn: orden.cerradaAdminEn ?? null,
     partidas: partidas.map((partida) => ({
       id: partida.id,
       codigoPieza: partida.codigoPieza,

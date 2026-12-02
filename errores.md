@@ -247,3 +247,10 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | El shard 2 de E2E falló en `dashboard-roles.spec.ts:101` y `dashboard-visual-admin.spec.ts:56` esperando la dona «Producción: conteo por estado»; el reintento del mismo run pasó | `GraficaDonaDashboard` pinta `role="status"` «Sin datos para graficar en el periodo.» cuando el total es 0 y el fixture E2E no siembra órdenes del día, así que el bloque solo tenía dona si otro spec del shard ya había creado una orden | Los specs del dashboard aceptan ambos estados mediante `tests/e2e/utilidades/dashboard-produccion.ts`; la ausencia de la sección sigue siendo un fallo. CUELLOS §110 |
+
+## 39. La cola de Órdenes mostraba «Cerrada» sin avisar que faltaba el cierre administrativo
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El PO vio `O-1126_20` como **Cerrada** en `/ordenes` mientras su ficha decía «Cierre administrativo pendiente» | C19 cierra la orden en SII al entregar el 100 % y deja `cerrada_admin_en` nulo, pero `COLUMNAS_ORDEN_OPERATIVA` no proyectaba esa columna ni `OrdenTabla` la recibía; la ficha sí la consultaba | La regla `estado_sii = 'CERRADA' AND cerrada_admin_en IS NULL` vive en `cierreAdministrativoPendiente` y la usan la ficha, la cola y el resumen rápido; si se agrega otra superficie que pinte el estado, debe usar el mismo helper. `cerrada_admin_en` ya estaba en el GRANT por columna, así que no hay cambio de RLS |
+
