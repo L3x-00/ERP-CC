@@ -837,3 +837,16 @@ El Product Owner conserva la potestad de ejecutar cualquiera de esos pasos; si l
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | `dashboard-roles.spec.ts:101` y `dashboard-visual-admin.spec.ts:56` fallaban en el shard 2 de `main` esperando la dona «Producción: conteo por estado»; el reintento del mismo run pasaba | La sección existe siempre, pero `GraficaDonaDashboard` se sustituye por `role="status"` «Sin datos para graficar en el periodo.» cuando el total es 0. El fixture E2E crea su orden con `fecha_compromiso` en 2100, así que el bloque solo tenía datos si otro spec del shard ya había dejado una orden del día. El snapshot del fallo mostraba «0 atrasadas · 0 en riesgo» y el aviso de periodo vacío | Una aserción de dashboard debe aceptar los estados reales de la gráfica: `tests/e2e/utilidades/dashboard-produccion.ts` (`esperarEstadoProduccion`) filtra la sección visible, exige siempre el badge «N atrasadas · M en riesgo», espera la dona **o** el aviso de periodo vacío y solo comprueba el centro «órdenes» cuando hay dona visible. Nunca condicionar un spec al efecto de otro spec sobre la misma base |
+
+## 111. La misma sesión de lote se pintaba como dos tarjetas
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| En «En proceso» del tablero admin y en «Mis procesos» del panel del operador aparecían a la vez la tarjeta del lote (`LAS14`) y la de su orden/proceso representante, como si hubiera dos trabajos; el contador de la columna también sumaba dos | Dos componentes pintaban la misma sesión: `GrupoLotesOrden` dibujaba el lote y el `map` de órdenes dibujaba la orden, que caía en la columna porque el servicio veía una sesión activa. En datos había **una sola** sesión | En «En proceso» la unidad es la orden: una tarjeta por orden y el lote resumido dentro (`En proceso por lotes · <código> · <n> ítems`) con el cronómetro de la sesión. La tarjeta suelta del lote solo se conserva en Bandeja y Pausada (y como red de seguridad si la orden no está en el tablero). La ficha del lote se reutiliza en solo lectura dentro de «Orden en piso» (`DetalleLoteFicha` con `sufijoTestId`), no en un diálogo aparte. El filtro de «Mis procesos» exige que el operador haya reclamado el lote o tenga sesiones en él. Pruebas: `kanban-produccion-lotes-ui`, `vista-kanban-operador-ui`, `mi-panel-operador`, `detalle-lote-ficha` |
+
+## 112. Un EOF de GHCR tumbaba los shards de E2E aunque la precarga era opcional
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| El run de `main` falló dos veces en el shard 4 dentro de `preparar-supabase`: `Error response from daemon: Get "https://ghcr.io/v2/": EOF` y después `No such container: supabase_db_ERP-CC`; los otros tres shards pasaron | `docker login ghcr.io` era un paso obligatorio del composite: si el registro no respondía, el job abortaba antes de la precarga, que sí toleraba fallos. `supabase start` tampoco reintentaba un pull transitorio | La autenticación y la precarga son optimizaciones: el login falla a `::warning::`, la precarga cae a `public.ecr.aws` y etiqueta la imagen con el nombre de GHCR, y `supabase start` se reintenta 3 veces limpiando el arranque parcial. Un registro externo caído no debe bloquear el desarrollo; solo se reintenta el job si persiste |
+

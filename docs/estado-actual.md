@@ -1,6 +1,6 @@
 # Estado actual
 
-**Corte:** 2026-11-19 · C29 reanudar solo con piezas disponibles (base `main` = `3d0690e`).
+**Corte:** 2026-12-02 · C8.7 «un lote, una tarjeta» (base `main` = `fdc62411`).
 
 ## Resumen
 
@@ -30,6 +30,7 @@ El código y las migraciones viven en este repositorio. El agente con control fu
 
 ## Últimos cambios relevantes
 
+- **Un lote, una tarjeta en «En proceso» (2026-12-02, C8.7):** el tablero de Producción y el panel del operador pintaban a la vez la tarjeta del lote y la de la orden/proceso representante, aunque en datos había una sola sesión. Ahora «En proceso» muestra **una tarjeta por orden** con la línea `En proceso por lotes · <código> · <n> ítems` y el cronómetro de la sesión; la tarjeta del lote se conserva en Bandeja y Pausada. La ficha del lote se reutiliza en solo lectura dentro de «Orden en piso» y «Mis procesos» oculta el proceso representante solo si el operador reclamó el lote o tiene sesiones en él. Sin migración; PR #398.
 - **El lote cerrado ya no queda en «Pausada» (2026-12-01):** al cerrar la sesión de un lote, la corrida se marca `COMPLETADA` cuando cada ítem cubrió la meta de la operación que el lote trabaja, aunque la partida tenga procesos posteriores. Antes se evaluaba la partida completa, así que un lote de una sola operación nunca completaba y quedaba `PAUSADA` para siempre, con sus ítems repetidos como «En lote» en «Lista». Una partida sin metas y una corrida de un solo ítem conservan el criterio histórico; una pausa nunca completa; una meta ambigua no aborta el cierre. Un backfill acotado repara las corridas detenidas con cierre real. Migración `20261201190000`; pgTAP `lote_completo_por_operacion.test.sql`.
 - **Lote pausado por jornada (2026-12-01):** cuando el barrido de jornada alcanza la sesión de un lote, la corrida pasa a `PAUSADA` y su tarjeta se mueve de «Pausada» a «Actualizar avance» (la tarjeta del lote sustituye a la de sus ítems). Abrirla lleva directo al formulario de cierre del lote; al finalizar se pide el motivo de las horas excedidas (`OLVIDE_CERRAR` u `OTRO` con detalle) y el cierre usa el corte de la jornada como hora de fin, sin pedir hora real. La sesión se reactiva dentro de la misma transacción de `cerrar_sesion_lote` y luego se cierra, para no contar dos veces las horas del día. El barrido respeta una `fecha_fin_declarada` ya capturada. Migración `20261201090000`; pgTAP `lote_pausado_jornada_cierre.test.sql`.
 - **Aviso de ocupación y hora real de fin en el cierre de lote (2026-12-01):** el banner de «equipo ocupado» solo aparece en lotes `PLANIFICADA` (antes de iniciar); en un lote en proceso o pausado la máquina es del propio lote o queda libre, y el aviso estorbaba en el modal de detalle. Se corrige en `/operador` y en `/operador/mi-panel`. La «Hora real de fin (opcional)» del cierre de lote ya no bloquea con un «está adelantada» opaco: el campo nace vacío («déjala vacía si terminaste ahora»), se valida contra el inicio de la sesión y la tolerancia de 2 min en hora del taller, admite la madrugada del turno nocturno y el aviso muestra la hora actual de Tijuana. El tope de «Repartir el tiempo» descuenta la comida igual que el servidor. Sin migración.
