@@ -17,10 +17,9 @@ import { Label } from '@/compartido/componentes/ui/label';
 import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
 import { crearOrdenBasadaEnAnteriorAccion } from '@/modulos/ordenes/acciones/crear-orden-basada-anterior';
 
+/** Arranca en el día de hoy del taller; el operador puede moverla. */
 function fechaCompromisoInicial(): string {
-  const fecha = new Date();
-  fecha.setDate(fecha.getDate() + 30);
-  return fechaLocalNegocio(fecha);
+  return fechaLocalNegocio(new Date());
 }
 
 /** C8.6/O-03 B: confirma una nueva OP técnica sin copiar importes ni CxC. */
@@ -76,7 +75,7 @@ export function CrearOrdenBasadaEnAnteriorDialog({
         <DialogHeader>
           <DialogTitle>Nueva orden basada en {folioOrigen}</DialogTitle>
           <DialogDescription>
-            Crea una OP con folio propio y copia solo datos técnicos. No copia precios ni cuentas por cobrar.
+            Crea una OP con folio propio y copia material, calibre, medidas y ruteo. No copia precios ni cuentas por cobrar.
           </DialogDescription>
         </DialogHeader>
         {error ? <p role="alert" className="text-sm text-peligro-texto">{error}</p> : null}
