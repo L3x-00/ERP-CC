@@ -677,4 +677,96 @@ describe('VistaKanbanOperador agrupada por orden', () => {
     expect(pasos).toHaveLength(1);
     expect(pasos[0]!.textContent).toContain('DOB');
   });
+
+  it('muestra el cronómetro del lote con sesión activa', () => {
+    const sesion: NonNullable<LoteTablero['sesion']> = {
+      sesionId: 'sesion-1',
+      partidaId: 'partida-1',
+      programacionId: 'programacion-1',
+      actualizadoEnEsperado: '2026-11-27T10:00:00.000Z',
+      fechaInicio: '2026-11-27T15:00:00.000Z',
+      estadoSesion: 'activa',
+      horasNetas: 0.5,
+      operadorNombre: 'Jorge Ramírez',
+      motivoPausa: null,
+      pendienteActualizacionAvance: false,
+    };
+    render(createElement(VistaKanbanOperador, {
+      procesos: [],
+      lotes: [{
+        id: 'corrida-reloj',
+        codigo: 'LAS14',
+        estado: 'EN_PROCESO',
+        ordenId: 'orden-1',
+        folioOrden: 'OP-001251',
+        clienteNombre: 'alex prueba',
+        procesoNombre: 'CORTE LASER',
+        areaCodigo: 'LASER',
+        areaCodigos: ['LASER'],
+        cantidadPlanificada: 180,
+        limiteHoras: 0.25,
+        sesion,
+        items: [
+          { id: null, partidaId: 'partida-1', codigoItem: 'IT01', cantidad: 100 },
+          { id: null, partidaId: 'partida-2', codigoItem: 'IT02', cantidad: 80 },
+        ],
+        creadoEn: '2026-12-02T00:00:00.000Z',
+      }],
+      hoy: '2026-12-02',
+      soloLectura: false,
+      onAbrir: vi.fn(),
+      onAbrirOrden: vi.fn(),
+    }));
+
+    const tarjeta = screen.getByTestId('columna-en_proceso')
+      .querySelector('[data-testid="tarjeta-lote-piso-corrida-reloj"]');
+    expect(tarjeta).not.toBeNull();
+    expect(tarjeta!.querySelector('[data-testid="contador-sesion-lote-corrida-reloj"]')).not.toBeNull();
+  });
+
+  it('no muestra cronómetro vivo cuando la jornada dejó el lote pendiente de avance', () => {
+    render(createElement(VistaKanbanOperador, {
+      procesos: [],
+      lotes: [{
+        id: 'corrida-pendiente',
+        codigo: 'LAS15',
+        estado: 'EN_PROCESO',
+        ordenId: 'orden-1',
+        folioOrden: 'OP-001251',
+        clienteNombre: 'alex prueba',
+        procesoNombre: 'CORTE LASER',
+        areaCodigo: 'LASER',
+        areaCodigos: ['LASER'],
+        cantidadPlanificada: 180,
+        limiteHoras: 0.25,
+        sesion: {
+          sesionId: 'sesion-2',
+          partidaId: 'partida-1',
+          programacionId: 'programacion-1',
+          actualizadoEnEsperado: '2026-11-27T10:00:00.000Z',
+          fechaInicio: '2026-11-27T15:00:00.000Z',
+          estadoSesion: 'activa',
+          horasNetas: 0.5,
+          operadorNombre: 'Jorge Ramírez',
+          motivoPausa: null,
+          pendienteActualizacionAvance: true,
+        },
+        items: [
+          { id: null, partidaId: 'partida-1', codigoItem: 'IT01', cantidad: 100 },
+          { id: null, partidaId: 'partida-2', codigoItem: 'IT02', cantidad: 80 },
+        ],
+        creadoEn: '2026-12-02T00:00:00.000Z',
+      }],
+      hoy: '2026-12-02',
+      soloLectura: false,
+      onAbrir: vi.fn(),
+      onAbrirOrden: vi.fn(),
+    }));
+
+    const tarjeta = screen.getByTestId('columna-actualizar_avance')
+      .querySelector('[data-testid="tarjeta-lote-piso-corrida-pendiente"]');
+    expect(tarjeta).not.toBeNull();
+    expect(tarjeta!.querySelector('[data-testid="contador-sesion-lote-corrida-pendiente"]')).toBeNull();
+    expect(tarjeta!.textContent).toContain('Pausada');
+  });
 });

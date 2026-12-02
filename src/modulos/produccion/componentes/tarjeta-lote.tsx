@@ -4,6 +4,7 @@ import { Badge } from '@/compartido/componentes/ui/badge';
 import { cn } from '@/compartido/utilidades/cn';
 import { formatearFecha, formatearNumero } from '@/compartido/utilidades/formatear';
 import type { EstadoCorrida, LoteTablero } from '@/modulos/produccion/tipos/indice';
+import { ContadorSesionVivo } from './contador-sesion-vivo';
 
 export const ETIQUETA_ESTADO_LOTE: Record<EstadoCorrida, string> = {
   PLANIFICADA: 'Planificada',
@@ -56,6 +57,11 @@ export function TarjetaLote({
     && lote.estado !== 'CANCELADA'
     ? 'PAUSADA'
     : lote.estado;
+  // El cronómetro solo corre cuando la tarjeta se lee «En proceso». Una pausa
+  // por jornada puede conservar el estado de sesión viejo: el pendiente manda.
+  const sesionEnCurso = estadoMostrado === 'EN_PROCESO'
+    && lote.sesion?.estadoSesion === 'activa'
+    && lote.sesion.pendienteActualizacionAvance !== true;
   return (
     <div
       data-testid={testId}
@@ -103,6 +109,13 @@ export function TarjetaLote({
         {lote.folioOrden} · {lote.clienteNombre}
       </p>
       <p className="text-sm font-medium text-texto-primario">{lote.procesoNombre}</p>
+      {sesionEnCurso && lote.sesion ? (
+        <ContadorSesionVivo
+          fechaInicio={lote.sesion.fechaInicio}
+          limiteHoras={lote.limiteHoras ?? null}
+          testId={`contador-sesion-lote-${lote.id}`}
+        />
+      ) : null}
       <ul className="flex flex-col gap-1" data-testid={`items-${testId}`}>
         {lote.items.map((item) => (
           <li

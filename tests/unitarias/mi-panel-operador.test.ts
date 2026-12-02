@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   agruparMisProcesosPorOrden,
+  filtrarProcesosCubiertosPorLote,
   obtenerMisProcesos,
   resumirMiPanel,
 } from '@/modulos/produccion/utilidades/mi-panel-operador';
 import type { ProcesoEspacioOperador } from '@/modulos/produccion/tipos/espacio-operador';
+import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
 
 const OPERADOR = 'operador-1';
 const OTRO = 'operador-2';
@@ -17,6 +19,7 @@ function crearProceso(
     columna?: ProcesoEspacioOperador['columna'];
     partidaId?: string;
     piezasDisponibles?: number | null;
+    loteId?: string | null;
     sesiones?: Array<{
       operadorId: string;
       estadoSesion: 'activa' | 'pausada' | 'finalizada';
@@ -40,6 +43,7 @@ function crearProceso(
     partidaId: opciones.partidaId ?? id,
     columna: opciones.columna ?? 'bandeja',
     piezasDisponibles: opciones.piezasDisponibles ?? null,
+    loteId: opciones.loteId ?? null,
     reclamo: opciones.reclamante
       ? {
           id: `${id}-reclamo`,
@@ -240,5 +244,84 @@ describe('Mi panel de operador - cálculos', () => {
     expect(primera?.procesos.map(({ proceso }) => proceso.id))
       .toEqual(expect.arrayContaining(['p1', 'p2']));
     expect(primera?.procesos).toHaveLength(2);
+  });
+});
+
+describe('Mi panel - deduplicación por lote', () => {
+  const lote = {
+    id: 'lote-1',
+    ordenId: 'orden-1',
+    items: [{ partidaId: 'partida-1' }],
+  } as unknown as LoteTablero;
+
+  it('quita de la lista el proceso del lote que el operador ya reclama', () => {
+    const procesos = [
+      crearProceso('corte', { reclamante: OPERADOR, partidaId: 'partida-1', loteId: 'lote-1' }),
+      crearProceso('otro', { reclamante: OPERADOR, partidaId: 'partida-2' }),
+    ];
+
+    const visibles = filtrarProcesosCubiertosPorLote(
+      obtenerMisProcesos(procesos, OPERADOR),
+      [lote],
+      OPERADOR,
+    );
+
+    expect(visibles.map((item) => item.proceso.id)).toEqual(['otro']);
+  });
+
+  it('quita el proceso con sesión propia aunque el reclamo sea de otro', () => {
+    const procesos = [
+      crearProceso('corte', {
+        reclamante: OTRO,
+        partidaId: 'partida-1',
+        loteId: 'lote-1',
+        columna: 'en_proceso',
+        sesiones: [{ operadorId: OPERADOR, estadoSesion: 'activa', horasNetas: 0 }],
+      }),
+    ];
+
+    const visibles = filtrarProcesosCubiertosPorLote(
+      obtenerMisProcesos(procesos, OPERADOR),
+      [lote],
+      OPERADOR,
+    );
+
+    expect(visibles).toEqual([]);
+  });
+
+  it('conserva un proceso solo disponible aunque tenga loteId', () => {
+    const procesos = [
+      crearProceso('corte', {
+        partidaId: 'partida-1',
+        sesiones: [{ operadorId: OPERADOR, estadoSesion: 'finalizada', horasNetas: 2 }],
+      }),
+      crearProceso('doblado', {
+        partidaId: 'partida-1',
+        piezasDisponibles: 50,
+        loteId: 'lote-1',
+      }),
+    ];
+
+    const visibles = filtrarProcesosCubiertosPorLote(
+      obtenerMisProcesos(procesos, OPERADOR),
+      [lote],
+      OPERADOR,
+    );
+
+    expect(visibles.map((item) => item.proceso.id)).toEqual(['corte', 'doblado']);
+  });
+
+  it('conserva el proceso si el lote ya no está visible', () => {
+    const procesos = [
+      crearProceso('corte', { reclamante: OPERADOR, partidaId: 'partida-1', loteId: 'lote-1' }),
+    ];
+
+    const visibles = filtrarProcesosCubiertosPorLote(
+      obtenerMisProcesos(procesos, OPERADOR),
+      [],
+      OPERADOR,
+    );
+
+    expect(visibles.map((item) => item.proceso.id)).toEqual(['corte']);
   });
 });

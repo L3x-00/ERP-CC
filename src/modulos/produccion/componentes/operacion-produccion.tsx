@@ -29,6 +29,7 @@ import { FichaOrdenProduccion } from '@/modulos/produccion/componentes/ficha-ord
 import { HiloComentarios } from '@/modulos/comentarios/componentes/indice';
 import { KanbanProduccion, ETIQUETAS_ESTADO } from '@/modulos/produccion/componentes/kanban-produccion';
 import { DialogoDetalleLote } from '@/modulos/produccion/componentes/dialogo-detalle-lote';
+import { DetalleLoteFicha } from '@/modulos/produccion/componentes/detalle-lote-ficha';
 import { DialogoCierreLote } from '@/modulos/produccion/componentes/dialogo-cierre-lote';
 import {
   ordenConcluida,
@@ -133,6 +134,12 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
   )];
   const opcionesArea = opcionesFamiliaArea(datos.areas ?? datosIniciales.areas ?? [], codigosAreaConTrabajo);
   const ordenSeleccionada = datos.ordenes.find((orden) => orden.id === ordenSeleccionadaId) ?? null;
+  // La ficha del lote se integra a la orden elegida. `datos.lotes` ya excluye
+  // lotes terminados y respeta los filtros del tablero; no se consulta aparte.
+  const lotesDeOrden = useMemo(
+    () => (datos.lotes ?? []).filter((lote) => lote.ordenId === ordenSeleccionada?.id),
+    [datos.lotes, ordenSeleccionada?.id],
+  );
   // Auditoría 5 PR: el resumen administrativo sigue la sesión en marcha de la
   // orden, no la identidad HMAC del navegador, para que un administrador que
   // supervisa a otro operador también vea la pausa administrativa.
@@ -461,6 +468,32 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
                   procesando={procesando}
                   onPausarAdministrativa={cerrarComoSupervisor}
                 />
+
+                {lotesDeOrden.length > 0 ? (
+                  <details
+                    className="rounded-base border border-borde p-3"
+                    data-testid="trabajo-por-lotes-orden"
+                    open
+                  >
+                    <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                      Trabajo por lotes ({lotesDeOrden.length})
+                    </summary>
+                    <div className="mt-3 flex flex-col gap-3">
+                      {lotesDeOrden.map((lote) => (
+                        <article
+                          key={lote.id}
+                          className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-2/30 p-3"
+                          data-testid={`ficha-lote-orden-${lote.id}`}
+                        >
+                          <p className="font-mono text-sm font-semibold text-texto-primario">
+                            Lote {lote.codigo} · {lote.folioOrden}
+                          </p>
+                          <DetalleLoteFicha lote={lote} sufijoTestId={`-${lote.id}`} />
+                        </article>
+                      ))}
+                    </div>
+                  </details>
+                ) : null}
 
                 <details
                   className="rounded-base border border-borde p-3"

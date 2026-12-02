@@ -2,6 +2,7 @@ import type {
   GrupoOrdenEspacioOperador,
   ProcesoEspacioOperador,
 } from '@/modulos/produccion/tipos/espacio-operador';
+import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
 import { agruparProcesosPorOrden } from '@/modulos/produccion/tipos/espacio-operador';
 
 export type EstadoMiProceso =
@@ -132,6 +133,28 @@ export function obtenerMisProcesos(
         ),
       };
     });
+}
+
+/**
+ * Un lote visible ya se pinta en «Lotes activos». Para no repetir su proceso en
+ * «Mis procesos» se oculta solo cuando el operador es quien lo reclamó o ya
+ * trabajó en él; un proceso únicamente disponible sigue a la vista porque el
+ * operador todavía puede reclamarlo. Los totales y sugerencias no se tocan.
+ */
+export function filtrarProcesosCubiertosPorLote(
+  misProcesos: readonly MiProceso[],
+  lotes: readonly LoteTablero[],
+  operadorId: string,
+): MiProceso[] {
+  const lotesVisibles = new Set(lotes.map((lote) => lote.id));
+  return misProcesos.filter(({ proceso }) => {
+    if (proceso.loteId === null || proceso.loteId === undefined) return true;
+    if (!lotesVisibles.has(proceso.loteId)) return true;
+    const esMio = (proceso.reclamo?.operadorId === operadorId
+      && proceso.reclamo.estado === 'activo')
+      || proceso.sesiones.some((sesion) => sesion.operadorId === operadorId);
+    return !esMio;
+  });
 }
 
 /** Orden de «Mis procesos» con los procesos del operador que la componen. */

@@ -138,4 +138,84 @@ describe('Kanban de Producción con lotes', () => {
     expect(screen.getByRole('region', { name: 'En proceso' })
       .querySelector('[data-testid="tarjeta-lote-produccion-corrida-pausada"]')).toBeNull();
   });
+
+  it('deja una tarjeta por orden en En proceso y mueve el lote a su línea con cronómetro', () => {
+    const ordenEnProceso = {
+      id: 'orden-1',
+      folio: 'OP-001251',
+      estadoKanban: 'en_proceso',
+      esInterna: false,
+      clienteNombre: 'alex prueba',
+      partidas: [],
+      sesiones: [],
+      notasEntrega: [],
+      fechaCompromiso: '2026-12-10',
+    } as never;
+    const loteActivo: LoteTablero = {
+      ...LOTE,
+      id: 'corrida-activa',
+      codigo: 'LAS14',
+      estado: 'EN_PROCESO',
+      ordenId: 'orden-1',
+      folioOrden: 'OP-001251',
+      clienteNombre: 'alex prueba',
+      cantidadPlanificada: 180,
+      limiteHoras: 0.25,
+      items: [
+        { id: null, partidaId: 'partida-1', codigoItem: 'IT01', cantidad: 100 },
+        { id: null, partidaId: 'partida-2', codigoItem: 'IT02', cantidad: 80 },
+      ],
+      sesion: {
+        sesionId: 'sesion-1',
+        partidaId: 'partida-1',
+        programacionId: 'programacion-1',
+        actualizadoEnEsperado: '2026-12-02T10:00:00.000Z',
+        fechaInicio: '2026-12-02T15:00:00.000Z',
+        estadoSesion: 'activa',
+        horasNetas: 0.5,
+        operadorNombre: 'alex',
+        motivoPausa: null,
+        pendienteActualizacionAvance: false,
+      },
+    };
+
+    render(createElement(KanbanProduccion, {
+      ordenes: [ordenEnProceso],
+      lotes: [loteActivo],
+      ordenSeleccionadaId: null,
+      estadosActivos: [],
+      actualizando: false,
+      onSeleccionarOrden: vi.fn(),
+      onAbrirLote: vi.fn(),
+      onAlternarEstado: vi.fn(),
+    }));
+
+    const columna = screen.getByRole('region', { name: 'En proceso' });
+    expect(columna.querySelector('[data-testid="tarjeta-lote-produccion-corrida-activa"]')).toBeNull();
+    const tarjetaOrden = screen.getByTestId('tarjeta-produccion-orden-1');
+    expect(tarjetaOrden.textContent).toContain('En proceso por lotes');
+    expect(tarjetaOrden.textContent).toContain('LAS14');
+    expect(tarjetaOrden.textContent).toContain('2 ítems');
+    expect(screen.getByTestId('lotes-orden-orden-1')).toBeTruthy();
+    expect(screen.getByTestId('contador-lote-orden-corrida-activa')).toBeTruthy();
+    expect(screen.getByTestId('conteo-columna-en_proceso').textContent).toBe('1');
+    expect(screen.getByText(/1 órdenes visibles/)).toBeTruthy();
+  });
+
+  it('conserva la tarjeta del lote en En proceso cuando no hay tarjeta de orden', () => {
+    render(createElement(KanbanProduccion, {
+      ordenes: [],
+      lotes: [{ ...LOTE, id: 'corrida-huerfana', codigo: 'LAS16', estado: 'EN_PROCESO' }],
+      ordenSeleccionadaId: null,
+      estadosActivos: [],
+      actualizando: false,
+      onSeleccionarOrden: vi.fn(),
+      onAlternarEstado: vi.fn(),
+    }));
+
+    const columna = screen.getByRole('region', { name: 'En proceso' });
+    expect(columna.querySelector('[data-testid="tarjeta-lote-produccion-corrida-huerfana"]')).not.toBeNull();
+    expect(screen.getByTestId('conteo-columna-en_proceso').textContent).toBe('1');
+    expect(screen.getByText(/0 órdenes y 1 lotes visibles/)).toBeTruthy();
+  });
 });

@@ -12,6 +12,7 @@ import type {
 import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
 import { agruparLotesPorOrden } from '@/modulos/produccion/servicios/lotes-tablero-servicio';
 import { columnaAdminLote } from '@/modulos/produccion/utilidades/columna-lote';
+import { ContadorSesionVivo } from './contador-sesion-vivo';
 import { GrupoLotesOrden } from './grupo-lotes-orden';
 import {
   ESTADOS_KANBAN_PRODUCCION,
@@ -128,22 +129,49 @@ export function KanbanProduccion({
     lote.sesion?.pendienteActualizacionAvance === true;
   const columnaDeLote = (lote: LoteTablero): EstadoKanbanProduccion | null =>
     columnaAdminLote(lote.estado, pendienteDeLote(lote));
-  // Solo cuentan como «visibles» los lotes que caen en una columna del tablero;
-  // los terminados o cancelados no se pintan.
-  const lotesActivos = lotes.filter((lote) => columnaDeLote(lote) !== null);
   const pausadaActiva = estadosActivos.length === 0 || estadosActivos.includes('pausada');
   // Una orden cuyo lote pausado pendiente se pinta en «Pausada» se representa
   // con la tarjeta del lote. La ocultación depende de que esa columna esté
   // visible, para no dejar la orden sin ninguna representación.
   const ordenesConLotePausadoVisible = new Set(
-    (pausadaActiva ? lotesActivos : [])
+    (pausadaActiva ? lotes : [])
       .filter((lote) => columnaDeLote(lote) === 'pausada')
       .map((lote) => lote.ordenId),
   );
-  const ordenesVisiblesTotales = ordenes.filter(
-    (orden) => !(orden.estadoKanban === 'pausada'
-      && ordenesConLotePausadoVisible.has(orden.id)),
-  ).length;
+  // En «En proceso» la orden es la unidad: su lote se resume dentro de la
+  // tarjeta y no se pinta aparte. Bandeja y Pausada conservan la tarjeta del
+  // lote. Un lote sin tarjeta de orden en la misma columna se pinta igual: es
+  // la red de seguridad para no ocultar trabajo real.
+  const columnas = ESTADOS_KANBAN_PRODUCCION.map((estado) => {
+    const activa = estadosActivos.length === 0 || estadosActivos.includes(estado);
+    const ordenesColumna = ordenes.filter(
+      (orden) => orden.estadoKanban === estado
+        && !(estado === 'pausada' && ordenesConLotePausadoVisible.has(orden.id)),
+    );
+    const idsConTarjeta = new Set(ordenesColumna.map((orden) => orden.id));
+    const lotesDelEstado = lotes.filter((lote) => columnaDeLote(lote) === estado);
+    const lotesColumna = !activa
+      ? []
+      : estado === 'en_proceso'
+        ? lotesDelEstado.filter((lote) => !idsConTarjeta.has(lote.ordenId))
+        : lotesDelEstado;
+    return { estado, ordenesColumna, lotesColumna };
+  });
+  const totalOrdenesPintadas = columnas.reduce(
+    (total, columna) => total + columna.ordenesColumna.length,
+    0,
+  );
+  const totalLotesPintados = columnas.reduce(
+    (total, columna) => total + columna.lotesColumna.length,
+    0,
+  );
+  const lotesEnProcesoPorOrden = new Map<string, LoteTablero[]>();
+  for (const lote of lotes) {
+    if (columnaDeLote(lote) !== 'en_proceso') continue;
+    const actuales = lotesEnProcesoPorOrden.get(lote.ordenId) ?? [];
+    actuales.push(lote);
+    lotesEnProcesoPorOrden.set(lote.ordenId, actuales);
+  }
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-labelledby="titulo-kanban-produccion">
@@ -154,7 +182,7 @@ export function KanbanProduccion({
         <p className="text-sm text-texto-secundario" aria-live="polite">
           {actualizando
             ? 'Actualizando…'
-            : `${ordenesVisiblesTotales} órdenes${lotesActivos.length > 0 ? ` y ${lotesActivos.length} lotes` : ''} visibles`}
+            : `${totalOrdenesPintadas} órdenes${totalLotesPintados > 0 ? ` y ${totalLotesPintados} lotes` : ''} visibles`}
         </p>
       </div>
       <fieldset className="flex flex-wrap gap-2 text-sm">
@@ -174,15 +202,7 @@ export function KanbanProduccion({
         ))}
       </fieldset>
       <div className="grid gap-3 xl:grid-cols-5" data-testid="kanban-produccion">
-        {ESTADOS_KANBAN_PRODUCCION.map((estado) => {
-          const columnaActiva = estadosActivos.length === 0 || estadosActivos.includes(estado);
-          const ordenesColumna = ordenes.filter(
-            (orden) => orden.estadoKanban === estado
-              && !(estado === 'pausada' && ordenesConLotePausadoVisible.has(orden.id)),
-          );
-          const lotesColumna = columnaActiva
-            ? lotes.filter((lote) => columnaDeLote(lote) === estado)
-            : [];
+        {columnas.map(({ estado, ordenesColumna, lotesColumna }) => {
           return (
             <section
               key={estado}
@@ -193,7 +213,10 @@ export function KanbanProduccion({
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-texto-secundario">
                   {ETIQUETAS_ESTADO[estado]}
                 </h3>
-                <Badge variante={VARIANTES_ESTADO[estado]}>
+                <Badge
+                  variante={VARIANTES_ESTADO[estado]}
+                  data-testid={`conteo-columna-${estado}`}
+                >
                   {ordenesColumna.length + lotesColumna.length}
                 </Badge>
               </div>
@@ -252,6 +275,36 @@ export function KanbanProduccion({
                         etiqueta={ETIQUETAS_ESTADO[orden.estadoKanban]}
                       />
                     </div>
+                    {(lotesEnProcesoPorOrden.get(orden.id) ?? []).length > 0 ? (
+                      <div
+                        className="flex flex-col gap-1"
+                        data-testid={`lotes-orden-${orden.id}`}
+                      >
+                        {(lotesEnProcesoPorOrden.get(orden.id) ?? []).map((lote) => {
+                          const sesionEnCurso = lote.sesion?.estadoSesion === 'activa'
+                            && lote.sesion.pendienteActualizacionAvance !== true;
+                          return (
+                            <div
+                              key={lote.id}
+                              className="flex flex-wrap items-center gap-1.5 text-[11px] text-texto-secundario"
+                            >
+                              <span>
+                                En proceso por lotes ·{' '}
+                                <span className="font-mono">{lote.codigo}</span> ·{' '}
+                                {lote.items.length} {lote.items.length === 1 ? 'ítem' : 'ítems'}
+                              </span>
+                              {sesionEnCurso && lote.sesion ? (
+                                <ContadorSesionVivo
+                                  fechaInicio={lote.sesion.fechaInicio}
+                                  limiteHoras={lote.limiteHoras ?? null}
+                                  testId={`contador-lote-orden-${lote.id}`}
+                                />
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                     <p className="text-sm font-medium text-texto-secundario">{avanceOrden(orden)}</p>
                     {orden.clienteNombre ? (
                       <p

@@ -47,6 +47,7 @@ import { tiempoAcumuladoLegible } from '@/modulos/produccion/utilidades/formato-
 
 import {
   agruparMisProcesosPorOrden,
+  filtrarProcesosCubiertosPorLote,
   obtenerMisProcesos,
   resumirMiPanel,
   resumirJornadaDiaria,
@@ -176,12 +177,12 @@ export function PaginaMiPanelOperador({
   const porcentajeJornada = horasJornadaHoy > 0
     ? Math.min(100, Math.max(0, jornada.horasConsolidadas / horasJornadaHoy * 100))
     : 0;
-  const visibles = useMemo(
-    () => filtro === 'todos'
-      ? misProcesos
-      : misProcesos.filter((item) => item.estado === filtro),
-    [misProcesos, filtro],
-  );
+  const visibles = useMemo(() => {
+    const sinDuplicados = filtrarProcesosCubiertosPorLote(misProcesos, lotes ?? [], operadorId);
+    return filtro === 'todos'
+      ? sinDuplicados
+      : sinDuplicados.filter((item) => item.estado === filtro);
+  }, [lotes, misProcesos, filtro, operadorId]);
 
   // Punto 10: una tarjeta por orden. El filtro se aplica antes de agrupar para
   // que la tarjeta solo muestre los procesos que coinciden con el estado elegido.
