@@ -69,73 +69,45 @@ function argumentosPeriodo(filtro: FiltroPeriodoDashboard): {
   return { p_fecha_inicio: filtro.fechaInicio, p_fecha_fin: filtro.fechaFin };
 }
 
-async function obtenerEjecutivas(
+/**
+ * Secciones que puede componer `obtener_dashboard_consolidado`. El servicio
+ * pide solo las que el rol tiene autorizadas; la función no conoce el rol.
+ */
+type SeccionDashboardConsolidado = 'ejecutivas' | 'costoTi' | 'equipo' | 'contador' | 'vendedor';
+
+type RespuestaConsolidada = Record<string, unknown>;
+
+async function obtenerConsolidado(
   cliente: ClienteDashboard,
   filtro: FiltroPeriodoDashboard,
-): Promise<MetricasEjecutivas> {
-  const { data, error } = await cliente.rpc(
-    'obtener_metricas_dashboard_ejecutivo',
-    argumentosPeriodo(filtro),
-  );
-  if (error || data === null) throw new Error(error?.message ?? 'Métricas ejecutivas ausentes');
-  const metricas = mapearMetricasEjecutivas(data);
-  // OBS-29/TI: dato aditivo; si la RPC aún no está aplicada en remoto, el
-  // dashboard sigue funcionando sin la tarjeta de costo.
-  const costoTi = await obtenerCostoTi(cliente, filtro);
-  if (costoTi) metricas.costoTi = costoTi;
-  return metricas;
+  usuarioId: string,
+  secciones: readonly SeccionDashboardConsolidado[],
+): Promise<RespuestaConsolidada> {
+  const { data, error } = await cliente.rpc('obtener_dashboard_consolidado', {
+    ...argumentosPeriodo(filtro),
+    p_usuario_id: secciones.includes('vendedor') ? usuarioId : null,
+    p_secciones: [...secciones],
+  });
+  if (error || data === null) throw new Error(error?.message ?? 'Métricas del dashboard ausentes');
+  if (typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Respuesta consolidada inválida');
+  }
+  return data as RespuestaConsolidada;
 }
 
 /**
- * OBS-29/TI: costo de producción de los trabajos internos del periodo. Devuelve
- * `null` si la RPC no está disponible (migración pendiente) para no tumbar el
- * dashboard.
+ * OBS-29/TI: el costo de trabajos internos es aditivo. La función consolidada
+ * omite la clave si esa sección falla, así que su ausencia no tumba el
+ * dashboard. Un JSON con forma inesperada tampoco: se degrada a `null` como
+ * hacía el `try/catch` anterior.
  */
-async function obtenerCostoTi(
-  cliente: ClienteDashboard,
-  filtro: FiltroPeriodoDashboard,
-): Promise<CostoTiComparativoDashboard | null> {
+function obtenerCostoTiTolerante(valor: unknown): CostoTiComparativoDashboard | null {
+  if (valor === undefined) return null;
   try {
-    const { data, error } = await cliente.rpc('obtener_costo_ti_periodo', argumentosPeriodo(filtro));
-    if (error || data === null) return null;
-    return mapearCostoTiPeriodo(data);
+    return mapearCostoTiPeriodo(valor);
   } catch {
     return null;
   }
-}
-
-async function obtenerVendedor(
-  cliente: ClienteDashboard,
-  usuarioId: string,
-  filtro: FiltroPeriodoDashboard,
-): Promise<MetricasVendedor> {
-  const { data, error } = await cliente.rpc('obtener_metricas_vendedor', {
-    ...argumentosPeriodo(filtro),
-    p_usuario_id: usuarioId,
-  });
-  if (error || data === null) throw new Error(error?.message ?? 'Métricas de vendedor ausentes');
-  return mapearMetricasVendedor(data);
-}
-
-async function obtenerEquipo(
-  cliente: ClienteDashboard,
-  filtro: FiltroPeriodoDashboard,
-): Promise<MetricasPipelineEquipo> {
-  const { data, error } = await cliente.rpc(
-    'obtener_metricas_pipeline_equipo',
-    argumentosPeriodo(filtro),
-  );
-  if (error || data === null) throw new Error(error?.message ?? 'Métricas de equipo ausentes');
-  return mapearMetricasPipelineEquipo(data);
-}
-
-async function obtenerContador(
-  cliente: ClienteDashboard,
-  filtro: FiltroPeriodoDashboard,
-): Promise<MetricasContador> {
-  const { data, error } = await cliente.rpc('obtener_metricas_contador', argumentosPeriodo(filtro));
-  if (error || data === null) throw new Error(error?.message ?? 'Métricas de contador ausentes');
-  return mapearMetricasContador(data);
 }
 
 /** Meta de referencia de conversión de pipeline (DAS-05); no es un dato del RPC. */
@@ -223,15 +195,17 @@ export async function obtenerDashboardPorRol(
 
   if (rol === 'vendedor') {
     if (!tienePermiso(rol, permisos, 'ver_clientes')) return base;
-    const vendedor = await obtenerVendedor(supabase, usuarioId, filtro);
+    const datos = await obtenerConsolidado(supabase, filtro, usuarioId, ['vendedor']);
+    const vendedor = mapearMetricasVendedor(datos.vendedor);
     return { ...base, vendedor, tarjetas: tarjetasVendedor(vendedor) };
   }
 
   if (rol === 'contador') {
     if (!tienePermiso(rol, permisos, 'ver_finanzas')) return base;
-    const contador = await obtenerContador(supabase, filtro);
-    const costoTi = await obtenerCostoTi(supabase, filtro);
+    const datos = await obtenerConsolidado(supabase, filtro, usuarioId, ['contador', 'costoTi']);
+    const contador = mapearMetricasContador(datos.contador);
     const tarjetas: TarjetaMetrica[] = [...tarjetasContador(contador)];
+    const costoTi = obtenerCostoTiTolerante(datos.costoTi);
     if (costoTi) {
       tarjetas.push(
         tarjeta(
@@ -248,7 +222,8 @@ export async function obtenerDashboardPorRol(
 
   if (rol === 'gerente') {
     if (!tienePermiso(rol, permisos, 'ver_pipeline_equipo')) return base;
-    const equipo = await obtenerEquipo(supabase, filtro);
+    const datos = await obtenerConsolidado(supabase, filtro, usuarioId, ['equipo']);
+    const equipo = mapearMetricasPipelineEquipo(datos.equipo);
     const produccion = equipo.actual.ordenes;
     return {
       ...base,
@@ -258,7 +233,13 @@ export async function obtenerDashboardPorRol(
     };
   }
 
-  const ejecutivas = await obtenerEjecutivas(supabase, filtro);
+  const secciones: SeccionDashboardConsolidado[] = ['ejecutivas', 'costoTi'];
+  if (tienePermiso(rol, permisos, 'ver_pipeline_equipo')) secciones.push('equipo');
+  if (tienePermiso(rol, permisos, 'ver_finanzas')) secciones.push('contador');
+  const datos = await obtenerConsolidado(supabase, filtro, usuarioId, secciones);
+  const ejecutivas = mapearMetricasEjecutivas(datos.ejecutivas);
+  const costoTi = obtenerCostoTiTolerante(datos.costoTi);
+  if (costoTi) ejecutivas.costoTi = costoTi;
   const resultado: DashboardConsolidado = {
     ...base,
     ejecutivas,
@@ -267,12 +248,12 @@ export async function obtenerDashboardPorRol(
     tarjetas: tarjetasEjecutivas(ejecutivas),
   };
   if (tienePermiso(rol, permisos, 'ver_pipeline_equipo')) {
-    const equipo = await obtenerEquipo(supabase, filtro);
+    const equipo = mapearMetricasPipelineEquipo(datos.equipo);
     resultado.equipo = equipo;
     resultado.tarjetas = [...resultado.tarjetas, ...tarjetasEquipo(equipo)];
   }
   if (tienePermiso(rol, permisos, 'ver_finanzas')) {
-    const contador = await obtenerContador(supabase, filtro);
+    const contador = mapearMetricasContador(datos.contador);
     resultado.contador = contador;
     resultado.tarjetas = [...resultado.tarjetas, ...tarjetasContador(contador)];
   }
