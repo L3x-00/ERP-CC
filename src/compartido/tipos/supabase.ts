@@ -6196,6 +6196,15 @@ export type Database = {
         Args: { p_orden_id: string }
         Returns: Json
       }
+      obtener_dashboard_consolidado: {
+        Args: {
+          p_fecha_fin: string
+          p_fecha_inicio: string
+          p_secciones: string[]
+          p_usuario_id: string | null
+        }
+        Returns: Json
+      }
       obtener_metricas_dashboard_ejecutivo: {
         Args: { p_fecha_fin: string; p_fecha_inicio: string }
         Returns: Json
