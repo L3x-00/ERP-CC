@@ -80,7 +80,7 @@ import {
   avisoHorasComida,
   duracionLegible,
   etiquetaDiaLargo,
-  etiquetaFechaHora,
+  etiquetaFechaHoraNegocio,
   horasBloquePausa,
   horasLegibles,
   maximoHorasVisiblesBloque,
@@ -872,7 +872,7 @@ export function DetalleProcesoOperador({
       }
       if (alternativa) {
         acciones.push({
-          etiqueta: `Usar el bloque del ${etiquetaFechaHora(alternativa.fechaInicio)}`,
+          etiqueta: `Usar el bloque del ${etiquetaFechaHoraNegocio(alternativa.fechaInicio)}`,
           alElegir: () => {
             setSesionCorreccionId(alternativa.id);
             setAvancePiezas(String(alternativa.piezasProducidas));
@@ -1841,7 +1841,7 @@ export function DetalleProcesoOperador({
               className="font-medium text-texto-primario"
               data-testid="tiempo-acumulado-detalle"
             >
-              Tiempo acumulado: {tiempoAcumuladoLegible(proceso.horasAcumuladas ?? 0)}
+              Tiempo del proceso: {tiempoAcumuladoLegible(proceso.horasAcumuladas ?? 0)}
             </span>
             <span className="text-texto-tenue">Bloque actual</span>
             <ContadorSesionVivo
@@ -1850,7 +1850,7 @@ export function DetalleProcesoOperador({
               testId="contador-sesion-detalle"
             />
             <span className="text-texto-secundario">
-              Sesión iniciada {etiquetaFechaHora(proceso.sesionActiva.fechaInicio)}
+              Sesión iniciada {etiquetaFechaHoraNegocio(proceso.sesionActiva.fechaInicio)} (hora del taller)
             </span>
             <span className="text-xs text-texto-tenue">
               Estimado de la orden: {horasLegibles(proceso.horasEstimadas)}. Si ya se superó,
@@ -1884,7 +1884,9 @@ export function DetalleProcesoOperador({
                         </Badge>
                       </div>
                       <p className="text-xs text-texto-secundario">
-                        {etiquetaFechaHora(sesion.fechaInicio)} → {etiquetaFechaHora(sesion.fechaFin)}
+                        {etiquetaFechaHoraNegocio(sesion.fechaInicio)} → {sesion.fechaFin
+                          ? etiquetaFechaHoraNegocio(sesion.fechaFin)
+                          : 'sin cierre'}
                         {' . '}{formatearNumero(sesion.piezasProducidas, 0)} piezas
                         {' . '}{horasLegibles(sesion.horasNetas)} netas
                       </p>
@@ -2013,7 +2015,9 @@ export function DetalleProcesoOperador({
           </p>
         ) : null}
 
-        {mensaje && !mensaje.exito && mensaje.codigo !== 'primera_pieza_pendiente' ? (
+        {mensaje && !mensaje.exito
+          && mensaje.codigo !== 'primera_pieza_pendiente'
+          && mensaje.codigo !== 'horas_extra_sin_autorizacion' ? (
           <p role="alert" className="text-sm text-peligro-texto">
             {mensaje.error}
           </p>
@@ -2041,12 +2045,10 @@ export function DetalleProcesoOperador({
                 El día ya acumuló más de la jornada
               </p>
               <p className="text-xs text-texto-secundario">
-                La jornada son {HORAS_JORNADA_PREDETERMINADA} h netas del día y suma todas tus
-                sesiones (la comida de 12 a 13 no se cuenta). Este cierre agregaría el tiempo de
-                la sesión en marcha y superaría el límite del turno. Si el proceso terminó antes y
-                la sesión quedó abierta por olvido, corrige la <strong>hora real de conclusión</strong>
-                {' '}en el formulario y vuelve a intentar. Si de verdad trabajaste de más, justifica
-                el exceso o pide aprobación a un responsable.
+                La jornada son {HORAS_JORNADA_PREDETERMINADA} h netas y suma todas tus sesiones de
+                hoy (la comida de 12 a 13 no se cuenta). Si el trabajo fue real, escribe el motivo y
+                el cierre continúa solo. Si terminaste antes y la sesión quedó abierta por olvido,
+                corrige la hora real.
               </p>
             </div>
             {mensajeJustificacion ? (
@@ -2060,6 +2062,16 @@ export function DetalleProcesoOperador({
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                tamano="sm"
+                variante="primario"
+                disabled={procesandoJustificacion}
+                onClick={() => setJustificacionAbierta((valor) => !valor)}
+                data-testid="justificar-horas-extra"
+              >
+                Justificar horas extra
+              </Button>
               <Button
                 type="button"
                 tamano="sm"
@@ -2077,16 +2089,6 @@ export function DetalleProcesoOperador({
                 data-testid="corregir-hora-fin"
               >
                 Corregir hora real
-              </Button>
-              <Button
-                type="button"
-                tamano="sm"
-                variante="secundario"
-                disabled={procesandoJustificacion}
-                onClick={() => setJustificacionAbierta((valor) => !valor)}
-                data-testid="justificar-horas-extra"
-              >
-                Justificar horas extra
               </Button>
               <Button
                 type="button"
@@ -2140,7 +2142,9 @@ export function DetalleProcesoOperador({
             </p>
             <p className="text-xs text-texto-secundario">
               {sesionPausada.operadorNombre}
-              {' · '}{etiquetaFechaHora(sesionPausada.fechaInicio)} → {etiquetaFechaHora(sesionPausada.fechaFin)}
+              {' · '}{etiquetaFechaHoraNegocio(sesionPausada.fechaInicio)} → {sesionPausada.fechaFin
+                ? etiquetaFechaHoraNegocio(sesionPausada.fechaFin)
+                : 'sin cierre'}
               {' · '}{horasLegibles(sesionPausada.horasNetas)} netas
             </p>
             <p
@@ -2341,7 +2345,7 @@ export function DetalleProcesoOperador({
                     </Select>
                   </label>
                   <label className={`${CLASE_ETIQUETA} sm:col-span-2`}>
-                    Hora real de conclusión
+                    Hora real de conclusión (hora del taller)
                     <Input
                       ref={asignarHoraFin}
                       id="hora-fin-cierre"
@@ -2354,9 +2358,10 @@ export function DetalleProcesoOperador({
                       data-testid="hora-fin-cierre"
                     />
                     <span className="text-xs font-normal text-texto-tenue">
-                      Solo la hora: la fecha se toma del día de negocio del taller. Se usa para
-                      calcular el tiempo real del proceso. Si terminó antes y olvidaste cerrar la
-                      sesión, corrige esta hora para no cargar horas de más.
+                      Solo la hora: la fecha se toma del día de negocio del taller y la hora se
+                      interpreta en Tijuana. No uses la hora de tu equipo si está en otra zona.
+                      Se usa para calcular el tiempo real del proceso. Si terminó antes y olvidaste
+                      cerrar la sesión, corrige esta hora para no cargar horas de más.
                     </span>
                   </label>
                   {estadoDestino === 'pausada' ? (
@@ -3079,7 +3084,7 @@ export function DetalleProcesoOperador({
                       .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio))
                       .map((sesion) => (
                         <option key={sesion.id} value={sesion.id}>
-                          {etiquetaFechaHora(sesion.fechaInicio)} · {horasLegibles(sesion.horasNetas)} registradas
+                          {etiquetaFechaHoraNegocio(sesion.fechaInicio)} · {horasLegibles(sesion.horasNetas)} registradas
                           {' · '}bloque de {duracionLegible(horasBloquePausa(sesion) ?? 0)}
                         </option>
                       ))}
@@ -3590,7 +3595,7 @@ export function DetalleProcesoOperador({
         {sesionAnterior ? (
           <div className="grid gap-2 text-sm">
             <Dato etiqueta="Operador" valor={sesionAnterior.operadorNombre} />
-            <Dato etiqueta="Periodo" valor={`${etiquetaFechaHora(sesionAnterior.fechaInicio)} → ${etiquetaFechaHora(sesionAnterior.fechaFin)}`} />
+            <Dato etiqueta="Periodo" valor={`${etiquetaFechaHoraNegocio(sesionAnterior.fechaInicio)} → ${sesionAnterior.fechaFin ? etiquetaFechaHoraNegocio(sesionAnterior.fechaFin) : 'sin cierre'}`} />
             <Dato etiqueta="Piezas" valor={formatearNumero(sesionAnterior.piezasProducidas, 0)} />
             <Dato etiqueta="Tiempo registrado" valor={horasLegibles(sesionAnterior.horasNetas)} />
           </div>
