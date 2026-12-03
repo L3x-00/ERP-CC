@@ -9,6 +9,7 @@ import {
   ErrorProduccion,
   autorizarExcesoEstimadoServicio,
   cerrarSesionTrabajoServicio,
+  declararHoraFinAhoraServicio,
   fechaHoraLocalTallerAIso,
   limpiarHoraFinSesionServicio,
   mensajeErrorSesion,
@@ -60,13 +61,22 @@ export async function cerrarSesionSupervisorAccion(
     // con el operador dueño de la sesión antes de cerrar.
     if (analisis.data.motivoExceso && analisis.data.detalleExceso) {
       // La hora real primero: la autorización del exceso se mide con
-      // `fecha_fin_declarada`, igual que el cierre.
-      if (analisis.data.estadoDestino === 'finalizada' && analisis.data.horaFin) {
-        await registrarHoraFinSesionServicio(admin, {
-          sesionId: analisis.data.sesionId,
-          operadorId: sesion.operador_id,
-          fechaFin: fechaHoraLocalTallerAIso(analisis.data.horaFin),
-        });
+      // `fecha_fin_declarada`, igual que el cierre. Sin hora capturada, el
+      // servidor sella su propio now() en este instante.
+      if (analisis.data.estadoDestino === 'finalizada'
+        && (analisis.data.horaFin || analisis.data.usarHoraServidor)) {
+        if (analisis.data.usarHoraServidor) {
+          await declararHoraFinAhoraServicio(admin, {
+            sesionId: analisis.data.sesionId,
+            operadorId: sesion.operador_id,
+          });
+        } else if (analisis.data.horaFin) {
+          await registrarHoraFinSesionServicio(admin, {
+            sesionId: analisis.data.sesionId,
+            operadorId: sesion.operador_id,
+            fechaFin: fechaHoraLocalTallerAIso(analisis.data.horaFin),
+          });
+        }
         // El administrador autoriza el exceso del día con VIGENTE; queda
         // registrado que él lo autorizó aunque la sesión sea del operador.
         await registrarJustificacionCierreSesionServicio(admin, {
@@ -135,7 +145,10 @@ export async function cerrarSesionSupervisorAccion(
       }
     }
     // C20: no dejar una hora declarada huérfana si el cierre no se completó.
-    if (analisis.data.horaFin) {
+    // Excepción: si se pidió aprobación, la hora sellada se conserva para que
+    // el reintento tras la aprobación use exactamente las horas autorizadas.
+    if (codigo !== 'aprobacion_supervisor_requerida'
+      && (analisis.data.horaFin || analisis.data.usarHoraServidor)) {
       try {
         await limpiarHoraFinSesionServicio(admin, {
           sesionId: analisis.data.sesionId,

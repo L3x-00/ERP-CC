@@ -439,7 +439,10 @@ export function DetalleProcesoOperador({
     { tipo: 'ok' | 'error'; texto: string } | null
   >(null);
   const [itemsCorrida, setItemsCorrida] = useState<ItemCorrida[]>([]);
-  const [ahoraAviso] = useState(() => new Date());
+  // Reloj vivo: la ficha puede quedar abierta horas (se abre para iniciar la
+  // sesión y se cierra al terminarla). Si el instante se congela al montar,
+  // cualquier hora real posterior se rechaza como futura.
+  const [ahoraAviso, setAhoraAviso] = useState(() => new Date());
   const [mensajePrimeraPieza, setMensajePrimeraPieza] = useState<
     { tipo: 'ok' | 'error'; texto: string } | null
   >(null);
@@ -450,6 +453,13 @@ export function DetalleProcesoOperador({
   const [mensajeJustificacion, setMensajeJustificacion] = useState<
     { tipo: 'ok' | 'error'; texto: string } | null
   >(null);
+
+  // Reloj del cierre: refresca la guía y el prellenado cada 30 s. El envío
+  // vuelve a leer la hora en el clic para no depender del último render.
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAhoraAviso(new Date()), 30_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
 
   useEffect(() => {
     const ordenId = proceso?.ordenId;
@@ -574,7 +584,7 @@ export function DetalleProcesoOperador({
       proceso.horasEstimadas,
     ))
     : '';
-  const horaFinEfectiva = horaFinTocada ? horaFinValor : horaFinSugeridaTexto;
+  const horaFinEfectiva = horaFinTocada ? horaFinValor : ahoraHoraInputNegocio(ahoraAviso);
   const horaFinResuelta = proceso.sesionActiva && horaFinEfectiva
     ? resolverHoraFinSesion(horaFinEfectiva, proceso.sesionActiva.fechaInicio, ahoraAviso)
     : null;
@@ -1003,13 +1013,25 @@ export function DetalleProcesoOperador({
 
   /** Hora del taller para «Ahora» en la guía visual del cierre. */
   function horaActualTaller(): string {
-    return ahoraHoraInputNegocio(ahoraAviso);
+    return ahoraHoraInputNegocio(new Date());
   }
 
   /** Abre el campo de hora real cuando el operador sabe que terminó antes. */
   function corregirHoraReal(): void {
     setHoraFinValor(horaActualTaller());
     setHoraFinTocada(true);
+    setHoraFinVisible(true);
+    setErrorCierreEstimado(null);
+  }
+
+  /**
+   * Vuelve al cierre automático: el campo muestra el reloj vivo y, al
+   * confirmar, PostgreSQL registra su propio now(). Sin relojes congelados ni
+   * horas que el operador tenga que teclear.
+   */
+  function usarHoraAhora(): void {
+    setHoraFinValor('');
+    setHoraFinTocada(false);
     setHoraFinVisible(true);
     setErrorCierreEstimado(null);
   }
@@ -1033,39 +1055,64 @@ export function DetalleProcesoOperador({
       fallarCierre({ exito: false, error: errorLimitePiezas });
       return;
     }
-    // Cierre por estimado: el servidor es la autoridad final. Aquí solo se
-    // anticipa el error y se guía al operador con la hora del taller.
-    if (estadoDestino === 'finalizada' && campoHoraFinVisible) {
-      if (!/^\d{2}:\d{2}$/u.test(horaFinEfectiva) || !horaFinResuelta) {
-        setErrorCierreEstimado('La hora real debe estar entre el inicio de la sesión y ahora.');
-        fallarCierre({
-          exito: false,
-          titulo: 'Revisa la hora real de conclusión',
-          error: 'La hora real debe estar entre el inicio de la sesión y ahora.',
-          etiquetaCerrar: 'Volver a revisar',
-          accion: {
-            etiqueta: 'Corregir hora',
-            alElegir: () => {
-              window.requestAnimationFrame(() => {
-                document.getElementById('hora-fin-cierre')?.focus();
-              });
-            },
+    // Cierre por estimado: el servidor es la autoridad final. La hora se lee
+    // otra vez en el clic; el render puede tener hasta 30 s de antigüedad.
+    const ahoraCierre = new Date();
+    const inicioSesionCierre = proceso.sesionActiva.fechaInicio;
+    const horaResueltaCierre = estadoDestino === 'finalizada'
+      && campoHoraFinVisible
+      && horaFinTocada
+      && horaFinValor
+      ? resolverHoraFinSesion(horaFinValor, inicioSesionCierre, ahoraCierre)
+      : null;
+    // Sin captura manual no se manda hora: el servidor sella su now() al
+    // recibir el cierre. Así el operador no escribe nada y no depende del
+    // reloj de su equipo.
+    const usarHoraServidor = estadoDestino === 'finalizada'
+      && campoHoraFinVisible
+      && !horaFinTocada;
+    const horasDeclaradasCierre = estadoDestino === 'finalizada' && campoHoraFinVisible
+      ? horasNetasEntre(inicioSesionCierre, horaResueltaCierre?.instante ?? ahoraCierre)
+      : 0;
+    const motivoRequeridoCierre = estadoDestino === 'finalizada'
+      && campoHoraFinVisible
+      && excedeUmbralCierreEstimado(proceso.horasEstimadas, horasDeclaradasCierre);
+    const incluirHoraFin = estadoDestino === 'finalizada'
+      && campoHoraFinVisible
+      && horaFinTocada
+      && horaResueltaCierre !== null;
+
+    if (estadoDestino === 'finalizada' && campoHoraFinVisible
+      && horaFinTocada && !horaResueltaCierre) {
+      const mensajeHora = 'La hora real debe estar entre el inicio de la sesión y ahora.';
+      setErrorCierreEstimado(mensajeHora);
+      fallarCierre({
+        exito: false,
+        titulo: 'Revisa la hora real de conclusión',
+        error: mensajeHora,
+        etiquetaCerrar: 'Volver a revisar',
+        accion: {
+          etiqueta: 'Corregir hora',
+          alElegir: () => {
+            window.requestAnimationFrame(() => {
+              document.getElementById('hora-fin-cierre')?.focus();
+            });
           },
-        });
-        return;
-      }
-      if (motivoExcesoRequerido
-        && opcionDemora === 'OTRO'
-        && detalleDemora.trim().length < 10) {
-        setErrorCierreEstimado('Escribe al menos 10 caracteres para explicar la demora.');
-        fallarCierre({
-          exito: false,
-          titulo: 'Falta el motivo del exceso de tiempo',
-          error: 'Escribe al menos 10 caracteres para explicar la demora.',
-          etiquetaCerrar: 'Volver a revisar',
-        });
-        return;
-      }
+        },
+      });
+      return;
+    }
+    if (motivoRequeridoCierre
+      && opcionDemora === 'OTRO'
+      && detalleDemora.trim().length < 10) {
+      setErrorCierreEstimado('Escribe al menos 10 caracteres para explicar la demora.');
+      fallarCierre({
+        exito: false,
+        titulo: 'Falta el motivo del exceso de tiempo',
+        error: 'Escribe al menos 10 caracteres para explicar la demora.',
+        etiquetaCerrar: 'Volver a revisar',
+      });
+      return;
     }
     const usada = Number(cantidadUsada);
     const merma = Number(cantidadMerma);
@@ -1194,22 +1241,23 @@ export function DetalleProcesoOperador({
       }
     }
     const piezasPrincipal = Number(piezas);
-    const incluirHoraFin = estadoDestino === 'finalizada'
-      && campoHoraFinVisible
-      && horaFinResuelta !== null;
+    // Si el operador declaró una hora, se envía; si no, el cierre viaja sin
+    // hora y el servidor usa su now() en el momento del clic.
+    const horaTextoDeclarada = horaResueltaCierre?.valor
+      ?? ahoraHoraInputNegocio(ahoraCierre);
     // Si la hora declarada deja el tiempo dentro del umbral, no se pregunta:
     // se registra el olvido de cierre para dejar rastro de la corrección.
     const excesoPayload = estadoDestino === 'finalizada' && campoHoraFinVisible
-      ? (motivoExcesoRequerido
+      ? (motivoRequeridoCierre
         ? {
             motivoExceso: opcionDemora,
             detalleExceso: opcionDemora === 'OTRO'
               ? detalleDemora.trim()
-              : `Hora real declarada: ${horaFinEfectiva}`,
+              : `Hora real declarada: ${horaTextoDeclarada}`,
           }
         : {
             motivoExceso: 'OLVIDE_CERRAR' as const,
-            detalleExceso: `Hora real corregida: ${horaFinEfectiva}`,
+            detalleExceso: `Hora real corregida: ${horaTextoDeclarada}`,
           })
       : null;
 
@@ -1219,7 +1267,8 @@ export function DetalleProcesoOperador({
       estadoDestino,
       ...(estadoDestino === 'pausada' && motivoSeleccionado ? { motivoPausa: motivoSeleccionado.codigo } : {}),
       ...(notas.trim() ? { notas: notas.trim() } : {}),
-      ...(incluirHoraFin && horaFinResuelta ? { horaFin: horaFinResuelta.valor } : {}),
+      ...(incluirHoraFin && horaResueltaCierre ? { horaFin: horaResueltaCierre.valor } : {}),
+      ...(usarHoraServidor ? { usarHoraServidor: true } : {}),
       ...(excesoPayload ?? {}),
       ...(incluirConsumo
         ? {
@@ -2415,10 +2464,25 @@ export function DetalleProcesoOperador({
                               Inicio {ahoraHoraInputNegocio(new Date(proceso.sesionActiva.fechaInicio))}
                               {' → '}Estimado {horaFinSugeridaTexto}
                               {' → '}Ahora {horaActualTaller()}. La fecha se toma del día de
-                              negocio y la hora se interpreta en Tijuana; no uses el reloj de tu
-                              equipo si está en otra zona.
+                              negocio y la hora se interpreta en Tijuana.
                             </span>
                           </label>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-texto-secundario">
+                              {horaFinTocada
+                                ? 'Si terminaste antes, deja la hora real. Si no, vuelve al cierre automático.'
+                                : 'El cierre usará la hora del servidor en el momento en que confirmes.'}
+                            </p>
+                            <Button
+                              type="button"
+                              tamano="sm"
+                              variante="contorno"
+                              onClick={usarHoraAhora}
+                              data-testid="usar-hora-ahora"
+                            >
+                              Usar ahora
+                            </Button>
+                          </div>
                           {motivoExcesoRequerido ? (
                             <div className="grid gap-2">
                               <label className={CLASE_ETIQUETA}>

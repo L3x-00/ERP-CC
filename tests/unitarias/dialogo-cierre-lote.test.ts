@@ -202,6 +202,18 @@ describe('DialogoCierreLote', () => {
     expect(minutos.reduce((suma: number, valor: number) => suma + valor, 0)).toBe(120);
   });
 
+  it('«Usar ahora» reparte los ítems hasta el reloj vivo del taller', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    renderizar(loteConInicio(new Date(Date.now() - 2 * 60 * 60_000), { limiteHoras: 0.5 }));
+
+    // El campo aparece sobre el umbral; el respaldo lo lleva a la hora actual.
+    expect(screen.getByTestId('hora-fin-lote')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('usar-hora-ahora-lote'));
+
+    expect((screen.getByTestId('hora-fin-lote') as HTMLInputElement).value).toBe('10:38');
+  });
+
   it('pide la hora real cuando quedó vacía y no llama al cierre', async () => {
     renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000), {
       items: LOTE.items.map((item) => ({ ...item, horasEstimadas: 0 })),

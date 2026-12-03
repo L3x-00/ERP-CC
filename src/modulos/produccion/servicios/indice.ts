@@ -16,6 +16,7 @@ export {
   ErrorProduccion,
   actualizarAvanceSesionServicio,
   registrarHoraFinSesionServicio,
+  declararHoraFinAhoraServicio,
   limpiarHoraFinSesionServicio,
   iniciarSesionTrabajoServicio,
   reanudarSesionTrabajoServicio,
