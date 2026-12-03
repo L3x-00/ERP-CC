@@ -334,7 +334,7 @@ INSERT INTO public.sesiones_trabajo (
 ) VALUES (
   '00000000-0000-4000-8000-00000000b622', '00000000-0000-4000-8000-00000000b607',
   '00000000-0000-4000-8000-00000000b608', '00000000-0000-4000-8000-00000000b60a',
-  '00000000-0000-4000-8000-00000000b603', now() - interval '2 hours', now() - interval '61 minutes',
+  '00000000-0000-4000-8000-00000000b603', now() - interval '90 minutes', now() - interval '61 minutes',
   'pausada', 'falta_informacion', 'DUDA',
   (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'corrida1'), now() + interval '1 second');
 
@@ -357,8 +357,11 @@ FROM public.reanudar_sesion_trabajo_a20(
   '00000000-0000-4000-8000-00000000b603') AS sesion;
 SELECT is((SELECT (valor->>'estado_sesion') FROM b6 WHERE clave = 'sesion2'), 'activa',
   'La reanudación crea una sesión activa');
-SELECT ok((SELECT verificacion_inicio IS NOT NULL FROM public.sesiones_trabajo
-  WHERE id = (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'sesion2')),
+SELECT is(
+  (SELECT verificacion_inicio FROM public.sesiones_trabajo
+    WHERE id = (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'sesion2')),
+  (SELECT verificacion_inicio FROM public.sesiones_trabajo
+    WHERE id = (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'sesion1')),
   'La reanudación hereda el checklist del inicio');
 
 SELECT throws_ok($$
