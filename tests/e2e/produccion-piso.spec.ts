@@ -846,6 +846,9 @@ await expect(
 
       const historial = page.getByRole('region', { name: 'Historial de sesiones' });
       const filasSesion = historial.locator('[data-testid^="sesion-resumen-"]');
+      // Se abre antes del diálogo de sesión: con el modal abierto el resumen de
+      // documentos queda detrás del overlay y el clic de la sección no avanza.
+      await abrirSeccion(page, 'documentos-orden');
       await filasSesion.first().click();
       const detalleSesion = page.getByTestId('detalle-sesion-trabajo');
       await expect(detalleSesion).toBeVisible();
@@ -857,7 +860,6 @@ await expect(
       await detalleSesion.getByRole('button', { name: 'Subir archivo' }).first().click();
       await expect(detalleSesion).toContainText('Archivo asociado a la sesión');
       await expect(detalleSesion).toContainText('registro-turno.pdf');
-      await abrirSeccion(page, 'documentos-orden');
       await expect(page.getByTestId('panel-documentos-orden')).toContainText('Planos y documentos del cliente/orden');
       await expect(page.getByTestId('panel-documentos-orden')).toContainText('Salida y notas de entrega');
       await page.screenshot({ path: 'test-results/evidencia/produccion-piso/a20-prd17-escritorio-claro.png', fullPage: true });

@@ -368,6 +368,7 @@ test.describe.serial('corridas y calidad de producción (SII-B6 ola 2)', () => {
     await paginaOperador.getByRole('button', { name: 'Confirmar PIN' }).click();
     await paginaOperador.waitForURL('**/produccion-piso');
     await paginaOperador.goto(`/produccion?ordenId=${caso.ordenId}`);
+    await abrirSeccion(paginaOperador, 'corridas-orden');
     await paginaOperador.getByTestId(`operar-corrida-${corrida?.codigo}`).click();
     await paginaOperador.getByTestId('iniciar-sesion-produccion').click();
     await confirmarChecklistInicio(paginaOperador);
