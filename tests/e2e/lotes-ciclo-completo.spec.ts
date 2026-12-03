@@ -316,6 +316,8 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     }
     await expect(cierre).toContainText('Pausas del lote');
     await expect(page.getByTestId('cierre-piezas-IT01')).toBeVisible();
+    // El cierre guiado por estimado oculta las horas por ítem; se abren a mano.
+    await page.getByTestId('ajustar-hora-item').click();
     await expect(page.getByTestId('cierre-fin-IT01')).toBeVisible();
     await expect(page.getByTestId('cierre-fin-IT02')).toBeVisible();
     await expect(cierre.getByRole('button', { name: /Repartir el tiempo/ })).toHaveCount(0);
