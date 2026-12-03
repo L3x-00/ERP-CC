@@ -21,7 +21,11 @@ WHERE id = '00000000-0000-4000-8000-0000c31a4004';
 INSERT INTO public.clientes (id, razon_social, nombre_comercial, estado)
 VALUES ('00000000-0000-4000-8000-0000c31a4005', 'Cliente C31A4 SA', 'C31A4', 'activo');
 INSERT INTO public.ordenes_produccion (id, folio, cliente_id, estado, fecha_compromiso)
-VALUES ('00000000-0000-4000-8000-0000c31a4006', 'OP-993311', '00000000-0000-4000-8000-0000c31a4005', 'en_proceso', current_date + 10);
+-- Sin programación, `reasignar_partida_operador` usa esta fecha como respaldo.
+-- Si cae en domingo la jornada es 0 h y el reclamo falla con
+-- `proceso_excede_jornada`; se recorre al lunes para no depender del calendario.
+VALUES ('00000000-0000-4000-8000-0000c31a4006', 'OP-993311', '00000000-0000-4000-8000-0000c31a4005', 'en_proceso',
+  current_date + 10 + CASE WHEN extract(isodow FROM current_date + 10) = 7 THEN 1 ELSE 0 END);
 INSERT INTO public.partidas_orden_produccion (
   id, orden_id, codigo_pieza, descripcion, cantidad_solicitada, unidad_medida,
   procesos, operador_asignado_id
