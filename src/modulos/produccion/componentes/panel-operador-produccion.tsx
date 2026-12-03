@@ -34,6 +34,7 @@ import {
   horaFinEsFutura,
 } from '@/modulos/produccion/utilidades/horas-extra';
 import { describirErrorProduccion } from '@/modulos/produccion/utilidades/mensajes-error-produccion';
+import { ordenSoloConsultaEnProduccion } from '@/modulos/ordenes/utilidades/conclusion-orden';
 import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
 
 import { CampoEntero } from './campo-entero';
@@ -1387,7 +1388,10 @@ export function PanelOperadorProduccion({
               ) : null}
             </div>
           ) : null}
-          {puedeReasignar && orden && orden.partidas.length > 0 ? (
+          {puedeReasignar
+            && orden
+            && orden.partidas.length > 0
+            && !ordenSoloConsultaEnProduccion(orden) ? (
             <div className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-2/40 p-3">
               <p className="text-sm font-medium text-texto-primario">Reasignar responsable de partida</p>
               <div className="flex flex-wrap items-end gap-2">

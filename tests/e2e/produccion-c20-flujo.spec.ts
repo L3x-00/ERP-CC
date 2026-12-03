@@ -301,6 +301,7 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
     await expect(formulario).toBeVisible();
     await formulario.getByTestId('avance-piezas').fill('3');
     await formulario.getByTestId('avance-horas').fill('5');
+    await formulario.getByTestId('avance-minutos').fill('0');
     await formulario.getByTestId('actualizar-avance-detalle').click();
 
     // El formulario se cierra al guardar y deja una confirmación verde visible.

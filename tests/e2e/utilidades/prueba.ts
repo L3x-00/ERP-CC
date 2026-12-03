@@ -81,6 +81,22 @@ function parchearVisibilidad(pagina: Page): void {
   };
 }
 
+/**
+ * Abre una sección plegable del panel de la orden si aún está cerrada.
+ * El panel agrupa calidad, entrega, historial y documentos para reducir el
+ * scroll; las pruebas deben expandir la sección que van a usar.
+ */
+export async function abrirSeccion(
+  contenedor: Page | Locator,
+  testId: string,
+): Promise<void> {
+  const seccion = contenedor.getByTestId(testId);
+  const abierta = await seccion.evaluate(
+    (elemento) => (elemento as HTMLDetailsElement).open === true,
+  );
+  if (!abierta) await seccion.locator('summary').click();
+}
+
 export const test = base.extend<{ prepararVisibilidadStreaming: void }>({
   prepararVisibilidadStreaming: [
     async ({ page }, use) => {

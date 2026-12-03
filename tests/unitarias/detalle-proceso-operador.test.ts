@@ -1902,6 +1902,25 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     expect(screen.getByTestId('error-cierre-accion').textContent).toBe('Ajustar a 2 h');
   });
 
+  it('captura el tiempo real en horas y minutos enteros', async () => {
+    const actualizar = vi.fn().mockResolvedValue({ exito: true });
+    montar(actualizar);
+
+    const horas = screen.getByTestId('avance-horas') as HTMLInputElement;
+    const minutos = screen.getByTestId('avance-minutos') as HTMLInputElement;
+    expect(horas.type).toBe('text');
+    expect(minutos.type).toBe('text');
+
+    fireEvent.change(horas, { target: { value: '1' } });
+    fireEvent.change(minutos, { target: { value: '30' } });
+    fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
+
+    await waitFor(() => expect(actualizar).toHaveBeenCalledWith(
+      pausado,
+      expect.objectContaining({ horasReales: 1.5 }),
+    ));
+  });
+
   it('el ajuste sugerido nunca supera el bloque: 5 min no se redondea a 0.08 h', async () => {
     // Bloque de 4 min 30 s. El redondeo a dos decimales lo dejaba en 0.08 h y
     // el reintento volvía a fallar con «horas_reales_exceden_sesion».
@@ -1922,11 +1941,13 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     const actualizar = vi.fn().mockResolvedValue({ exito: true });
     montar(actualizar, pausadoCorto);
 
-    const campo = screen.getByTestId('avance-horas') as HTMLInputElement;
-    expect(Number(campo.max)).toBeLessThanOrEqual(0.075);
-    expect(Number(campo.max)).toBeGreaterThan(0);
+    const campoHoras = screen.getByTestId('avance-horas') as HTMLInputElement;
+    const campoMinutos = screen.getByTestId('avance-minutos') as HTMLInputElement;
+    expect(campoHoras.type).toBe('text');
+    expect(campoMinutos.type).toBe('text');
 
-    fireEvent.change(campo, { target: { value: '0.08' } });
+    fireEvent.change(campoHoras, { target: { value: '0' } });
+    fireEvent.change(campoMinutos, { target: { value: '5' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     await screen.findByTestId('error-avance-dialogo');
@@ -1935,13 +1956,14 @@ describe('actualizar avance: cierre visual sin PIN', () => {
 
     fireEvent.click(screen.getByTestId('error-cierre-accion'));
     await waitFor(() => expect(screen.queryByTestId('error-avance-dialogo')).toBeNull());
-    expect(Number((screen.getByTestId('avance-horas') as HTMLInputElement).value))
-      .toBeLessThanOrEqual(0.075);
+    expect((screen.getByTestId('avance-horas') as HTMLInputElement).value).toBe('0');
+    expect((screen.getByTestId('avance-minutos') as HTMLInputElement).value).toBe('4');
 
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
     await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
     const [, datos] = actualizar.mock.calls[0] ?? [];
     expect(datos.horasReales).toBeLessThanOrEqual(0.075);
+    expect(datos.horasReales).toBeCloseTo(4 / 60, 5);
   });
 
   it('ofrece cambiar al bloque donde sí cupo el tiempo declarado', async () => {
@@ -1971,6 +1993,9 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     montar(actualizar, pausadoDoble);
 
     fireEvent.change(screen.getByTestId('avance-horas'), { target: { value: '3' } });
+    // El bloque reciente dejó 4 min en el campo de minutos: se limpian para
+    // declarar exactamente 3 h, que sí caben en el bloque antiguo.
+    fireEvent.change(screen.getByTestId('avance-minutos'), { target: { value: '0' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     await screen.findByTestId('error-avance-dialogo');

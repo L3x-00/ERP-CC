@@ -220,6 +220,53 @@ describe('PanelOperadorProduccion — vista de administrador (sin PIN)', () => {
     expect(screen.getByTestId('finalizar-sesion-supervisor-sesion-pausada-1')).toBeTruthy();
   });
 
+  it('permite reasignar responsable mientras la orden sigue en piso', () => {
+    const ordenActiva = {
+      id: 'orden-1',
+      folio: 'OP-000001',
+      estadoKanban: 'en_proceso',
+      sesiones: [],
+      partidas: [{ id: 'partida-1', codigoPieza: 'IT01', programaciones: [], metasProceso: [] }],
+    } as never;
+
+    render(createElement(PanelOperadorProduccion, {
+      ...BASE,
+      esAdmin: true,
+      // El administrador ve el bloque con la identidad de piso confirmada; con
+      // `operadorDisponible` falso el panel muestra el resumen administrativo.
+      operadorDisponible: true,
+      orden: ordenActiva,
+      puedeReasignar: true,
+      responsables: { 'operador-1': 'Jorge Ramírez' },
+    }));
+
+    expect(screen.getByTestId('reasignar-partida-boton')).toBeTruthy();
+  });
+
+  it('oculta la reasignación cuando la orden ya está lista o entregada', () => {
+    for (const estadoKanban of ['lista', 'entregada'] as const) {
+      const ordenConcluida = {
+        id: `orden-${estadoKanban}`,
+        folio: 'OP-000001',
+        estadoKanban,
+        sesiones: [],
+        partidas: [{ id: 'partida-1', codigoPieza: 'IT01', programaciones: [], metasProceso: [] }],
+      } as never;
+
+      render(createElement(PanelOperadorProduccion, {
+        ...BASE,
+        esAdmin: true,
+        operadorDisponible: true,
+        orden: ordenConcluida,
+        puedeReasignar: true,
+        responsables: { 'operador-1': 'Jorge Ramírez' },
+      }));
+
+      expect(screen.queryByTestId('reasignar-partida-boton')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('mantiene la pausa con motivo desde el panel del administrador', async () => {
     const onCerrarComoSupervisor = vi.fn().mockResolvedValue({ exito: true });
     const ordenConSesion = {

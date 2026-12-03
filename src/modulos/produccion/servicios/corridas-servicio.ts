@@ -317,15 +317,19 @@ export async function resolverSolicitudHorasExtraServicio(
 
 /**
  * Cierre guiado por el estimado: crea o reabre la solicitud cuando el tiempo
- * declarado supera el doble del estimado. La RPC mide la sesión en el servidor.
+ * declarado supera el doble del estimado. La RPC mide la sesión en el servidor,
+ * salvo que el flujo ya tenga las horas declaradas (corrección de avance).
  */
 export async function solicitarAprobacionExcesoEstimadoServicio(
   admin: Admin,
-  entrada: { sesionId: string; actorId: string },
+  entrada: { sesionId: string; actorId: string; horasDeclaradas?: number },
 ): Promise<AutorizacionHorasExtraRegistrada> {
   const { data, error } = await admin.rpc('solicitar_aprobacion_exceso_estimado', {
     p_sesion_id: entrada.sesionId,
     p_actor_id: entrada.actorId,
+    ...(entrada.horasDeclaradas !== undefined
+      ? { p_horas_declaradas: entrada.horasDeclaradas }
+      : {}),
   });
   if (error) lanzarErrorProduccion(error.message);
 

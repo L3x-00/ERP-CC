@@ -4,7 +4,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(8);
+SELECT plan(10);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000c4e001', 'c4e-op@prueba.local'),
@@ -29,8 +29,45 @@ INSERT INTO public.sesiones_trabajo (id, orden_id, partida_id, programacion_id, 
 VALUES ('00000000-0000-4000-8000-000000c4e008','00000000-0000-4000-8000-000000c4e004','00000000-0000-4000-8000-000000c4e005','00000000-0000-4000-8000-000000c4e007','00000000-0000-4000-8000-000000c4e001',
   (((now() AT TIME ZONE 'America/Tijuana')::date + time '09:00') AT TIME ZONE 'America/Tijuana'));
 
+-- Pausa por jornada: `fecha_fin` refleja el bloque, pero `fecha_fin_declarada`
+-- sigue nula. La solicitud debe usar las horas declaradas del avance (4 h) y no
+-- el reloj transcurrido desde el inicio.
+INSERT INTO public.sesiones_trabajo (
+  id, orden_id, partida_id, programacion_id, operador_id,
+  fecha_inicio, fecha_fin, estado_sesion
+) VALUES (
+  '00000000-0000-4000-8000-000000c4e00a',
+  '00000000-0000-4000-8000-000000c4e004',
+  '00000000-0000-4000-8000-000000c4e005',
+  '00000000-0000-4000-8000-000000c4e007',
+  '00000000-0000-4000-8000-000000c4e001',
+  (((now() AT TIME ZONE 'America/Tijuana')::date + time '09:00') AT TIME ZONE 'America/Tijuana'),
+  (((now() AT TIME ZONE 'America/Tijuana')::date + time '09:30') AT TIME ZONE 'America/Tijuana'),
+  'pausada'
+);
+
+SELECT is(
+  (SELECT estado
+   FROM public.solicitar_aprobacion_exceso_estimado(
+     '00000000-0000-4000-8000-000000c4e00a',
+     '00000000-0000-4000-8000-000000c4e001',
+     4
+   )),
+  'SOLICITADA_ESTIMADO',
+  'La solicitud de avance queda pendiente de aprobación');
+
+SELECT is(
+  (SELECT horas_autorizadas
+   FROM public.solicitar_aprobacion_exceso_estimado(
+     '00000000-0000-4000-8000-000000c4e00a',
+     '00000000-0000-4000-8000-000000c4e001',
+     4
+   )),
+  4::numeric,
+  'La solicitud conserva las horas declaradas y no las transcurridas');
+
 SELECT ok(
-  has_function_privilege('service_role','public.solicitar_aprobacion_exceso_estimado(uuid,uuid)','EXECUTE'),
+  has_function_privilege('service_role','public.solicitar_aprobacion_exceso_estimado(uuid,uuid,numeric)','EXECUTE'),
   'service_role puede solicitar la aprobación');
 SELECT ok(
   NOT has_function_privilege('authenticated','public.resolver_exceso_estimado(uuid,boolean,uuid)','EXECUTE'),

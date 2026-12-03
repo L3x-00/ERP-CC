@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import { expect, test } from './utilidades/prueba';
+import { abrirSeccion, expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 import { diaDeJornada } from './utilidades/dias';
 
@@ -677,6 +677,7 @@ await expect(
       .single();
     expect(programacion?.estado_planeacion).toBe('completada');
 
+    await abrirSeccion(page, 'entrega-orden');
     await page.getByTestId('abrir-nota-entrega').click();
     await page.getByLabel('Recibido por').fill('Almacén E2E');
     await page.getByLabel(/Cantidad entregada E2E-PRD-/).fill('2');
@@ -684,6 +685,7 @@ await expect(
     await expect(page.getByTestId('panel-nota-entrega').getByRole('status')).toContainText(/^Nota NE-\d{6} generada$/);
     await expect(observador.getByTestId(`tarjeta-produccion-${contextoPrueba.ordenId}`)).toContainText('Lista');
 
+    await abrirSeccion(page, 'entrega-orden');
     await page.getByTestId('abrir-nota-entrega').click();
     await page.getByLabel('Recibido por').fill('Almacén E2E');
     await page.getByLabel(/Cantidad entregada E2E-PRD-/).fill('3');
@@ -695,6 +697,7 @@ await expect(
     const mensajeNota = await page.getByTestId('panel-nota-entrega').getByRole('status').textContent();
     const folioNota = /NE-\d{6}/.exec(mensajeNota ?? '')?.[0] ?? '';
     expect(folioNota).not.toBe('');
+    await abrirSeccion(page, 'documentos-orden');
     const panelEntregables = page.getByTestId('panel-documentos-orden');
     await expect(panelEntregables).toBeVisible();
     await panelEntregables.getByTestId('alternar-entregables-orden').click();
@@ -786,6 +789,7 @@ await expect(
     await salidaLectura.close();
 
     // OBS-17: hilo de comentarios del trabajo dentro del piso.
+    await abrirSeccion(page, 'comentarios-orden');
     const hilo = page.getByTestId('hilo-comentarios');
     await expect(hilo).toBeVisible();
     await hilo.getByRole('button', { name: 'Nuevo comentario' }).click();
@@ -837,10 +841,14 @@ await expect(
       await page.getByLabel('Notas operativas').fill('Esperando insumo para continuar');
       await page.getByTestId('cerrar-sesion-produccion').click();
       await expect(page.getByRole('status')).toContainText('Sesión registrada');
+      await abrirSeccion(page, 'historial-orden');
       await expect(page.getByRole('region', { name: 'Historial de sesiones' })).toContainText('Esperando insumo para continuar');
 
       const historial = page.getByRole('region', { name: 'Historial de sesiones' });
       const filasSesion = historial.locator('[data-testid^="sesion-resumen-"]');
+      // Se abre antes del diálogo de sesión: con el modal abierto el resumen de
+      // documentos queda detrás del overlay y el clic de la sección no avanza.
+      await abrirSeccion(page, 'documentos-orden');
       await filasSesion.first().click();
       const detalleSesion = page.getByTestId('detalle-sesion-trabajo');
       await expect(detalleSesion).toBeVisible();

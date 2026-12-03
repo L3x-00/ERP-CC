@@ -11,6 +11,7 @@ import {
   ErrorProduccion,
   actualizarAvanceSesionServicio,
   mensajeErrorSesion,
+  solicitarAprobacionExcesoEstimadoServicio,
 } from '@/modulos/produccion/servicios/indice';
 import { esquemaActualizarAvanceSesion } from '@/modulos/produccion/validaciones/indice';
 
@@ -62,8 +63,9 @@ export async function actualizarAvanceSesionAccion(
     actor = operador;
   }
 
+  const admin = crearClienteSupabaseAdmin();
   try {
-    const avance = await actualizarAvanceSesionServicio(crearClienteSupabaseAdmin(), {
+    const avance = await actualizarAvanceSesionServicio(admin, {
       sesionId: analisis.data.sesionId,
       actorId: actor.id,
       piezasProducidas: analisis.data.piezasProducidas,
@@ -86,8 +88,35 @@ export async function actualizarAvanceSesionAccion(
   } catch (error) {
     const codigo = error instanceof ErrorProduccion ? error.codigo : 'desconocido';
     console.error('[PRODUCCION] Error al actualizar avance de sesión:', error);
+    // El trigger de cierre dejó la solicitud sin crear al abortar la
+    // transacción. Se registra aquí con las horas que el operador declaró, no
+    // con el reloj: la pausa por jornada no escribe `fecha_fin_declarada`.
+    let aprobacionSolicitada = false;
+    if (codigo === 'aprobacion_supervisor_requerida') {
+      try {
+        await solicitarAprobacionExcesoEstimadoServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          actorId: actor.id,
+          horasDeclaradas: analisis.data.horasReales,
+        });
+        aprobacionSolicitada = true;
+      } catch (errorSolicitud) {
+        console.error('[PRODUCCION] No se pudo solicitar la aprobación del exceso:', errorSolicitud);
+      }
+    }
     await registrarLog(actor, 'actualizacion_avance_rechazada', 'produccion',
-      analisis.data.sesionId, { codigo }, correlationId);
-    return { exito: false, error: mensajeErrorSesion(error), codigo };
+      analisis.data.sesionId, {
+        codigo,
+        horasReales: analisis.data.horasReales,
+        ...(aprobacionSolicitada ? { aprobacionSolicitada: true } : {}),
+      }, correlationId);
+    return {
+      exito: false,
+      error: aprobacionSolicitada
+        ? 'Solicitud enviada. Un supervisor debe aprobar el exceso de tiempo; la sesión sigue en pausa. '
+          + 'Actualiza el avance con las mismas horas cuando esté aprobada.'
+        : mensajeErrorSesion(error),
+      codigo,
+    };
   }
 }

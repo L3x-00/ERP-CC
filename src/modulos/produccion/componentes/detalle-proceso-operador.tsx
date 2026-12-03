@@ -84,7 +84,6 @@ import {
   etiquetaFechaHoraNegocio,
   horasBloquePausa,
   horasLegibles,
-  maximoHorasVisiblesBloque,
   tamanoLegible,
   textoCompromiso,
   tiempoAcumuladoLegible,
@@ -101,6 +100,18 @@ import type { MaterialPiso } from '@/modulos/ordenes/componentes/control-piso-pa
 export type ResultadoOperacion =
   | { exito: true; datos?: CierreSesionRegistrado; estadoSesion?: EstadoSesionTrabajo }
   | { exito: false; error: string; codigo?: string };
+
+/**
+ * El tiempo real del bloque se captura en horas y minutos enteros. Se trunca a
+ * minutos completos para no ofrecer un valor mayor a la duración del bloque.
+ */
+function partesHorasAvance(horas: number): { horas: string; minutos: string } {
+  const totalMinutos = Number.isFinite(horas) ? Math.max(0, Math.floor(horas * 60)) : 0;
+  return {
+    horas: String(Math.floor(totalMinutos / 60)),
+    minutos: String(totalMinutos % 60),
+  };
+}
 
 interface ResumenCierreSesion {
   material: MaterialPiso;
@@ -352,7 +363,10 @@ export function DetalleProcesoOperador({
     () => (sesionAvanceInicial ? String(sesionAvanceInicial.piezasProducidas) : '0'),
   );
   const [avanceHoras, setAvanceHoras] = useState(
-    () => (sesionAvanceInicial ? String(sesionAvanceInicial.horasNetas) : '0'),
+    () => (sesionAvanceInicial ? partesHorasAvance(sesionAvanceInicial.horasNetas).horas : '0'),
+  );
+  const [avanceMinutos, setAvanceMinutos] = useState(
+    () => (sesionAvanceInicial ? partesHorasAvance(sesionAvanceInicial.horasNetas).minutos : '0'),
   );
   const [avanceNotas, setAvanceNotas] = useState('');
   // C21: corrección de cualquier sesión pausada y consumo opcional.
@@ -720,6 +734,13 @@ export function DetalleProcesoOperador({
     setMensaje(resultado);
   }
 
+  /** Mantiene el par horas/minutos sincronizado al ajustar o cambiar de bloque. */
+  function fijarHorasAvance(horas: number): void {
+    const partes = partesHorasAvance(horas);
+    setAvanceHoras(partes.horas);
+    setAvanceMinutos(partes.minutos);
+  }
+
   /** C21: declara piezas y tiempo real de cualquier sesión pausada. */
   async function actualizarAvance(): Promise<void> {
     const sesionId = sesionCorreccionId ?? pausaCorregible(proceso)?.id;
@@ -729,12 +750,21 @@ export function DetalleProcesoOperador({
     // El tiempo real es del bloque pausado, no del proceso completo. Se valida
     // aquí con el mismo límite del servidor para no gastar el viaje ni caer en
     // un bucle de «ajustar y volver a fallar».
-    const horasDeclaradas = Number(avanceHoras) || 0;
+    const horasEnteras = Number(avanceHoras) || 0;
+    const minutosDeclarados = Number(avanceMinutos) || 0;
+    const horasDeclaradas = horasEnteras + minutosDeclarados / 60;
     const maximoBloque = sesionActual ? horasBloquePausa(sesionActual) : null;
-    if (!Number.isFinite(horasDeclaradas) || horasDeclaradas < 0) {
+    if (
+      !Number.isFinite(horasDeclaradas)
+      || horasDeclaradas < 0
+      || !Number.isInteger(horasEnteras)
+      || !Number.isInteger(minutosDeclarados)
+      || minutosDeclarados < 0
+      || minutosDeclarados > 59
+    ) {
       setErrorAvance({
         titulo: 'Tiempo real inválido',
-        mensaje: 'Indica cuántas horas reales tardó este bloque (cero o más).',
+        mensaje: 'Indica las horas y los minutos reales de este bloque (los minutos van de 0 a 59).',
       });
       return;
     }
@@ -769,7 +799,7 @@ export function DetalleProcesoOperador({
     const resultado = await acciones.actualizarAvance(proceso, {
       sesionId,
       piezasProducidas: piezasDeclaradas,
-      horasReales: Number(avanceHoras) || 0,
+      horasReales: horasDeclaradas,
       ...(avanceNotas.trim() ? { notas: avanceNotas.trim() } : {}),
       ...(registrarConsumo
         ? {
@@ -798,7 +828,7 @@ export function DetalleProcesoOperador({
       return;
     }
     setAvancePiezas('0');
-    setAvanceHoras('0');
+    fijarHorasAvance(0);
     setAvanceMaterialId('');
   }
 
@@ -860,7 +890,7 @@ export function DetalleProcesoOperador({
     // Se trunca a minutos completos: un máximo redondeado hacia arriba supera
     // la duración real y el reintento vuelve a fallar (bucle de O-1126_09).
     const maximo = sesion ? horasBloquePausa(sesion) : null;
-    const horasDeclaradas = Number(avanceHoras) || 0;
+    const horasDeclaradas = (Number(avanceHoras) || 0) + (Number(avanceMinutos) || 0) / 60;
     const acciones: DatosErrorCierre['acciones'] = [];
     let mensaje = resultado.error;
     if (resultado.codigo === 'horas_reales_exceden_sesion') {
@@ -881,7 +911,7 @@ export function DetalleProcesoOperador({
             : ' Si seguiste trabajando después de la pausa, continúa la sesión para que el reloj cuente ese tiempo.');
         acciones.push({
           etiqueta: `Ajustar a ${duracion}`,
-          alElegir: () => setAvanceHoras(String(maximo)),
+          alElegir: () => fijarHorasAvance(maximo),
         });
       }
       if (alternativa) {
@@ -890,7 +920,7 @@ export function DetalleProcesoOperador({
           alElegir: () => {
             setSesionCorreccionId(alternativa.id);
             setAvancePiezas(String(alternativa.piezasProducidas));
-            setAvanceHoras(String(alternativa.horasNetas));
+            fijarHorasAvance(alternativa.horasNetas);
           },
         });
       }
@@ -899,7 +929,7 @@ export function DetalleProcesoOperador({
       if (maximo !== null) {
         acciones.push({
           etiqueta: `Ajustar a ${duracionLegible(maximo)}`,
-          alElegir: () => setAvanceHoras(String(maximo)),
+          alElegir: () => fijarHorasAvance(maximo),
         });
       }
     }
@@ -933,7 +963,7 @@ export function DetalleProcesoOperador({
     if (resultado.codigo === 'actualizacion_avance_invalida') {
       acciones.push({
         etiqueta: 'Poner horas en cero',
-        alElegir: () => setAvanceHoras('0'),
+        alElegir: () => fijarHorasAvance(0),
       });
     }
     if (resultado.codigo === 'sesion_no_pausada' || resultado.codigo === 'orden_no_reanudable') {
@@ -3174,7 +3204,7 @@ export function DetalleProcesoOperador({
                       const sesion = proceso.sesiones.find((item) => item.id === siguienteId);
                       if (sesion) {
                         setAvancePiezas(String(sesion.piezasProducidas));
-                        setAvanceHoras(String(sesion.horasNetas));
+                        fijarHorasAvance(sesion.horasNetas);
                       }
                     }}
                     data-testid="avance-sesion"
@@ -3199,18 +3229,28 @@ export function DetalleProcesoOperador({
                       data-testid="avance-piezas"
                     />
                   </label>
-                  <label className={CLASE_ETIQUETA}>
-                    Tiempo real de este bloque
-                    <input
-                      type="number"
-                      min="0"
-                      max={maximoHorasVisiblesBloque(maximoHorasBloque) ?? 24}
-                      step="any"
-                      value={avanceHoras}
-                      onChange={(evento) => setAvanceHoras(evento.target.value)}
-                      className="rounded-md border border-borde bg-superficie px-2 py-1 text-sm"
-                      data-testid="avance-horas"
-                    />
+                  <div className={CLASE_ETIQUETA}>
+                    <span>Tiempo real de este bloque</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1 text-xs font-normal text-texto-tenue">
+                        Horas
+                        <CampoEntero
+                          valor={avanceHoras}
+                          onValorCambiar={setAvanceHoras}
+                          max={maximoHorasBloque !== null ? Math.floor(maximoHorasBloque) : 24}
+                          data-testid="avance-horas"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-xs font-normal text-texto-tenue">
+                        Minutos
+                        <CampoEntero
+                          valor={avanceMinutos}
+                          onValorCambiar={setAvanceMinutos}
+                          max={59}
+                          data-testid="avance-minutos"
+                        />
+                      </label>
+                    </div>
                     <span
                       className="text-xs font-normal text-texto-tenue"
                       data-testid="avance-horas-ayuda"
@@ -3219,7 +3259,7 @@ export function DetalleProcesoOperador({
                         ? `Este bloque duró ${duracionLegible(maximoHorasBloque)}. Declara como máximo ese tiempo.`
                         : 'Tiempo que tardó este bloque de trabajo.'}
                     </span>
-                  </label>
+                  </div>
                 </div>
                 <label className={CLASE_ETIQUETA}>
                   Notas (opcional)

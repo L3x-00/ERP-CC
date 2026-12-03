@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test, type Page } from './utilidades/prueba';
+import { abrirSeccion, expect, test, type Page } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 /** Carga solo pares simples de `.env.local`; no registra ningún secreto. */
@@ -383,6 +383,7 @@ test.describe.serial('aceptación funcional comercial (E2E-05/07/09, RFQ-02/03/0
     await page
       .getByTestId(`tarjeta-produccion-${ordenId}`)
       .click();
+    await abrirSeccion(page, 'documentos-orden');
     const panelEntregables = page.getByTestId('panel-documentos-orden');
     await expect(panelEntregables).toBeVisible();
     await panelEntregables.getByTestId('alternar-entregables-orden').click();
