@@ -10,7 +10,11 @@ import { EstadoVacio } from '@/compartido/componentes/retroalimentacion/estado-v
 import { Skeleton } from '@/compartido/componentes/retroalimentacion/skeleton';
 import { BadgeEstado } from '@/compartido/componentes/diseno/badge-estado';
 import { formatearNumero } from '@/compartido/utilidades/formatear';
-import { ETIQUETAS_ESTADO_CORRIDA, esEstadoCorridaTerminal } from '@/modulos/produccion/utilidades/indice';
+import {
+  avanceProcesoDePartida,
+  ETIQUETAS_ESTADO_CORRIDA,
+  esEstadoCorridaTerminal,
+} from '@/modulos/produccion/utilidades/indice';
 import type { VerificacionInicio } from '@/modulos/produccion/tipos/indice';
 import type { OrdenTableroProduccion } from '@/modulos/produccion/servicios/indice';
 import type { CatalogosPiso } from '@/modulos/produccion/acciones/consultas-b6';
@@ -202,14 +206,24 @@ export function PanelCorridasProduccion({
                 </div>
               </div>
               <ul className="mt-2 flex flex-col gap-1 text-xs text-texto-secundario">
-                {corrida.items.map((item) => (
-                  <li key={`${corrida.id}-${item.partidaId}`}>
-                    <span className="font-mono">{item.codigoItem}</span>
-                    {' · '}{item.partidaCodigo}
-                    {' · '}{formatearNumero(item.cantidad)} en corrida
-                    {' · '}producidas {formatearNumero(item.cantidadProducida, 0)}/{formatearNumero(item.cantidadSolicitada, 0)}
-                  </li>
-                ))}
+                {corrida.items.map((item) => {
+                  const partida = orden?.partidas.find((actual) => actual.id === item.partidaId);
+                  const avance = partida
+                    ? avanceProcesoDePartida(partida, corrida.procesoNombre)
+                    : null;
+                  // El avance del proceso vive en las metas; cantidadProducida
+                  // solo suma al cerrar la meta final y aquí mostraría 0.
+                  const producidas = avance?.hechoPiezas ?? item.cantidadProducida;
+                  const meta = avance?.metaPiezas ?? item.cantidadSolicitada;
+                  return (
+                    <li key={`${corrida.id}-${item.partidaId}`}>
+                      <span className="font-mono">{item.codigoItem}</span>
+                      {' · '}{item.partidaCodigo}
+                      {' · '}{formatearNumero(item.cantidad)} en corrida
+                      {' · '}producidas {formatearNumero(producidas, 0)}/{formatearNumero(meta, 0)}
+                    </li>
+                  );
+                })}
               </ul>
             </li>
           ))}

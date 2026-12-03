@@ -10,6 +10,19 @@ export type {
 } from '@/modulos/produccion/utilidades/familia-areas';
 
 export {
+  avanceProcesoDePartida,
+  avancesPorProceso,
+  normalizarNombreProceso,
+} from '@/modulos/produccion/utilidades/avance-proceso';
+
+export type {
+  AvanceMetaCorrida,
+  AvanceProcesoOrden,
+  MetaAvanceProceso,
+  PartidaConAvanceProceso,
+} from '@/modulos/produccion/utilidades/avance-proceso';
+
+export {
   ETIQUETAS_ESTADO_CORRIDA,
   ETIQUETAS_ESTADO_AUTORIZACION_HORA_EXTRA,
   ETIQUETAS_TIPO_INSPECCION,
