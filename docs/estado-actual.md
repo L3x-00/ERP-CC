@@ -82,6 +82,8 @@ El código y las migraciones viven en este repositorio. El agente con control fu
 - **Ajuste manual del costo real (F10):** parcial por decisión del PO.
 - **Migraciones recientes:** C18/C19/C20/C21 están en `main` y ya fueron aplicadas en remoto; no reaplicarlas ni usar `db push` sin reconciliar el ledger.
 - **Análisis de UI:** `analisis-ui-configuracion.md` recoge observaciones del PO pendientes de priorizar.
+- **OP-001251 — cierre con horas extra (diagnóstico 2026-12-02, sin arreglo):** la segunda sesión del día no se puede cerrar porque el cierre mide el día acumulado y las RPC de justificar/pedir aprobación siguen midiendo solo la sesión; además la ficha muestra el inicio en la zona del dispositivo mientras la hora se captura en Tijuana. Caso documentado en `CUELLOS-DE-BOTELLA.md` §115; no se toca hasta que el PO apruebe la tanda.
+- **Catálogos con caché (observación D):** cerrada sin implementación por decisión del PO (2026-12-02). No se agrega caché en R2 ni en Cache API; se conserva el `cache()` por petición de la tanda B.
 
 ## Documentos relacionados
 
