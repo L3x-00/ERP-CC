@@ -16,6 +16,7 @@ import { FormularioNotaEntrega } from '@/modulos/produccion/componentes/formular
 import { HistorialSesionesProduccion } from '@/modulos/produccion/componentes/historial-sesiones-produccion';
 import { PanelSaludOrden } from '@/modulos/produccion/componentes/panel-salud-orden';
 import { ETIQUETAS_ESTADO } from '@/modulos/produccion/componentes/kanban-produccion';
+import { avancesPorProceso } from '@/modulos/produccion/utilidades/avance-proceso';
 import type {
   AreaCatalogoProduccion,
   OrdenTableroProduccion,
@@ -69,6 +70,7 @@ export function DetalleOrdenConcluida({
   onEntregar,
 }: PropsDetalleOrdenConcluida) {
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const avancesProceso = avancesPorProceso(orden.partidas);
 
   const totales = useMemo(() => {
     const producidas = sumar(orden.partidas.map((partida) => partida.cantidadProducida));
@@ -188,6 +190,25 @@ export function DetalleOrdenConcluida({
             </dd>
           </div>
         </dl>
+
+        {avancesProceso.length > 0 ? (
+          <div
+            className="mt-3 border-t border-exito/20 pt-3 text-xs"
+            data-testid="detalle-avance-procesos"
+          >
+            <p className="text-texto-secundario">Avance por proceso</p>
+            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              {avancesProceso.map((proceso) => (
+                <li key={`${proceso.secuencia}-${proceso.nombre}`} className="tabular-nums">
+                  <span className="font-medium text-texto-primario">{proceso.nombre}</span>{' '}
+                  <span className="text-texto-secundario">
+                    {formatearNumero(proceso.hechoPiezas, 0)}/{formatearNumero(proceso.metaPiezas, 0)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         <BarraProgreso
           className="mt-4"

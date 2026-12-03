@@ -4,7 +4,8 @@ import { useState } from 'react';
 
 import { Button } from '@/compartido/componentes/ui/button';
 import { Textarea } from '@/compartido/componentes/ui/input';
-import { formatearFecha } from '@/compartido/utilidades/formatear';
+import { formatearNumero, formatearFecha } from '@/compartido/utilidades/formatear';
+import { avancesPorProceso } from '@/modulos/produccion/utilidades/avance-proceso';
 import type { CierreSupervisor } from '@/modulos/produccion/componentes/panel-operador-produccion';
 import type { OrdenTableroProduccion } from '@/modulos/produccion/servicios/tablero-produccion-servicio';
 import { horasTranscurridasSesion } from '@/modulos/produccion/utilidades/horas-extra';
@@ -44,6 +45,7 @@ export function ResumenAdministrativoOrden({
   const partidas = orden.partidas ?? [];
   const solicitadas = partidas.reduce((total, partida) => total + Number(partida.cantidadSolicitada ?? 0), 0);
   const producidas = partidas.reduce((total, partida) => total + Number(partida.cantidadProducida ?? 0), 0);
+  const avancesProceso = avancesPorProceso(partidas);
   const entregadas = partidas.reduce((total, partida) => total + Number(partida.cantidadEntregada ?? 0), 0);
   const scrap = partidas.reduce((total, partida) => total + Number(partida.cantidadScrap ?? 0), 0);
   const horas = (orden.sesiones ?? []).reduce((total, sesion) => total + Number(sesion.horasNetas ?? 0), 0);
@@ -119,6 +121,25 @@ export function ResumenAdministrativoOrden({
           <p className="font-medium tabular-nums text-texto-primario">{horas.toFixed(2)} h</p>
         </div>
       </div>
+
+      {avancesProceso.length > 0 ? (
+        <div
+          className="border-t border-borde pt-2 text-xs"
+          data-testid="resumen-avance-procesos"
+        >
+          <p className="text-texto-secundario">Avance por proceso</p>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            {avancesProceso.map((proceso) => (
+              <li key={`${proceso.secuencia}-${proceso.nombre}`} className="tabular-nums">
+                <span className="font-medium text-texto-primario">{proceso.nombre}</span>{' '}
+                <span className="text-texto-secundario">
+                  {formatearNumero(proceso.hechoPiezas, 0)}/{formatearNumero(proceso.metaPiezas, 0)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {sesion && operadorEnPiso ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-borde pt-2 text-xs sm:grid-cols-4">
