@@ -553,6 +553,7 @@ describe('DetalleProcesoOperador', () => {
 
     const panel = await screen.findByTestId('horas-extra-cierre');
     expect(panel.textContent).toContain('El día ya acumuló más de la jornada');
+    expect(screen.getByTestId('sesion-en-curso-detalle').textContent).toContain('(hora del taller)');
     expect(screen.getByTestId('corregir-hora-fin')).toBeTruthy();
     expect(screen.getByTestId('justificar-horas-extra')).toBeTruthy();
     expect(screen.getByTestId('solicitar-horas-extra')).toBeTruthy();
@@ -645,6 +646,7 @@ describe('DetalleProcesoOperador', () => {
     }));
 
     expect(screen.getByTestId('tiempo-acumulado-detalle').textContent).toContain('55 min');
+    expect(screen.getByTestId('tiempo-acumulado-detalle').textContent).toContain('Tiempo del proceso');
     expect(screen.getByTestId('sesion-en-curso-detalle').textContent).toContain('Bloque actual');
   });
 
