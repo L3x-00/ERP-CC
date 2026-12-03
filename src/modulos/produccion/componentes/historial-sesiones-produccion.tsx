@@ -18,9 +18,14 @@ import {
   obtenerArchivosSesionOrdenAccion,
   obtenerUrlArchivoSesionAccion,
 } from '@/modulos/produccion/acciones/archivos-sesion';
-import { CLAVE_ARCHIVOS_SESION } from '@/modulos/produccion/componentes/claves-consulta';
+import { obtenerTiemposIntegradosAccion } from '@/modulos/produccion/acciones/corrida-integrada';
+import {
+  CLAVE_ARCHIVOS_SESION,
+  CLAVE_TIEMPOS_INTEGRADOS_ORDEN,
+} from '@/modulos/produccion/componentes/claves-consulta';
 import { subirArchivoSesionDesdeNavegador } from '@/modulos/produccion/subir-archivo-sesion-cliente';
 import type { OrdenTableroProduccion } from '@/modulos/produccion/servicios/indice';
+import type { TiempoItemIntegrado } from '@/modulos/produccion/tipos/indice';
 
 const MOTIVOS: Record<string, string> = {
   falta_informacion: 'Falta de información',
@@ -69,6 +74,36 @@ export function HistorialSesionesProduccion({ orden, responsables, soloLectura =
     archivosPorSesion.set(archivo.sesionId, actuales);
   }
 
+  // C13.4: `piezas_producidas` guarda solo el ítem principal de la sesión. En
+  // corridas integradas la sesión declara piezas por ítem; su suma es el total
+  // real del turno (p. ej. 100 + 80 = 180, no 80).
+  const consultaTiempos = useQuery({
+    queryKey: [...CLAVE_TIEMPOS_INTEGRADOS_ORDEN, orden?.id],
+    queryFn: async () => {
+      if (!orden) return [];
+      const respuesta = await obtenerTiemposIntegradosAccion({ ordenId: orden.id });
+      if (!respuesta.exito || !respuesta.datos) {
+        throw new Error(respuesta.exito ? 'La consulta no devolvió datos' : respuesta.error);
+      }
+      return respuesta.datos;
+    },
+    enabled: orden !== null,
+    staleTime: 30_000,
+  });
+  const piezasPorSesion = new Map<string, number>();
+  const itemsPorSesion = new Map<string, TiempoItemIntegrado[]>();
+  for (const tiempo of consultaTiempos.data ?? []) {
+    piezasPorSesion.set(
+      tiempo.sesionId,
+      (piezasPorSesion.get(tiempo.sesionId) ?? 0) + tiempo.piezas,
+    );
+    const items = itemsPorSesion.get(tiempo.sesionId) ?? [];
+    items.push(tiempo);
+    itemsPorSesion.set(tiempo.sesionId, items);
+  }
+  const piezasDeSesion = (sesion: { id: string; piezasProducidas: number }): number =>
+    piezasPorSesion.get(sesion.id) ?? sesion.piezasProducidas;
+
   async function subir(evento: FormEvent<HTMLFormElement>, sesionId: string): Promise<void> {
     evento.preventDefault();
     const formulario = evento.currentTarget;
@@ -113,6 +148,7 @@ export function HistorialSesionesProduccion({ orden, responsables, soloLectura =
     .sort((primera, segunda) => segunda.fechaInicio.localeCompare(primera.fechaInicio));
   const sesionAbierta = sesiones.find((sesion) => sesion.id === sesionAbiertaId) ?? null;
   const archivosSesionAbierta = sesionAbierta ? archivosPorSesion.get(sesionAbierta.id) ?? [] : [];
+  const itemsSesionAbierta = sesionAbierta ? itemsPorSesion.get(sesionAbierta.id) ?? [] : [];
 
   return (
     <section aria-labelledby="titulo-historial-sesiones" className="rounded-lg border border-borde bg-superficie p-4">
@@ -194,7 +230,12 @@ export function HistorialSesionesProduccion({ orden, responsables, soloLectura =
                       {formatearNumero(sesion.horasNetas)} h
                     </td>
                     <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">
-                      {formatearNumero(sesion.piezasProducidas, 0)}
+                      {formatearNumero(piezasDeSesion(sesion), 0)}
+                      {itemsPorSesion.has(sesion.id) ? (
+                        <span className="block text-[11px] text-texto-secundario">
+                          {itemsPorSesion.get(sesion.id)!.length} ítems
+                        </span>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap py-2 pr-3 text-xs">
                       <span className={sesion.estadoSesion === 'activa'
@@ -260,13 +301,27 @@ export function HistorialSesionesProduccion({ orden, responsables, soloLectura =
                 </div>
                 <div>
                   <dt className="text-xs text-texto-secundario">Piezas</dt>
-                  <dd className="font-medium tabular-nums">{formatearNumero(sesionAbierta.piezasProducidas, 0)}</dd>
+                  <dd className="font-medium tabular-nums">{formatearNumero(piezasDeSesion(sesionAbierta), 0)}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-texto-secundario">Archivos</dt>
                   <dd className="font-medium tabular-nums">{archivosSesionAbierta.length}</dd>
                 </div>
               </dl>
+
+              {itemsSesionAbierta.length > 1 ? (
+                <div className="mt-3" data-testid="detalle-piezas-sesion">
+                  <p className="text-xs font-medium uppercase tracking-wide text-texto-secundario">Piezas por ítem</p>
+                  <ul className="mt-1 grid gap-1 text-sm">
+                    {itemsSesionAbierta.map((item) => (
+                      <li key={item.partidaId} className="flex items-baseline justify-between gap-3">
+                        <span className="font-mono text-xs text-texto-secundario">{item.codigoPieza}</span>
+                        <span className="tabular-nums">{formatearNumero(item.piezas, 0)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
 
               {sesionAbierta.motivoPausa ? (
                 <p className="mt-3 text-sm">
