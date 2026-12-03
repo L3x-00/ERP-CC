@@ -7,6 +7,7 @@ import { registrarLog, nuevoCorrelationId } from '@/nucleo/auditoria/registrar-l
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import {
   ErrorProduccion,
+  autorizarExcesoEstimadoServicio,
   cerrarSesionTrabajoServicio,
   fechaHoraLocalTallerAIso,
   limpiarHoraFinSesionServicio,
@@ -99,6 +100,40 @@ export async function cerrarSesionSupervisorAccion(
   } catch (error) {
     const codigo = error instanceof ErrorProduccion ? error.codigo : 'desconocido';
     console.error('[PRODUCCION] Error al cerrar sesión como administrador:', error);
+    // Cierre por estimado: el supervisor autoriza en el momento y el cierre se
+    // reintenta dentro de la misma solicitud. Queda registrado quién autorizó.
+    if (codigo === 'aprobacion_supervisor_requerida') {
+      try {
+        await autorizarExcesoEstimadoServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          actorId: usuario.id,
+        });
+        const cierre = await cerrarSesionTrabajoServicio(admin, {
+          ...analisis.data,
+          operadorId: sesion.operador_id,
+          actorId: usuario.id,
+        });
+        await registrarLog(
+          usuario,
+          'cerrar_sesion_trabajo_supervisor',
+          'produccion',
+          cierre.id,
+          {
+            sesionId: analisis.data.sesionId,
+            operadorId: sesion.operador_id,
+            estadoDestino: analisis.data.estadoDestino,
+            piezasProducidas: analisis.data.piezasProducidas,
+            horasNetas: cierre.horasNetas,
+            estadoPlaneacion: cierre.estadoPlaneacion,
+            aprobacionExcesoEstimado: true,
+          },
+          correlationId,
+        );
+        return { exito: true, datos: cierre };
+      } catch (errorAutorizacion) {
+        console.error('[PRODUCCION] No se pudo autorizar el exceso de estimado:', errorAutorizacion);
+      }
+    }
     // C20: no dejar una hora declarada huérfana si el cierre no se completó.
     if (analisis.data.horaFin) {
       try {

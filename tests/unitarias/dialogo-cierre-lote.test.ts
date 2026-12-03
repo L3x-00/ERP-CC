@@ -158,6 +158,7 @@ describe('DialogoCierreLote', () => {
     renderizar(loteConInicio(inicio, {
       items: LOTE.items.map((item) => ({ ...item, horasEstimadas: 3 })),
     }));
+    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
 
     const [primera, segunda] = horasDeEntrada();
     expect(primera).toBeTruthy();
@@ -170,12 +171,43 @@ describe('DialogoCierreLote', () => {
     expect(segundaResuelta!.instante.getTime()).toBeLessThanOrEqual(Date.now() + 120_000);
   });
 
+  it('oculta la hora real bajo el umbral y la abre con «Corregir hora real»', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
+
+    expect(screen.queryByTestId('hora-fin-lote')).toBeNull();
+    fireEvent.click(screen.getByTestId('corregir-hora-lote'));
+    expect(screen.getByTestId('hora-fin-lote')).toBeTruthy();
+  });
+
+  it('muestra la hora real sobre el umbral y registra el olvido de cierre', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    mocks.cerrarSesion.mockResolvedValue({ exito: true });
+    const inicio = new Date(Date.now() - 5 * 60 * 60_000);
+    renderizar(loteConInicio(inicio, { limiteHoras: 2 }));
+
+    const campo = screen.getByTestId('hora-fin-lote') as HTMLInputElement;
+    expect(campo.value).toBe(ahoraHoraInputNegocio(new Date(inicio.getTime() + 2 * 3_600_000)));
+    expect(screen.queryByTestId('motivo-exceso-lote')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
+
+    await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
+    const payload = mocks.cerrarSesion.mock.calls[0]![0];
+    expect(payload.horaFin).toBe(`${fechaLocalNegocio(inicio)}T${campo.value}`);
+    expect(payload.motivoExceso).toBe('OLVIDE_CERRAR');
+    const minutos = payload.itemsIntegrados.map((item: { minutos: number }) => item.minutos);
+    expect(minutos.reduce((suma: number, valor: number) => suma + valor, 0)).toBe(120);
+  });
+
   it('pide la hora real cuando quedó vacía y no llama al cierre', async () => {
     renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000), {
       items: LOTE.items.map((item) => ({ ...item, horasEstimadas: 0 })),
     }));
-    // Sin base de estimados el prellenado reparte el tiempo real; se vacía a mano
-    // para comprobar que el campo es obligatorio.
+    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
+    // Se vacía a mano para comprobar que la hora de cada ítem es obligatoria.
     fireEvent.change(screen.getByTestId('cierre-fin-IT01'), { target: { value: '' } });
     fireEvent.change(screen.getByTestId('cierre-piezas-IT01'), { target: { value: '0' } });
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
@@ -194,6 +226,7 @@ describe('DialogoCierreLote', () => {
     mocks.cerrarSesion.mockResolvedValue({ exito: true });
     const inicio = new Date(Date.now() - 60 * 60_000);
     const { onCerrado, onCerrar } = renderizar(loteConInicio(inicio));
+    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
 
     const finPrimero = ahoraHoraInputNegocio(new Date(inicio.getTime() + 30 * 60_000));
     const finSegundo = ahoraHoraInputNegocio(new Date(inicio.getTime() + 60 * 60_000));
@@ -235,6 +268,7 @@ describe('DialogoCierreLote', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
+    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
 
     const horaFutura = ahoraHoraInputNegocio(new Date(Date.now() + 2 * 60 * 60_000));
     fireEvent.change(screen.getByTestId('cierre-fin-IT02'), {
@@ -251,6 +285,7 @@ describe('DialogoCierreLote', () => {
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     const inicio = new Date(Date.now() - 60 * 60_000);
     renderizar(loteConInicio(inicio));
+    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
 
     const mismaHora = ahoraHoraInputNegocio(new Date(inicio.getTime() + 30 * 60_000));
     fireEvent.change(screen.getByTestId('cierre-fin-IT01'), { target: { value: mismaHora } });
@@ -283,18 +318,21 @@ describe('DialogoCierreLote', () => {
     expect(screen.getByTestId('corte-jornada-cierre-lote').textContent).toContain('Pausada por jornada');
     expect(screen.getByTestId('corte-jornada-cierre-lote').textContent).toContain('14:00');
     expect(screen.getByTestId('motivo-exceso-inline')).toBeTruthy();
-    expect(horasDeEntrada()[1]).toBe('14:00');
+    expect((screen.getByTestId('hora-fin-lote') as HTMLInputElement).value).toBe('09:00');
+
+    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
+    expect(horasDeEntrada()[1]).toBe('09:00');
 
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
 
     await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
     const payload = mocks.cerrarSesion.mock.calls[0]![0];
     expect(payload.estadoDestino).toBe('finalizada');
-    expect(payload.horaFin).toBe('2026-11-21T14:00');
+    expect(payload.horaFin).toBe('2026-11-21T09:00');
     expect(payload.motivoExceso).toBe('OLVIDE_CERRAR');
     expect(payload.detalleExceso).toContain('IT01');
     const minutos = payload.itemsIntegrados.map((item: { minutos: number }) => item.minutos);
-    expect(minutos.reduce((suma: number, valor: number) => suma + valor, 0)).toBe(360);
+    expect(minutos.reduce((suma: number, valor: number) => suma + valor, 0)).toBe(120);
   });
 
   it('exige el detalle al elegir «Otro motivo» en la pausa por jornada', () => {
@@ -313,6 +351,7 @@ describe('DialogoCierreLote', () => {
       },
     });
 
+    fireEvent.change(screen.getByTestId('hora-fin-lote'), { target: { value: '15:00' } });
     fireEvent.change(screen.getByTestId('motivo-exceso-opcion'), { target: { value: 'OTRO' } });
     fireEvent.change(screen.getByTestId('motivo-exceso-detalle'), { target: { value: 'corto' } });
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));

@@ -314,3 +314,73 @@ export async function resolverSolicitudHorasExtraServicio(
     estado: texto(fila.estado),
   };
 }
+
+/**
+ * Cierre guiado por el estimado: crea o reabre la solicitud cuando el tiempo
+ * declarado supera el doble del estimado. La RPC mide la sesión en el servidor.
+ */
+export async function solicitarAprobacionExcesoEstimadoServicio(
+  admin: Admin,
+  entrada: { sesionId: string; actorId: string },
+): Promise<AutorizacionHorasExtraRegistrada> {
+  const { data, error } = await admin.rpc('solicitar_aprobacion_exceso_estimado', {
+    p_sesion_id: entrada.sesionId,
+    p_actor_id: entrada.actorId,
+  });
+  if (error) lanzarErrorProduccion(error.message);
+
+  const fila = ((data ?? []) as Record<string, unknown>[])[0] ?? {};
+  if (!texto(fila.id)) throw new Error('Respuesta inválida al solicitar la aprobación del exceso');
+  return {
+    id: texto(fila.id),
+    ordenId: '',
+    sesionId: entrada.sesionId,
+    horasAutorizadas: numero(fila.horas_autorizadas),
+    estado: texto(fila.estado),
+  };
+}
+
+/** Supervisor/Admin autoriza directamente el exceso y habilita el cierre. */
+export async function autorizarExcesoEstimadoServicio(
+  admin: Admin,
+  entrada: { sesionId: string; actorId: string },
+): Promise<AutorizacionHorasExtraRegistrada> {
+  const { data, error } = await admin.rpc('autorizar_exceso_estimado', {
+    p_sesion_id: entrada.sesionId,
+    p_actor_id: entrada.actorId,
+  });
+  if (error) lanzarErrorProduccion(error.message);
+
+  const fila = ((data ?? []) as Record<string, unknown>[])[0] ?? {};
+  if (!texto(fila.id)) throw new Error('Respuesta inválida al autorizar el exceso');
+  return {
+    id: texto(fila.id),
+    ordenId: '',
+    sesionId: entrada.sesionId,
+    horasAutorizadas: numero(fila.horas_autorizadas),
+    estado: texto(fila.estado),
+  };
+}
+
+/** Aprueba o rechaza una solicitud de exceso de estimado desde Horas extra. */
+export async function resolverExcesoEstimadoServicio(
+  admin: Admin,
+  entrada: { id: string; aprobar: boolean; autorizadorId: string },
+): Promise<AutorizacionHorasExtraRegistrada> {
+  const { data, error } = await admin.rpc('resolver_exceso_estimado', {
+    p_id: entrada.id,
+    p_aprobar: entrada.aprobar,
+    p_autorizador_id: entrada.autorizadorId,
+  });
+  if (error) lanzarErrorProduccion(error.message);
+
+  const fila = ((data ?? []) as Record<string, unknown>[])[0] ?? {};
+  if (!texto(fila.id)) throw new Error('Respuesta inválida al resolver el exceso de estimado');
+  return {
+    id: texto(fila.id),
+    ordenId: '',
+    sesionId: null,
+    horasAutorizadas: numero(fila.horas_autorizadas),
+    estado: texto(fila.estado),
+  };
+}

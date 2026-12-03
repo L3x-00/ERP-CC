@@ -6,6 +6,7 @@ import { can } from '@/nucleo/autenticacion/verificar-permiso';
 import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import {
   mensajeErrorSesion,
+  resolverExcesoEstimadoServicio,
   resolverSolicitudHorasExtraServicio,
   type AutorizacionHorasExtraRegistrada,
 } from '@/modulos/produccion/servicios/indice';
@@ -37,11 +38,24 @@ export async function resolverSolicitudHorasExtraAccion(
 
   const correlationId = nuevoCorrelationId();
   try {
-    const solicitud = await resolverSolicitudHorasExtraServicio(crearClienteSupabaseAdmin(), {
-      id: resultado.data.id,
-      aprobar: resultado.data.aprobar,
-      autorizadorId: actor.id,
-    });
+    const admin = crearClienteSupabaseAdmin();
+    const { data: fila } = await admin
+      .from('autorizaciones_hora_extra')
+      .select('tipo')
+      .eq('id', resultado.data.id)
+      .maybeSingle();
+    const esExcesoEstimado = fila?.tipo === 'EXCESO_ESTIMADO';
+    const solicitud = esExcesoEstimado
+      ? await resolverExcesoEstimadoServicio(admin, {
+          id: resultado.data.id,
+          aprobar: resultado.data.aprobar,
+          autorizadorId: actor.id,
+        })
+      : await resolverSolicitudHorasExtraServicio(admin, {
+          id: resultado.data.id,
+          aprobar: resultado.data.aprobar,
+          autorizadorId: actor.id,
+        });
     await registrarLog(
       actor,
       resultado.data.aprobar ? 'aprobar_horas_extra' : 'rechazar_horas_extra',
@@ -50,6 +64,7 @@ export async function resolverSolicitudHorasExtraAccion(
       {
         estado: solicitud.estado,
         horas: solicitud.horasAutorizadas,
+        ...(esExcesoEstimado ? { tipo: 'EXCESO_ESTIMADO' } : {}),
         ...(resultado.data.nota ? { nota: resultado.data.nota } : {}),
       },
       correlationId,

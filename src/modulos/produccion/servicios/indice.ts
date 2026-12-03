@@ -36,6 +36,7 @@ export type {
 } from '@/modulos/produccion/servicios/sesiones-servicio';
 
 export {
+  autorizarExcesoEstimadoServicio,
   autorizarHorasExtraServicio,
   cambiarEstadoCorridaServicio,
   cerrarJornadaServicio,
@@ -44,7 +45,9 @@ export {
   pausarSesionesJornadaExcedidaServicio,
   registrarJustificacionCierreSesionServicio,
   reclamarRecursoLiberadoServicio,
+  resolverExcesoEstimadoServicio,
   resolverSolicitudHorasExtraServicio,
+  solicitarAprobacionExcesoEstimadoServicio,
   solicitarHorasExtraOperadorServicio,
 } from '@/modulos/produccion/servicios/corridas-servicio';
 

@@ -13,6 +13,7 @@ import {
   registrarHoraFinSesionServicio,
   registrarJustificacionCierreSesionServicio,
   registrarMotivoExcesoSesionServicio,
+  solicitarAprobacionExcesoEstimadoServicio,
   type CierreSesionRegistrado,
 } from '@/modulos/produccion/servicios/indice';
 import { esquemaCerrarSesion } from '@/modulos/produccion/validaciones/indice';
@@ -97,6 +98,21 @@ export async function cerrarSesionOperadorAccion(
   } catch (error) {
     const codigo = error instanceof ErrorProduccion ? error.codigo : 'desconocido';
     console.error('[PRODUCCION] Error al cerrar sesión:', error);
+    // Cierre por estimado: si el tiempo declarado supera el doble del
+    // estimado, se deja la solicitud lista para el supervisor. La sesión sigue
+    // abierta y el operador reintenta con la misma hora cuando se apruebe.
+    let aprobacionSolicitada = false;
+    if (codigo === 'aprobacion_supervisor_requerida') {
+      try {
+        await solicitarAprobacionExcesoEstimadoServicio(admin, {
+          sesionId: analisis.data.sesionId,
+          actorId: operador.id,
+        });
+        aprobacionSolicitada = true;
+      } catch (errorSolicitud) {
+        console.error('[PRODUCCION] No se pudo solicitar la aprobación del exceso:', errorSolicitud);
+      }
+    }
     // C20: no dejar una hora declarada huérfana si el cierre no se completó.
     if (analisis.data.horaFin) {
       try {
@@ -111,7 +127,15 @@ export async function cerrarSesionOperadorAccion(
     await registrarLog(operador, 'cierre_sesion_trabajo_rechazado', 'produccion', analisis.data.sesionId, {
       codigo,
       estadoDestino: analisis.data.estadoDestino,
+      ...(aprobacionSolicitada ? { aprobacionSolicitada: true } : {}),
     }, correlationId);
-    return { exito: false, error: mensajeErrorSesion(error), codigo };
+    return {
+      exito: false,
+      error: aprobacionSolicitada
+        ? 'Solicitud enviada. Un supervisor debe aprobar el exceso de tiempo; la sesión sigue abierta. '
+          + 'Vuelve a cerrar con la misma hora cuando esté aprobada.'
+        : mensajeErrorSesion(error),
+      codigo,
+    };
   }
 }

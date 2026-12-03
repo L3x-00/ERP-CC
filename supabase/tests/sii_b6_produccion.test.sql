@@ -462,13 +462,30 @@ SELECT lives_ok($$
     '00000000-0000-4000-8000-00000000b602')
 $$, 'Management autoriza horas extra');
 
+SELECT public.registrar_hora_fin_sesion(
+  (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'sesion3'),
+  '00000000-0000-4000-8000-00000000b603', now());
+
+INSERT INTO public.autorizaciones_hora_extra (
+  orden_id, sesion_id, horas_autorizadas, motivo, autorizado_por, estado, tipo, horas_estimadas
+) VALUES (
+  '00000000-0000-4000-8000-00000000b607',
+  (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'sesion3'),
+  12, 'Exceso de estimado del cierre B6', '00000000-0000-4000-8000-00000000b602',
+  'VIGENTE_ESTIMADO', 'EXCESO_ESTIMADO', 4);
+
+SELECT public.registrar_motivo_exceso_sesion(
+  (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'sesion3'),
+  '00000000-0000-4000-8000-00000000b603', 'OLVIDE_CERRAR', 'Cierre de prueba B6');
+
 SELECT lives_ok($$
   SELECT * FROM public.cerrar_sesion_trabajo_operador(
     (SELECT (valor->>'id')::uuid FROM b6 WHERE clave = 'sesion3'),
     '00000000-0000-4000-8000-00000000b603', 0, 'finalizada', NULL, NULL)
 $$, 'Con autorización vigente el cierre procede');
 SELECT is((SELECT estado FROM public.autorizaciones_hora_extra
-  WHERE orden_id = '00000000-0000-4000-8000-00000000b607'), 'USADA',
+  WHERE orden_id = '00000000-0000-4000-8000-00000000b607'
+    AND tipo = 'JORNADA'), 'USADA',
   'La autorización se marca USADA');
 
 UPDATE public.programacion_areas SET estado_planeacion = 'en_preparacion'

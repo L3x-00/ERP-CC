@@ -28,6 +28,8 @@ export const ESTADOS_AUTORIZACION_HORA_EXTRA = [
   'RECHAZADA',
   'REVOCADA',
   'JUSTIFICADA',
+  'SOLICITADA_ESTIMADO',
+  'VIGENTE_ESTIMADO',
 ] as const;
 export type EstadoAutorizacionHoraExtra = (typeof ESTADOS_AUTORIZACION_HORA_EXTRA)[number];
 

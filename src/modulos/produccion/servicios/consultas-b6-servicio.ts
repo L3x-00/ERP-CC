@@ -7,6 +7,7 @@ import type {
   EstadoCorrida,
   InspeccionCalidad,
 } from '@/modulos/produccion/tipos/corridas';
+import { ESTADOS_AUTORIZACION_HORA_EXTRA } from '@/modulos/produccion/tipos/corridas';
 
 type Admin = SupabaseClient<Database>;
 
@@ -75,6 +76,8 @@ export type AutorizacionHoraExtraDetalle = {
   horasAutorizadas: number;
   motivo: string;
   estado: EstadoAutorizacionHoraExtra;
+  tipo: 'JORNADA' | 'EXCESO_ESTIMADO';
+  horasEstimadas: number | null;
   autorizadoPorNombre: string | null;
   creadoEn: string;
   /** Nota del rechazo, leída de la auditoría (logs.detalles). */
@@ -298,7 +301,7 @@ export async function obtenerAutorizacionesHoraExtraServicio(
   let consulta = admin
     .from('autorizaciones_hora_extra')
     .select(
-      'id, orden_id, sesion_id, horas_autorizadas, motivo, estado, creado_en, ordenes_produccion!autorizaciones_hora_extra_orden_id_fkey (folio), usuarios!autorizaciones_hora_extra_autorizado_por_fkey (nombre_completo)',
+      'id, orden_id, sesion_id, horas_autorizadas, horas_estimadas, tipo, motivo, estado, creado_en, ordenes_produccion!autorizaciones_hora_extra_orden_id_fkey (folio), usuarios!autorizaciones_hora_extra_autorizado_por_fkey (nombre_completo)',
     )
     .order('creado_en', { ascending: false })
     .limit(20);
@@ -328,6 +331,8 @@ export async function obtenerAutorizacionesHoraExtraServicio(
     orden_id: string;
     sesion_id: string | null;
     horas_autorizadas: number;
+    horas_estimadas: number | null;
+    tipo: string;
     motivo: string;
     estado: string;
     creado_en: string;
@@ -340,11 +345,11 @@ export async function obtenerAutorizacionesHoraExtraServicio(
     sesionId: fila.sesion_id,
     horasAutorizadas: numero(fila.horas_autorizadas),
     motivo: fila.motivo,
-    estado: (['SOLICITADA', 'VIGENTE', 'USADA', 'RECHAZADA', 'REVOCADA', 'JUSTIFICADA'] as const).includes(
-      fila.estado as EstadoAutorizacionHoraExtra,
-    )
+    estado: ESTADOS_AUTORIZACION_HORA_EXTRA.includes(fila.estado as EstadoAutorizacionHoraExtra)
       ? (fila.estado as EstadoAutorizacionHoraExtra)
       : 'VIGENTE',
+    tipo: fila.tipo === 'EXCESO_ESTIMADO' ? 'EXCESO_ESTIMADO' : 'JORNADA',
+    horasEstimadas: fila.horas_estimadas === null ? null : numero(fila.horas_estimadas),
     autorizadoPorNombre: fila.usuarios?.nombre_completo ?? null,
     creadoEn: fila.creado_en,
     notaRechazo: notasRechazo.get(fila.id) ?? null,

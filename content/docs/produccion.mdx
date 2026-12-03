@@ -78,6 +78,14 @@ No existe un botón **Registrar avance** en este panel: las piezas se declaran a
 
 Aparece el resumen **Sesión finalizada** con tiempo neto, resultado, estado de la orden, planeación, material usado, merma y notas. El recurso queda liberado.
 
+### Cierre guiado por el estimado
+
+El formulario de cierre muestra siempre la **hora de inicio del taller** y el **tiempo estimado** de la operación; el inicio no se edita. Si el tiempo transcurrido supera el estimado en más de una hora, aparece el campo **Hora real de conclusión** con la guía **Inicio → Estimado → Ahora** y se pide un **motivo** (`OLVIDE_CERRAR` u `OTRO` con detalle). Al corregir la hora dentro del margen, el motivo se registra como `OLVIDE_CERRAR` sin pedirlo.
+
+Si el tiempo declarado supera el **doble del estimado**, el cierre queda **pendiente de aprobación de supervisor**; el operador puede solicitar la aprobación desde el mismo aviso y el supervisor la autoriza desde su panel, que reintenta el cierre. La regla se valida también en el servidor, así que ninguna ruta de cierre puede saltarla. Cerrar una pausa sin producir no pide hora ni aprobación porque no agrega tiempo nuevo.
+
+En un **lote**, el campo de hora real es uno solo para todo el lote; los campos por ítem quedan detrás de **Ajustar hora por ítem** cuando hace falta un reparto distinto.
+
 Si el material no tiene costo confirmado, el sistema avisa que no se puede finalizar sin valorizar el consumo: pide a administración registrarlo en **Materiales y costos** o pausa la sesión mientras tanto.
 
 ## Pausar y reanudar

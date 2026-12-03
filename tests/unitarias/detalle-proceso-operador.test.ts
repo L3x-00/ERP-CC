@@ -964,6 +964,7 @@ describe('DetalleProcesoOperador', () => {
     }));
 
     fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    fireEvent.click(screen.getByTestId('corregir-hora-real'));
     const campo = screen.getByTestId('hora-fin-cierre') as HTMLInputElement;
     expect(campo.value).toMatch(/^\d{2}:\d{2}$/u);
     fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
@@ -971,7 +972,7 @@ describe('DetalleProcesoOperador', () => {
     fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
 
     expect(cerrar).not.toHaveBeenCalled();
-    expect(screen.getByTestId('error-cierre-mensaje').textContent).toContain('adelantada');
+    expect(screen.getByTestId('error-cierre-mensaje').textContent).toContain('entre el inicio');
     fireEvent.click(screen.getByTestId('error-cierre-accion'));
     await waitFor(() => expect(document.activeElement?.getAttribute('data-testid'))
       .toBe('hora-fin-cierre'));
@@ -1340,7 +1341,7 @@ describe('DetalleProcesoOperador', () => {
     expect(screen.queryByTestId('aviso-material-sin-costo')).toBeNull();
   });
 
-  it('muestra el cronómetro y exige la hora real de conclusión prellenada', () => {
+  it('muestra el resumen de inicio y estimado y oculta la hora real bajo el umbral', () => {
     render(createElement(DetalleProcesoOperador, {
       proceso,
       hoy: '2026-10-28',
@@ -1366,6 +1367,11 @@ describe('DetalleProcesoOperador', () => {
     expect(screen.getByTestId('contador-sesion-detalle')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    expect(screen.getByTestId('resumen-cierre-estimado').textContent).toContain('Inicio');
+    expect(screen.getByTestId('resumen-cierre-estimado').textContent).toContain('Estimado');
+    expect(screen.queryByTestId('hora-fin-cierre')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('corregir-hora-real'));
     const campo = screen.getByTestId('hora-fin-cierre') as HTMLInputElement;
     expect(campo.value).toMatch(/^\d{2}:\d{2}$/u);
     expect(campo.type).toBe('time');
@@ -1401,6 +1407,7 @@ describe('DetalleProcesoOperador', () => {
     // futuro según la hora a la que corra la suite y el cierre se rechaza.
     const horaFin = ahoraHoraInputNegocio(new Date(Date.now() - 5 * 60_000));
     fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    fireEvent.click(screen.getByTestId('corregir-hora-real'));
     fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
     fireEvent.change(screen.getByTestId('hora-fin-cierre'), {
       target: { value: horaFin },
@@ -1416,7 +1423,7 @@ describe('DetalleProcesoOperador', () => {
 
 });
 
-  it('CRIT-1: precarga la hora de Tijuana aunque el campo nazca dentro de un Portal', () => {
+  it('CRIT-1: la hora real se prellena con la hora de Tijuana, no con la del dispositivo', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
 
@@ -1436,12 +1443,13 @@ describe('DetalleProcesoOperador', () => {
       presentacion: 'dialogo',
     }));
 
-    // Sin abrir el accordion: el valor debe estar precargado desde el primer render.
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    fireEvent.click(screen.getByTestId('corregir-hora-real'));
     expect((screen.getByTestId('hora-fin-cierre') as HTMLInputElement).value).toBe('10:38');
     vi.useRealTimers();
   });
 
-  it('CRIT-1: la opción por defecto de demora usa hora de Tijuana y no se marca adelantada', async () => {
+  it('CRIT-1: el cierre bajo el umbral envía el olvido de cierre sin pedir motivo', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true, datos: { id: 'sesion-1', actualizadoEn: new Date().toISOString() } });
     const conDemora = {
       ...proceso,
@@ -1468,20 +1476,25 @@ describe('DetalleProcesoOperador', () => {
       presentacion: 'integrado',
     }));
 
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    // El campo aparece solo porque el tiempo superó el umbral; la hora sugerida
+    // (inicio + estimado) deja el cierre dentro del umbral y no pide motivo.
+    expect(screen.getByTestId('hora-fin-cierre')).toBeTruthy();
+    expect(screen.queryByTestId('motivo-exceso-cierre')).toBeNull();
+
     fireEvent.change(screen.getByLabelText('Piezas cortadas'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'material-1' } });
     fireEvent.change(screen.getByLabelText('Usado'), { target: { value: '2' } });
     fireEvent.change(screen.getByTestId('motivo-consumo'), { target: { value: 'Consumo de producción' } });
     fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
 
-    expect(screen.getByTestId('dialogo-motivo-demora')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('confirmar-demora'));
-
     await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
-    expect(screen.queryByText(/adelantada/u)).toBeNull();
+    expect(cerrar.mock.calls[0]?.[1]).toMatchObject({
+      motivoExceso: 'OLVIDE_CERRAR',
+    });
   });
 
-  it('pide el motivo cuando la sesión supera el estimado y cierra con la opción elegida', async () => {
+  it('pide el motivo cuando la hora declarada supera el estimado y cierra con la opción elegida', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true, datos: { id: 'sesion-1', actualizadoEn: '2026-10-28T12:00:00.000Z' } });
     const conDemora = {
       ...proceso,
@@ -1508,20 +1521,21 @@ describe('DetalleProcesoOperador', () => {
       presentacion: 'integrado',
     }));
 
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    fireEvent.change(screen.getByTestId('hora-fin-cierre'), {
+      target: { value: ahoraHoraInputNegocio(new Date(Date.now() - 5 * 60_000)) },
+    });
+    expect(screen.getByTestId('motivo-exceso-cierre')).toBeTruthy();
+
     fireEvent.change(screen.getByLabelText('Piezas cortadas'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'material-1' } });
     fireEvent.change(screen.getByLabelText('Usado'), { target: { value: '2' } });
     fireEvent.change(screen.getByTestId('motivo-consumo'), { target: { value: 'Consumo de producción' } });
-    fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
-
-    expect(screen.getByTestId('dialogo-motivo-demora')).toBeTruthy();
-    expect(cerrar).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByTestId('opcion-demora'), { target: { value: 'OTRO' } });
+    fireEvent.change(screen.getByTestId('motivo-exceso-cierre'), { target: { value: 'OTRO' } });
     fireEvent.change(screen.getByTestId('detalle-demora'), {
       target: { value: 'Se atascó el láser y hubo que recalibrar el equipo' },
     });
-    fireEvent.click(screen.getByTestId('confirmar-demora'));
+    fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
 
     await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
     expect(cerrar.mock.calls[0]?.[1]).toMatchObject({

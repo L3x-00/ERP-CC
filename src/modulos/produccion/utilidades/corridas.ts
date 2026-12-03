@@ -36,6 +36,8 @@ export const ETIQUETAS_ESTADO_AUTORIZACION_HORA_EXTRA: Record<EstadoAutorizacion
   RECHAZADA: 'Rechazada',
   REVOCADA: 'Revocada',
   JUSTIFICADA: 'Justificada por el operador',
+  SOLICITADA_ESTIMADO: 'Pendiente: exceso de estimado',
+  VIGENTE_ESTIMADO: 'Exceso de estimado autorizado',
 };
 
 const ESTADOS_TERMINALES: readonly EstadoCorrida[] = ['COMPLETADA', 'CANCELADA'];
