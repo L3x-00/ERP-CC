@@ -7788,7 +7788,7 @@ export type Database = {
         Returns: Json
       }
       solicitar_aprobacion_exceso_estimado: {
-        Args: { p_actor_id: string; p_sesion_id: string }
+        Args: { p_actor_id: string; p_horas_declaradas?: number; p_sesion_id: string }
         Returns: {
           estado: string
           horas_autorizadas: number

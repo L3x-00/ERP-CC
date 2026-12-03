@@ -469,51 +469,6 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
                   onPausarAdministrativa={cerrarComoSupervisor}
                 />
 
-                {lotesDeOrden.length > 0 ? (
-                  <details
-                    className="rounded-base border border-borde p-3"
-                    data-testid="trabajo-por-lotes-orden"
-                    open
-                  >
-                    <summary className="cursor-pointer text-sm font-medium text-texto-primario">
-                      Trabajo por lotes ({lotesDeOrden.length})
-                    </summary>
-                    <div className="mt-3 flex flex-col gap-3">
-                      {lotesDeOrden.map((lote) => (
-                        <article
-                          key={lote.id}
-                          className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-2/30 p-3"
-                          data-testid={`ficha-lote-orden-${lote.id}`}
-                        >
-                          <p className="font-mono text-sm font-semibold text-texto-primario">
-                            Lote {lote.codigo} · {lote.folioOrden}
-                          </p>
-                          <DetalleLoteFicha lote={lote} sufijoTestId={`-${lote.id}`} />
-                        </article>
-                      ))}
-                    </div>
-                  </details>
-                ) : null}
-
-                <details
-                  className="rounded-base border border-borde p-3"
-                  data-testid="corridas-orden"
-                  open
-                >
-                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
-                    Corridas
-                  </summary>
-                  <div className="mt-3">
-                    <PanelCorridasProduccion
-                      orden={ordenSeleccionada}
-                      catalogos={catalogosPiso}
-                      corridaSeleccionadaId={corridaSeleccionadaId}
-                      onSeleccionarCorrida={setCorridaSeleccionadaId}
-                      onOperarCorrida={desplazarAPanelOperador}
-                    />
-                  </div>
-                </details>
-
                 <section aria-labelledby="titulo-operacion-piso" className="flex flex-col gap-3">
                   <div>
                     <h3 id="titulo-operacion-piso" className="text-sm font-semibold text-texto-primario">
@@ -542,32 +497,142 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
                   />
                 </section>
 
-                <PanelCalidadProduccion orden={ordenSeleccionada} corridas={corridasOrden} />
-                <FormularioNotaEntrega
-                  key={ordenSeleccionada.id}
-                  orden={ordenSeleccionada}
-                  procesando={procesando}
-                  onEnviar={generarNota}
-                />
-                <PanelHorasExtraProduccion orden={ordenSeleccionada} sesionIdActivo={sesionActiva?.id ?? null} />
-                <HistorialSesionesProduccion orden={ordenSeleccionada} responsables={datos.responsables ?? {}} />
-                <DocumentosOrdenPanel
-                  ordenId={ordenSeleccionada.id}
-                  ordenFolio={ordenSeleccionada.folio}
-                  sesionFinalId={ordenConcluida(ordenSeleccionada)
-                    ? [...ordenSeleccionada.sesiones]
-                      .filter((sesion) => sesion.estadoSesion === 'finalizada')
-                      .sort((primera, segunda) => segunda.creadoEn.localeCompare(primera.creadoEn))[0]?.id ?? null
-                    : null}
-                />
-                <HiloComentarios
-                  entidadTipo="orden"
-                  entidadId={ordenSeleccionada.id}
-                  usuarioActualId={usuarioActualId}
-                  puedeEliminarTodos={esAdmin}
-                  titulo={`Comentarios de ${ordenSeleccionada.folio}`}
-                  compositorModal
-                />
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-texto-tenue">
+                  Más información de la orden
+                </p>
+
+                <details
+                  className="rounded-base border border-borde p-3"
+                  data-testid="corridas-orden"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                    Corridas y lotes
+                    {lotesDeOrden.length > 0 ? ` · ${lotesDeOrden.length} lote${lotesDeOrden.length === 1 ? '' : 's'}` : ''}
+                  </summary>
+                  <div className="mt-3 flex flex-col gap-3">
+                    <PanelCorridasProduccion
+                      orden={ordenSeleccionada}
+                      catalogos={catalogosPiso}
+                      corridaSeleccionadaId={corridaSeleccionadaId}
+                      onSeleccionarCorrida={setCorridaSeleccionadaId}
+                      onOperarCorrida={desplazarAPanelOperador}
+                    />
+                    {lotesDeOrden.length > 0 ? (
+                      <div
+                        className="flex flex-col gap-3 border-t border-borde pt-3"
+                        data-testid="trabajo-por-lotes-orden"
+                      >
+                        <p className="text-xs font-semibold uppercase tracking-wide text-texto-secundario">
+                          Trabajo por lotes ({lotesDeOrden.length})
+                        </p>
+                        {lotesDeOrden.map((lote) => (
+                          <article
+                            key={lote.id}
+                            className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-2/30 p-3"
+                            data-testid={`ficha-lote-orden-${lote.id}`}
+                          >
+                            <p className="font-mono text-sm font-semibold text-texto-primario">
+                              Lote {lote.codigo} · {lote.folioOrden}
+                            </p>
+                            <DetalleLoteFicha lote={lote} sufijoTestId={`-${lote.id}`} />
+                          </article>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                </details>
+
+                <details
+                  className="rounded-base border border-borde p-3"
+                  data-testid="calidad-orden"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                    Calidad e inspecciones
+                  </summary>
+                  <div className="mt-3">
+                    <PanelCalidadProduccion orden={ordenSeleccionada} corridas={corridasOrden} />
+                  </div>
+                </details>
+
+                <details
+                  className="rounded-base border border-borde p-3"
+                  data-testid="entrega-orden"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                    Nota de entrega
+                  </summary>
+                  <div className="mt-3">
+                    <FormularioNotaEntrega
+                      key={ordenSeleccionada.id}
+                      orden={ordenSeleccionada}
+                      procesando={procesando}
+                      onEnviar={generarNota}
+                    />
+                  </div>
+                </details>
+
+                <details
+                  className="rounded-base border border-borde p-3"
+                  data-testid="horas-extra-orden"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                    Horas extra y autorizaciones
+                  </summary>
+                  <div className="mt-3">
+                    <PanelHorasExtraProduccion orden={ordenSeleccionada} sesionIdActivo={sesionActiva?.id ?? null} />
+                  </div>
+                </details>
+
+                <details
+                  className="rounded-base border border-borde p-3"
+                  data-testid="historial-orden"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                    Historial de sesiones
+                  </summary>
+                  <div className="mt-3">
+                    <HistorialSesionesProduccion orden={ordenSeleccionada} responsables={datos.responsables ?? {}} />
+                  </div>
+                </details>
+
+                <details
+                  className="rounded-base border border-borde p-3"
+                  data-testid="documentos-orden"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                    Documentos y entregables
+                  </summary>
+                  <div className="mt-3">
+                    <DocumentosOrdenPanel
+                      ordenId={ordenSeleccionada.id}
+                      ordenFolio={ordenSeleccionada.folio}
+                      sesionFinalId={ordenConcluida(ordenSeleccionada)
+                        ? [...ordenSeleccionada.sesiones]
+                          .filter((sesion) => sesion.estadoSesion === 'finalizada')
+                          .sort((primera, segunda) => segunda.creadoEn.localeCompare(primera.creadoEn))[0]?.id ?? null
+                        : null}
+                    />
+                  </div>
+                </details>
+
+                <details
+                  className="rounded-base border border-borde p-3"
+                  data-testid="comentarios-orden"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-texto-primario">
+                    Comentarios
+                  </summary>
+                  <div className="mt-3">
+                    <HiloComentarios
+                      entidadTipo="orden"
+                      entidadId={ordenSeleccionada.id}
+                      usuarioActualId={usuarioActualId}
+                      puedeEliminarTodos={esAdmin}
+                      titulo={`Comentarios de ${ordenSeleccionada.folio}`}
+                      compositorModal
+                    />
+                  </div>
+                </details>
 
                 <details
                   className="rounded-base border border-borde p-3"

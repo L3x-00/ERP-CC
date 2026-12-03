@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
-import { expect, test } from './utilidades/prueba';
+import { abrirSeccion, expect, test } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
 
 type ContextoE2E = {
@@ -279,6 +279,7 @@ test.describe.serial('corridas y calidad de producción (SII-B6 ola 2)', () => {
     const caso = contexto;
     await iniciarSesionAdministrador(page, caso);
     await page.goto(`/produccion?ordenId=${caso.ordenId}`);
+    await abrirSeccion(page, 'corridas-orden');
     const panelCorridas = page.getByTestId('panel-corridas');
     await expect(panelCorridas).toBeVisible();
     // La segunda vista debe recibir la transición por Realtime: no se recarga
@@ -346,6 +347,7 @@ test.describe.serial('corridas y calidad de producción (SII-B6 ola 2)', () => {
 
     // Calidad: el panel de administración es solo lectura. La inspección la
     // registra el operador desde su propio cierre de sesión.
+    await abrirSeccion(page, 'calidad-orden');
     const panelCalidad = page.getByTestId('panel-calidad');
     await expect(panelCalidad.getByTestId('registrar-inspeccion')).toHaveCount(0);
     await expect(panelCalidad).toContainText('Sin inspecciones');
