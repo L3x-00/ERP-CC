@@ -757,15 +757,26 @@ export function DialogoCierreLote({
                     Si el lote terminó ahora, usa la hora actual y reparte los ítems sobre el
                     tiempo transcurrido.
                   </p>
-                  <Button
-                    type="button"
-                    tamano="sm"
-                    variante="contorno"
-                    onClick={usarHoraAhoraLote}
-                    data-testid="usar-hora-ahora-lote"
-                  >
-                    Usar ahora
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      tamano="sm"
+                      variante="secundario"
+                      onClick={usarHoraAhoraLote}
+                      data-testid="usar-hora-ahora-lote"
+                    >
+                      Usar ahora
+                    </Button>
+                    <Button
+                      type="button"
+                      tamano="sm"
+                      variante="primario"
+                      onClick={() => setAjustarPorItem((valor) => !valor)}
+                      data-testid="ajustar-hora-item"
+                    >
+                      {ajustarPorItem ? 'Ocultar horas por ítem' : 'Ajustar hora por ítem'}
+                    </Button>
+                  </div>
                 </div>
                 {motivoDeclaradoRequerido && !sesionPausadaPorJornada ? (
                   <p className="text-xs text-texto-secundario">
@@ -787,28 +798,28 @@ export function DialogoCierreLote({
                   El cierre normal usa el estimado del lote. Si terminó antes y se olvidó cerrar,
                   corrige la hora real para no cargar tiempo de más.
                 </p>
-                <Button
-                  type="button"
-                  tamano="sm"
-                  variante="contorno"
-                  onClick={corregirHoraLote}
-                  data-testid="corregir-hora-lote"
-                >
-                  Corregir hora real
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    tamano="sm"
+                    variante="secundario"
+                    onClick={corregirHoraLote}
+                    data-testid="corregir-hora-lote"
+                  >
+                    Corregir hora real
+                  </Button>
+                  <Button
+                    type="button"
+                    tamano="sm"
+                    variante="primario"
+                    onClick={() => setAjustarPorItem((valor) => !valor)}
+                    data-testid="ajustar-hora-item"
+                  >
+                    {ajustarPorItem ? 'Ocultar horas por ítem' : 'Ajustar hora por ítem'}
+                  </Button>
+                </div>
               </div>
             )}
-            <div>
-              <Button
-                type="button"
-                tamano="sm"
-                variante="contorno"
-                onClick={() => setAjustarPorItem((valor) => !valor)}
-                data-testid="ajustar-hora-item"
-              >
-                {ajustarPorItem ? 'Ocultar horas por ítem' : 'Ajustar hora por ítem'}
-              </Button>
-            </div>
           </section>
         ) : null}
 

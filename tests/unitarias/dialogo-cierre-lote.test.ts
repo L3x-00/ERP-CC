@@ -55,6 +55,7 @@ const LOTE: LoteTablero = {
     fechaInicio: HACE_UNA_HORA,
     estadoSesion: 'activa',
     horasNetas: 1,
+    operadorId: 'operador-1',
     operadorNombre: 'Jorge Ramírez',
     motivoPausa: null,
     pendienteActualizacionAvance: false,
@@ -179,6 +180,18 @@ describe('DialogoCierreLote', () => {
     expect(screen.queryByTestId('hora-fin-lote')).toBeNull();
     fireEvent.click(screen.getByTestId('corregir-hora-lote'));
     expect(screen.getByTestId('hora-fin-lote')).toBeTruthy();
+  });
+
+  it('muestra las correcciones de hora con color y en la misma fila', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
+
+    const corregir = screen.getByTestId('corregir-hora-lote');
+    const ajustar = screen.getByTestId('ajustar-hora-item');
+    expect(corregir.parentElement).toBe(ajustar.parentElement);
+    expect(corregir.className).toContain('bg-secundario');
+    expect(ajustar.className).toContain('bg-acento-hover');
   });
 
   it('muestra la hora real sobre el umbral y registra el olvido de cierre', async () => {

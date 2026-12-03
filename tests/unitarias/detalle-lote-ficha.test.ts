@@ -15,6 +15,7 @@ const SESION: SesionLote = {
   fechaInicio: '2026-11-27T15:00:00.000Z',
   estadoSesion: 'activa',
   horasNetas: 0.5,
+  operadorId: 'operador-1',
   operadorNombre: 'Jorge Ramírez',
   motivoPausa: null,
   pendienteActualizacionAvance: false,

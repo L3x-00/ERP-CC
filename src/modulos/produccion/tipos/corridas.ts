@@ -80,6 +80,8 @@ export interface SesionLote {
   fechaFin?: string | null;
   estadoSesion: 'activa' | 'pausada' | 'finalizada';
   horasNetas: number;
+  /** Operador dueño de la sesión: solo él puede pausarla, reanudarla o cerrarla. */
+  operadorId: string;
   operadorNombre: string | null;
   motivoPausa: string | null;
   pendienteActualizacionAvance: boolean;

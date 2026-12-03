@@ -58,6 +58,7 @@ describe('DialogoDetalleLote', () => {
     fechaInicio: '2026-11-27T15:00:00.000Z',
     estadoSesion: 'activa',
     horasNetas: 0.5,
+    operadorId: 'operador-1',
     operadorNombre: 'Jorge Ramírez',
     motivoPausa: null,
     pendienteActualizacionAvance: false,
@@ -123,6 +124,38 @@ describe('DialogoDetalleLote', () => {
 
     fireEvent.click(screen.getByTestId('ver-item-lote-partida-1'));
     expect(onAbrirItem).toHaveBeenCalledWith('partida-1');
+  });
+
+  it('oculta pausar y finalizar cuando la sesión la lleva otro operador', () => {
+    render(createElement(DialogoDetalleLote, {
+      lote: LOTE_EN_CURSO,
+      puedeOperar: true,
+      operadorId: 'otro-operador',
+      onIniciar: vi.fn(),
+      onPausar: vi.fn(),
+      onFinalizar: vi.fn(),
+      onCerrar: vi.fn(),
+    }));
+
+    expect(screen.getByTestId('sesion-ajena-lote').textContent).toContain('Jorge Ramírez');
+    expect(screen.queryByTestId('pausar-lote')).toBeNull();
+    expect(screen.queryByTestId('finalizar-lote')).toBeNull();
+  });
+
+  it('mantiene las acciones para el operador dueño de la sesión', () => {
+    render(createElement(DialogoDetalleLote, {
+      lote: LOTE_EN_CURSO,
+      puedeOperar: true,
+      operadorId: 'operador-1',
+      onIniciar: vi.fn(),
+      onPausar: vi.fn(),
+      onFinalizar: vi.fn(),
+      onCerrar: vi.fn(),
+    }));
+
+    expect(screen.queryByTestId('sesion-ajena-lote')).toBeNull();
+    expect(screen.getByTestId('pausar-lote')).toBeTruthy();
+    expect(screen.getByTestId('finalizar-lote')).toBeTruthy();
   });
 
   it('exige nota cuando el motivo de pausa la requiere', () => {

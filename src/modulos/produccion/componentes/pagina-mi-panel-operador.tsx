@@ -530,6 +530,13 @@ export function PaginaMiPanelOperador({
       setAviso({ tipo: 'error', texto: 'No hay una sesión de este lote que se pueda pausar.' });
       return;
     }
+    if (lote.sesion.operadorId !== operadorId) {
+      setAviso({
+        tipo: 'error',
+        texto: `Esta sesión la está llevando ${lote.sesion.operadorNombre ?? 'otro operador'}. Solo esa persona puede pausarla.`,
+      });
+      return;
+    }
     setProcesando(lote.sesion.sesionId);
     const resultado = await (async () => {
       try {
@@ -560,6 +567,13 @@ export function PaginaMiPanelOperador({
     const sesion = lote.sesion;
     if (!sesion?.programacionId) {
       setAviso({ tipo: 'error', texto: 'El lote no tiene una programación válida para reanudar.' });
+      return;
+    }
+    if (sesion.operadorId !== operadorId) {
+      setAviso({
+        tipo: 'error',
+        texto: `Esta sesión la está llevando ${sesion.operadorNombre ?? 'otro operador'}. Solo esa persona puede reanudarla.`,
+      });
       return;
     }
     setProcesando(sesion.sesionId);
@@ -920,6 +934,7 @@ export function PaginaMiPanelOperador({
         key={loteAbierto?.id ?? 'sin-lote'}
         lote={loteActual}
         puedeOperar
+        operadorId={operadorId}
         procesando={procesando !== null}
         motivosPausa={motivosPausa}
         mensajeEquipoOcupado={loteActual?.estado === 'PLANIFICADA' ? (ocupacionLote.data ?? null) : null}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Badge } from '@/compartido/componentes/ui/badge';
 import { Button } from '@/compartido/componentes/ui/button';
 import { Input, Select } from '@/compartido/componentes/ui/input';
 import {
@@ -21,6 +22,8 @@ import { DetalleLoteFicha } from './detalle-lote-ficha';
 interface PropsDialogoDetalleLote {
   lote: LoteTablero | null;
   puedeOperar: boolean;
+  /** Operador que está mirando la ficha; null en la vista de administrador. */
+  operadorId?: string | null;
   /** Admin habilitado para cerrar un lote pausado por jornada. */
   puedeCerrarPendiente?: boolean;
   procesando?: boolean;
@@ -47,6 +50,7 @@ interface PropsDialogoDetalleLote {
 export function DialogoDetalleLote({
   lote,
   puedeOperar,
+  operadorId = null,
   puedeCerrarPendiente = false,
   procesando = false,
   motivosPausa,
@@ -68,6 +72,11 @@ export function DialogoDetalleLote({
   const requiereNota = motivosPausa?.find((motivo) => motivo.codigo === motivoPausa)?.requiereNota
     ?? ['FALLA', 'OTRA', 'problema_tecnico', 'mantenimiento', 'otro'].includes(motivoPausa);
   const sesion = lote?.sesion ?? null;
+  // Solo el operador dueño de la sesión puede pausarla, reanudarla o cerrarla.
+  // El servidor ya rechaza a los demás; aquí se evita ofrecer un botón que
+  // termina en un error de permisos.
+  const sesionAjena = sesion !== null && operadorId !== null && sesion.operadorId !== operadorId;
+  const puedeOperarSesion = puedeOperar && !sesionAjena;
   // Pausa automática por jornada: toda la corrida queda pendiente de avance y
   // solo se cierra con el formulario conjunto del lote.
   const pendienteAvance = sesion?.pendienteActualizacionAvance === true;
@@ -94,10 +103,26 @@ export function DialogoDetalleLote({
 
           <DetalleLoteFicha lote={lote} onAbrirItem={onAbrirItem} />
 
+          {enCurso && sesion && sesionAjena && !cierreAdminDisponible ? (
+            <div
+              className="grid gap-2 rounded-lg border border-advertencia/40 bg-advertencia-suave p-3"
+              data-testid="sesion-ajena-lote"
+            >
+              <Badge variante="alerta" className="w-fit">
+                Sesión de {sesion.operadorNombre ?? 'otro operador'}
+              </Badge>
+              <p className="text-sm text-advertencia-texto">
+                Esta sesión la está llevando {sesion.operadorNombre ?? 'otro operador'}. Solo esa
+                persona puede pausarla, reanudarla o finalizar el lote. Si necesitas intervenir,
+                pide apoyo a un administrador.
+              </p>
+            </div>
+          ) : null}
+
           {enCurso ? (
-            sesion && (puedeOperar || cierreAdminDisponible) ? (
+            sesion && (puedeOperarSesion || cierreAdminDisponible) ? (
               <div className="grid gap-2 border-t border-borde pt-2">
-                {puedeOperar && lote.estado === 'EN_PROCESO' ? (
+                {puedeOperarSesion && lote.estado === 'EN_PROCESO' ? (
                   <>
                     <label className="grid gap-1 text-xs font-medium text-texto-secundario">
                       Motivo de pausa
@@ -144,7 +169,7 @@ export function DialogoDetalleLote({
                   </>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  {onPausar && puedeOperar && lote.estado === 'EN_PROCESO' ? (
+                  {onPausar && puedeOperarSesion && lote.estado === 'EN_PROCESO' ? (
                     <Button
                       type="button"
                       variante="contorno"
@@ -159,7 +184,7 @@ export function DialogoDetalleLote({
                       {procesando ? 'Pausando…' : 'Pausar sesión'}
                     </Button>
                   ) : null}
-                  {onFinalizar && (puedeOperar || cierreAdminDisponible) ? (
+                  {onFinalizar && (puedeOperarSesion || cierreAdminDisponible) ? (
                     <Button
                       type="button"
                       disabled={procesando || (lote.estado === 'PAUSADA' && !pendienteAvance)}
@@ -177,7 +202,7 @@ export function DialogoDetalleLote({
                               : 'Finalizar lote'}
                     </Button>
                   ) : null}
-                  {puedeOperar && lote.estado === 'PAUSADA' && !pendienteAvance && onReanudar ? (
+                  {puedeOperarSesion && lote.estado === 'PAUSADA' && !pendienteAvance && onReanudar ? (
                     <Button
                       type="button"
                       variante="secundario"
@@ -189,7 +214,7 @@ export function DialogoDetalleLote({
                     </Button>
                   ) : null}
                 </div>
-                {onFinalizar && puedeOperar ? (
+                {onFinalizar && puedeOperarSesion ? (
                   <p className="text-xs text-texto-secundario">
                     {pendienteAvance
                       ? 'La jornada se cumplió antes de declarar el avance. Usa «Actualizar avance y finalizar» para capturar piezas, tiempo, primera pieza y consumo de todo el lote.'

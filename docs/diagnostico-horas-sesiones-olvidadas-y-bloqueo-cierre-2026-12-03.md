@@ -447,3 +447,36 @@ y la corrección de datos se describen en §1.1 y §10.
   y pasan en aislamiento (sin relación con este cambio).
 - El trigger se probó en remoto con un `update` de horas sin mover `fecha_fin`: responde
   `correccion_horas_requiere_fecha_fin` (bloqueado, sin cambios).
+
+## 11. Observaciones nuevas del 2026-12-03
+
+### 11.1 Otros operadores veían «Pausar sesión» y «Finalizar lote» de un lote ajeno
+
+- **Causa raíz:** `DialogoDetalleLote` recibía solo `puedeOperar` (que es `true` para
+  cualquier operador con sesión de piso). La ficha del lote no comparaba el operador
+  dueño de `sesion` con el operador que estaba mirando, así que ofrecía acciones que el
+  servidor rechaza (`cerrar_sesion_trabajo_operador` exige
+  `v_sesion.operador_id = p_operador_id`).
+- **Corrección:** `SesionLote` ahora expone `operadorId` (ya venía en la consulta); la
+  ficha muestra un badge «Sesión de <operador>» y un aviso amigable, y oculta pausar,
+  reanudar y finalizar cuando la sesión es de otra persona. Los handlers de pausa y
+  reanudación de `espacio-operador` y `mi-panel-operador` validan la propiedad antes de
+  llamar a la acción. El administrador conserva el cierre de un lote pausado por jornada.
+- `espacio-operador` solo dispara la pausa automática de jornada sobre sesiones propias.
+
+### 11.2 Botones sin color y apilados en el modal «Finalizar lote»
+
+- **Causa raíz:** «Usar ahora», «Corregir hora real» y «Ajustar hora por ítem» usaban la
+  variante `contorno` (solo borde) y «Ajustar hora por ítem» vivía en su propio bloque,
+  debajo del texto, por lo que se perdía a la vista y alargaba el modal.
+- **Corrección:** las tres acciones quedaron en la misma fila, junto a su texto de ayuda.
+  «Usar ahora» y «Corregir hora real» usan `secundario` (relleno) y «Ajustar hora por
+  ítem» usa `primario`, de modo que se distinguen del fondo y no obligan a desplazarse.
+
+### 11.3 Verificación
+
+- `npx tsc --noEmit` limpio.
+- `npx eslint` limpio sobre los archivos tocados.
+- 57 pruebas de ficha/lote/kanban + 143 de espacio, panel y detalle del operador en verde,
+  incluidas las nuevas de «oculta pausar y finalizar cuando la sesión la lleva otro
+  operador» y «muestra las correcciones de hora con color y en la misma fila».
