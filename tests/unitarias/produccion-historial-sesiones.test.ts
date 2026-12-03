@@ -2,17 +2,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const { archivosMock, urlMock, abrirVentanaMock } = vi.hoisted(() => ({
+const { archivosMock, urlMock, abrirVentanaMock, tiemposMock } = vi.hoisted(() => ({
   archivosMock: vi.fn(),
   urlMock: vi.fn(),
   abrirVentanaMock: vi.fn(),
+  tiemposMock: vi.fn(),
 }));
 
 vi.mock('@/modulos/produccion/acciones/archivos-sesion', () => ({
   obtenerArchivosSesionOrdenAccion: (...argumentos: unknown[]) => archivosMock(...argumentos),
   obtenerUrlArchivoSesionAccion: (...argumentos: unknown[]) => urlMock(...argumentos),
+}));
+vi.mock('@/modulos/produccion/acciones/corrida-integrada', () => ({
+  obtenerTiemposIntegradosAccion: (...argumentos: unknown[]) => tiemposMock(...argumentos),
 }));
 vi.mock('@/modulos/produccion/subir-archivo-sesion-cliente', () => ({
   subirArchivoSesionDesdeNavegador: vi.fn(),
@@ -70,6 +74,7 @@ beforeEach(() => {
     }],
   });
   urlMock.mockResolvedValue({ exito: true, datos: { url: 'https://firmada/evidencia' } });
+  tiemposMock.mockResolvedValue({ exito: true, datos: [] });
   vi.stubGlobal('open', abrirVentanaMock);
 });
 
@@ -117,5 +122,80 @@ describe('historial de sesiones de una orden concluida', () => {
     expect(screen.getByLabelText(/Archivo para sesión/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Subir archivo' })).toBeTruthy();
     expect(screen.queryByTestId('sesion-solo-lectura')).toBeNull();
+  });
+
+  it('suma las piezas de todos los ítems de una sesión integrada', async () => {
+    tiemposMock.mockResolvedValue({
+      exito: true,
+      datos: [
+        {
+          sesionId: SESION_ID,
+          fechaInicio: '2026-10-24T09:00:00.000Z',
+          operadorNombre: 'Jorge Ramírez Ortega',
+          partidaId: 'partida-1',
+          codigoPieza: 'IT01',
+          piezas: 100,
+          minutos: 5,
+        },
+        {
+          sesionId: SESION_ID,
+          fechaInicio: '2026-10-24T09:00:00.000Z',
+          operadorNombre: 'Jorge Ramírez Ortega',
+          partidaId: 'partida-2',
+          codigoPieza: 'IT02',
+          piezas: 80,
+          minutos: 478,
+        },
+      ],
+    });
+
+    renderizar(true);
+
+    const fila = screen.getByTestId(`sesion-resumen-${SESION_ID}`);
+    await waitFor(() => expect(within(fila).getByText('180')).toBeTruthy());
+    expect(within(fila).getByText('2 ítems')).toBeTruthy();
+  });
+
+  it('conserva el dato de la sesión cuando no hay desglose por ítem', async () => {
+    renderizar(true);
+
+    const fila = screen.getByTestId(`sesion-resumen-${SESION_ID}`);
+    await waitFor(() => expect(within(fila).getByText('60')).toBeTruthy());
+    expect(within(fila).queryByText(/ítems/)).toBeNull();
+  });
+
+  it('detalla las piezas por ítem al abrir la sesión', async () => {
+    tiemposMock.mockResolvedValue({
+      exito: true,
+      datos: [
+        {
+          sesionId: SESION_ID,
+          fechaInicio: '2026-10-24T09:00:00.000Z',
+          operadorNombre: 'Jorge Ramírez Ortega',
+          partidaId: 'partida-1',
+          codigoPieza: 'IT01',
+          piezas: 100,
+          minutos: 5,
+        },
+        {
+          sesionId: SESION_ID,
+          fechaInicio: '2026-10-24T09:00:00.000Z',
+          operadorNombre: 'Jorge Ramírez Ortega',
+          partidaId: 'partida-2',
+          codigoPieza: 'IT02',
+          piezas: 80,
+          minutos: 478,
+        },
+      ],
+    });
+
+    renderizar(true);
+
+    fireEvent.click(screen.getByTestId(`sesion-resumen-${SESION_ID}`));
+    const detalle = await screen.findByTestId('detalle-piezas-sesion');
+    expect(within(detalle).getByText('IT01')).toBeTruthy();
+    expect(within(detalle).getByText('100')).toBeTruthy();
+    expect(within(detalle).getByText('IT02')).toBeTruthy();
+    expect(within(detalle).getByText('80')).toBeTruthy();
   });
 });
