@@ -22,6 +22,11 @@ import {
   ahoraHoraInputNegocio,
   resolverHoraFinSesion,
 } from '@/modulos/produccion/utilidades/horas-extra';
+import {
+  excedeUmbralCierreEstimado,
+  horaFinSugerida,
+  requiereAprobacionExcesoEstimado,
+} from '@/modulos/produccion/utilidades/cierre-estimado';
 import { etiquetaFechaHoraNegocio, tiempoAcumuladoLegible } from '@/modulos/produccion/utilidades/formato-operador';
 
 import { ContadorSesionVivo } from './contador-sesion-vivo';
@@ -74,6 +79,12 @@ function mensajeDeError(codigo: string | undefined, texto: string): string {
       return 'Un ítem del lote tiene una operación programada en otro equipo. Créale un lote aparte.';
     case 'horas_extra_sin_autorizacion':
       return 'El tiempo del día supera la jornada. Puedes usar el corte de jornada o corregir la hora real de cada ítem; el lote sigue editable.';
+    case 'hora_fin_requerida':
+      return 'El tiempo del lote supera el estimado en más de 1 h. Indica la hora real de conclusión.';
+    case 'motivo_exceso_requerido':
+      return 'El tiempo declarado supera el estimado del lote. Indica el motivo antes de cerrar.';
+    case 'aprobacion_supervisor_requerida':
+      return 'El tiempo declarado supera el doble del estimado. La solicitud de aprobación quedó enviada; el lote sigue abierto hasta que un supervisor la apruebe.';
     case 'sesion_no_activa':
       return 'La sesión del lote ya no está activa. Actualiza el tablero.';
     case 'items_incompletos':
@@ -109,12 +120,16 @@ function minutosNetosSesion(inicio: Date, fin: Date): number {
 
 /**
  * Prellena la hora real de cada ítem. El lote se trabajó en una sola corrida, así
- * que el fin de cada ítem es el inicio más el estimado acumulado. En una pausa
- * por jornada todo el tiempo hasta el corte se reparte para no declarar un fin
- * anterior; en un cierre normal la propuesta se acota a la hora actual. Nunca se
- * propone una hora futura ni posterior al corte.
+ * que el fin de cada ítem es el inicio más el estimado acumulado. La ventana por
+ * defecto es `min(estimado, transcurrido)`: una pausa por jornada ya no reparte
+ * las 8 h entre ítems de minutos. `ventanaMinutos` permite usar explícitamente el
+ * corte de jornada o el tiempo declarado en el campo único.
  */
-function horasFinIniciales(lote: LoteTablero, ahora: Date): Record<string, string> {
+function horasFinIniciales(
+  lote: LoteTablero,
+  ahora: Date,
+  ventanaMinutos?: number,
+): Record<string, string> {
   const resultado: Record<string, string> = {};
   for (const item of lote.items) resultado[item.partidaId] = '';
 
@@ -133,13 +148,18 @@ function horasFinIniciales(lote: LoteTablero, ahora: Date): Record<string, strin
   const transcurrido = techoMs - inicioMs;
 
   const pesos = lote.items.map((item) => Math.max(item.horasEstimadas ?? 0, 0));
-  const estimadoMs = pesos.reduce((total, peso) => total + peso, 0) * 3_600_000;
   const suma = pesos.reduce((total, peso) => total + peso, 0);
-  // La pausa por jornada agotó el tiempo hasta el corte; un cierre normal usa el
-  // estimado y, si no hay estimados, reparte el tiempo real transcurrido.
-  const ventana = pausada || estimadoMs === 0
-    ? transcurrido
-    : Math.min(estimadoMs, transcurrido);
+  // El estimado del lote es `limiteHoras`; los pesos por ítem solo reparten ese
+  // total. Si el lote no tiene estimado, la ventana cae al tiempo transcurrido.
+  const limite = Math.max(lote.limiteHoras ?? 0, 0);
+  const estimadoHoras = limite > 0
+    ? limite
+    : suma;
+  const estimadoMs = estimadoHoras * 3_600_000;
+  const solicitado = ventanaMinutos === undefined
+    ? Math.min(estimadoMs > 0 ? estimadoMs : transcurrido, transcurrido)
+    : Math.min(ventanaMinutos * 60_000, transcurrido);
+  const ventana = Math.max(0, solicitado);
   if (ventana <= 0) return resultado;
 
   let acumulado = 0;
@@ -181,6 +201,12 @@ export function DialogoCierreLote({
   const [detalleMotivo, setDetalleMotivo] = useState('');
   const [errorMotivo, setErrorMotivo] = useState<string | null>(null);
   const panelMotivoRef = useRef<HTMLElement | null>(null);
+  // Cierre por estimado: campo único de fin del lote, oculto hasta que el tiempo
+  // neto supera el estimado en más de 1 h o el operador lo abre a voluntad.
+  const [horaFinLoteVisible, setHoraFinLoteVisible] = useState(false);
+  const [horaFinLoteValor, setHoraFinLoteValor] = useState('');
+  const [horaFinLoteTocada, setHoraFinLoteTocada] = useState(false);
+  const [ajustarPorItem, setAjustarPorItem] = useState(false);
 
   // Al abrir otro lote se reinicia la captura. Patrón de React para derivar
   // estado de una prop sin un efecto que provoque renders en cascada.
@@ -201,6 +227,10 @@ export function DialogoCierreLote({
     setOpcionMotivo('OLVIDE_CERRAR');
     setDetalleMotivo('');
     setErrorMotivo(null);
+    setHoraFinLoteVisible(false);
+    setHoraFinLoteValor('');
+    setHoraFinLoteTocada(false);
+    setAjustarPorItem(false);
   } else if (!lote && loteIdVisto !== null) {
     // Al cerrarse, olvida el lote para que reabrirlo vuelva a iniciar limpio.
     setLoteIdVisto(null);
@@ -259,6 +289,34 @@ export function DialogoCierreLote({
     sesionPausadaPorJornada && finJornada && ultimoDeclarado
     && ultimoDeclarado.getTime() > finJornada.getTime() + 60_000,
   );
+  // Cierre por estimado del lote: medida neta y campo único.
+  const inicioSesion = sesion ? new Date(sesion.fechaInicio) : null;
+  const techoTranscurrido = sesionPausadaPorJornada && finJornada
+    && !Number.isNaN(finJornada.getTime())
+    ? finJornada
+    : new Date(ahora - 120_000);
+  const minutosTranscurridos = inicioSesion && !Number.isNaN(inicioSesion.getTime())
+    ? minutosNetosSesion(inicioSesion, techoTranscurrido)
+    : 0;
+  const excedeEstimadoTranscurrido = excedeUmbralCierreEstimado(
+    limiteHoras,
+    minutosTranscurridos / 60,
+  );
+  const horaFinLoteSugerida = sesion
+    ? ahoraHoraInputNegocio(horaFinSugerida(sesion.fechaInicio, limiteHoras))
+    : '';
+  const horaFinLoteEfectiva = horaFinLoteTocada ? horaFinLoteValor : horaFinLoteSugerida;
+  const horaFinLoteResuelta = sesion && horaFinLoteEfectiva
+    ? resolverHoraFinSesion(horaFinLoteEfectiva, sesion.fechaInicio, new Date(ahora))
+    : null;
+  const minutosDeclarados = inicioSesion && horaFinLoteResuelta
+    ? minutosNetosSesion(inicioSesion, horaFinLoteResuelta.instante)
+    : minutosTranscurridos;
+  const campoHoraFinLoteVisible = excedeEstimadoTranscurrido || horaFinLoteVisible;
+  const motivoDeclaradoRequerido = campoHoraFinLoteVisible
+    && excedeUmbralCierreEstimado(limiteHoras, minutosDeclarados / 60);
+  const aprobacionDeclaradaRequerida = campoHoraFinLoteVisible
+    && requiereAprobacionExcesoEstimado(limiteHoras, minutosDeclarados / 60);
   const horasPorItemTexto = items
     .map((item) => {
       const valor = filas[item.partidaId]?.horaFin?.trim() ?? '';
@@ -272,6 +330,40 @@ export function DialogoCierreLote({
       ...actual,
       [partidaId]: { ...(actual[partidaId] ?? filaInicial()), ...cambio },
     }));
+  }
+
+  /** Reparte el fin de cada ítem en proporción a su estimado para una ventana. */
+  function repartirFines(minutos: number): void {
+    if (!lote) return;
+    const horas = horasFinIniciales(lote, new Date(), minutos);
+    setFilas((actual) => {
+      const siguiente: Record<string, FilaItem> = {};
+      for (const item of lote.items) {
+        siguiente[item.partidaId] = {
+          ...(actual[item.partidaId] ?? filaInicial()),
+          horaFin: horas[item.partidaId] ?? '',
+        };
+      }
+      return siguiente;
+    });
+  }
+
+  /** Abre el campo único con la hora actual del taller. */
+  function corregirHoraLote(): void {
+    setHoraFinLoteValor(ahoraHoraInputNegocio(new Date(ahora)));
+    setHoraFinLoteTocada(true);
+    setHoraFinLoteVisible(true);
+    setMensaje(null);
+  }
+
+  /** Cambia la hora del lote y recalcula los fines por ítem. */
+  function cambiarHoraFinLote(valor: string): void {
+    setHoraFinLoteValor(valor);
+    setHoraFinLoteTocada(true);
+    setMensaje(null);
+    if (!sesion || !inicioSesion) return;
+    const resuelta = resolverHoraFinSesion(valor, sesion.fechaInicio, new Date(ahora));
+    if (resuelta) repartirFines(minutosNetosSesion(inicioSesion, resuelta.instante));
   }
 
   async function registrarPrimeraPieza(item: CorridaItem): Promise<void> {
@@ -308,6 +400,14 @@ export function DialogoCierreLote({
   async function finalizar(motivoExceso?: MotivoExceso): Promise<void> {
     if (!sesion || !principal) return;
     setMensaje(null);
+
+    if (campoHoraFinLoteVisible && !horaFinLoteResuelta) {
+      setMensaje({
+        tipo: 'error',
+        texto: 'La hora real del lote debe estar entre el inicio de la sesión y la hora actual del taller.',
+      });
+      return;
+    }
 
     const pendiente = items.find((item) => (
       item.primeraPiezaPendiente && !primeraPiezaAprobada[item.partidaId]
@@ -430,23 +530,26 @@ export function DialogoCierreLote({
     // Declarar un fin anterior al corte reduce las horas del día. No se bloquea:
     // la nota en vivo de la cabecera lo explica y el cierre sigue adelante.
     const estimadoMinutos = limiteHoras * 60;
-    const excedeEstimado = estimadoMinutos > 0 && totalMinutos > estimadoMinutos + 10;
+    const excedeEstimado = estimadoMinutos > 0 && totalMinutos > estimadoMinutos + 60;
+    const motivoRequerido = sesionPausadaPorJornada
+      ? excedeEstimado || finDespuesDelCorte
+      : excedeEstimado;
 
     // En la pausa por jornada el motivo va en el formulario y se envía en el
     // mismo clic. En un cierre normal que supera el estimado se conserva el
     // panel para que el operador elija el motivo.
-    if (!sesionPausadaPorJornada && excedeEstimado && !motivoExceso) {
+    if (!sesionPausadaPorJornada && motivoRequerido && !motivoExceso) {
       setErrorMotivo(null);
       setMotivoAbierto(true);
       return;
     }
-    if (sesionPausadaPorJornada && !motivoExceso
+    if (sesionPausadaPorJornada && motivoRequerido && !motivoExceso
       && opcionMotivo === 'OTRO' && detalleMotivo.trim().length < 10) {
       setErrorMotivo('Escribe al menos 10 caracteres para explicar la demora.');
       return;
     }
     const motivoParaEnviar: MotivoExceso | undefined = motivoExceso
-      ?? (sesionPausadaPorJornada
+      ?? (motivoRequerido
         ? {
           motivoExceso: opcionMotivo,
           detalleExceso: detalleExcesoAutomatico(
@@ -456,7 +559,17 @@ export function DialogoCierreLote({
             corteTexto,
           ),
         }
-        : undefined);
+        : (campoHoraFinLoteVisible || sesionPausadaPorJornada
+          ? {
+            motivoExceso: 'OLVIDE_CERRAR' as const,
+            detalleExceso: detalleExcesoAutomatico(
+              'OLVIDE_CERRAR',
+              '',
+              horasPorItemTexto,
+              corteTexto,
+            ),
+          }
+          : undefined));
     setErrorMotivo(null);
 
     setProcesando(true);
@@ -510,10 +623,17 @@ export function DialogoCierreLote({
     });
   }
 
-  /** Reaplica el prellenado con techo en el corte a todas las filas. */
+  /** Reaplica el prellenado repartiendo todo el tiempo hasta el corte. */
   function usarCorteJornada(): void {
-    if (!lote) return;
-    const horas = horasFinIniciales(lote, new Date());
+    if (!lote || !sesion) return;
+    const inicio = new Date(sesion.fechaInicio);
+    const corte = finJornada && !Number.isNaN(finJornada.getTime())
+      ? finJornada
+      : new Date(ahora);
+    const minutos = Number.isNaN(inicio.getTime())
+      ? undefined
+      : minutosNetosSesion(inicio, corte);
+    const horas = horasFinIniciales(lote, new Date(), minutos);
     setFilas((actual) => {
       const siguiente: Record<string, FilaItem> = {};
       for (const item of lote.items) {
@@ -524,6 +644,8 @@ export function DialogoCierreLote({
       }
       return siguiente;
     });
+    setHoraFinLoteTocada(false);
+    setHoraFinLoteValor('');
     setMensaje(null);
   }
 
@@ -548,6 +670,10 @@ export function DialogoCierreLote({
               Inicio: <strong>{sesion ? etiquetaFechaHoraNegocio(sesion.fechaInicio) : 'sin sesión'}</strong>
             </span>
             {sesion?.operadorNombre ? <span>Operador: <strong>{sesion.operadorNombre}</strong></span> : null}
+            <span>Estimado: <strong>{formatearNumero(limiteHoras, 2)} h</strong></span>
+            <span>
+              Transcurrido: <strong>{tiempoAcumuladoLegible(minutosTranscurridos / 60)}</strong>
+            </span>
             {sesion ? (
               <span>
                 Tiempo acumulado: <strong>{tiempoAcumuladoLegible(sesion.horasNetas)}</strong>
@@ -582,6 +708,79 @@ export function DialogoCierreLote({
             </div>
           </div>
         </section>
+
+        {sesion ? (
+          <section
+            className="grid gap-3 rounded-lg border border-borde p-3"
+            data-testid="cierre-estimado-lote"
+          >
+            <p className="text-sm font-semibold" data-testid="resumen-cierre-estimado-lote">
+              Inicio {ahoraHoraInputNegocio(new Date(sesion.fechaInicio))}
+              {' · '}Estimado {formatearNumero(limiteHoras, 2)} h
+              {' · '}Transcurrido {tiempoAcumuladoLegible(minutosTranscurridos / 60)}
+            </p>
+            {campoHoraFinLoteVisible ? (
+              <div className="grid gap-2">
+                <label className={CLASE_ETIQUETA}>
+                  Hora real de conclusión del lote (taller)
+                  <Input
+                    id="hora-fin-lote"
+                    type="time"
+                    value={horaFinLoteEfectiva}
+                    onChange={(evento) => cambiarHoraFinLote(evento.target.value)}
+                    data-testid="hora-fin-lote"
+                  />
+                  <span className="text-xs font-normal text-texto-tenue">
+                    Inicio {ahoraHoraInputNegocio(new Date(sesion.fechaInicio))}
+                    {' → '}Estimado {horaFinLoteSugerida}
+                    {' → '}Ahora {ahoraHoraInputNegocio(new Date(ahora))}. Los ítems se reparten
+                    en proporción a su estimado; ajusta las horas por ítem si necesitas precisión.
+                  </span>
+                </label>
+                {motivoDeclaradoRequerido && !sesionPausadaPorJornada ? (
+                  <p className="text-xs text-texto-secundario">
+                    El tiempo declarado supera el estimado en más de 1 h: al finalizar se pedirá
+                    el motivo del exceso.
+                  </p>
+                ) : null}
+                {aprobacionDeclaradaRequerida ? (
+                  <p className="text-xs font-semibold text-advertencia-texto">
+                    El tiempo declarado supera el doble del estimado. Al cerrar se enviará una
+                    solicitud de aprobación y el lote seguirá abierto hasta que un supervisor la
+                    apruebe.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-texto-secundario">
+                  El cierre normal usa el estimado del lote. Si terminó antes y se olvidó cerrar,
+                  corrige la hora real para no cargar tiempo de más.
+                </p>
+                <Button
+                  type="button"
+                  tamano="sm"
+                  variante="contorno"
+                  onClick={corregirHoraLote}
+                  data-testid="corregir-hora-lote"
+                >
+                  Corregir hora real
+                </Button>
+              </div>
+            )}
+            <div>
+              <Button
+                type="button"
+                tamano="sm"
+                variante="contorno"
+                onClick={() => setAjustarPorItem((valor) => !valor)}
+                data-testid="ajustar-hora-item"
+              >
+                {ajustarPorItem ? 'Ocultar horas por ítem' : 'Ajustar hora por ítem'}
+              </Button>
+            </div>
+          </section>
+        ) : null}
 
         {!sesion ? (
           <p role="alert" className="rounded-md border border-advertencia/40 bg-advertencia-suave p-3 text-sm text-advertencia-texto">
@@ -651,15 +850,17 @@ export function DialogoCierreLote({
                       data-testid={`cierre-piezas-${item.codigoItem}`}
                     />
                   </label>
-                  <label className={CLASE_ETIQUETA}>
-                    Hora real de fin (taller)
-                    <Input
-                      type="time"
-                      value={fila.horaFin}
-                      onChange={(evento) => actualizar(item.partidaId, { horaFin: evento.target.value })}
-                      data-testid={`cierre-fin-${item.codigoItem}`}
-                    />
-                  </label>
+                  {ajustarPorItem ? (
+                    <label className={CLASE_ETIQUETA}>
+                      Hora real de fin (taller)
+                      <Input
+                        type="time"
+                        value={fila.horaFin}
+                        onChange={(evento) => actualizar(item.partidaId, { horaFin: evento.target.value })}
+                        data-testid={`cierre-fin-${item.codigoItem}`}
+                      />
+                    </label>
+                  ) : null}
                   <div className="grid gap-1 text-xs font-medium text-texto-secundario">
                     Total acumulado
                     <span className="flex min-h-9 items-center text-sm font-semibold text-texto-primario">

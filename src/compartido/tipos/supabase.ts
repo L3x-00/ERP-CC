@@ -5292,30 +5292,36 @@ export type Database = {
           creado_en: string
           estado: string
           horas_autorizadas: number
+          horas_estimadas: number | null
           id: string
           motivo: string
           orden_id: string
           sesion_id: string | null
+          tipo: string
         }
         Insert: {
           autorizado_por: string
           creado_en?: string
           estado?: string
           horas_autorizadas: number
+          horas_estimadas?: number | null
           id?: string
           motivo: string
           orden_id: string
           sesion_id?: string | null
+          tipo?: string
         }
         Update: {
           autorizado_por?: string
           creado_en?: string
           estado?: string
           horas_autorizadas?: number
+          horas_estimadas?: number | null
           id?: string
           motivo?: string
           orden_id?: string
           sesion_id?: string | null
+          tipo?: string
         }
         Relationships: [
           {
@@ -7780,6 +7786,30 @@ export type Database = {
           p_sesion_id: string
         }
         Returns: Json
+      }
+      solicitar_aprobacion_exceso_estimado: {
+        Args: { p_actor_id: string; p_sesion_id: string }
+        Returns: {
+          estado: string
+          horas_autorizadas: number
+          id: string
+        }[]
+      }
+      autorizar_exceso_estimado: {
+        Args: { p_actor_id: string; p_sesion_id: string }
+        Returns: {
+          estado: string
+          horas_autorizadas: number
+          id: string
+        }[]
+      }
+      resolver_exceso_estimado: {
+        Args: { p_aprobar: boolean; p_autorizador_id: string; p_id: string }
+        Returns: {
+          estado: string
+          horas_autorizadas: number
+          id: string
+        }[]
       }
       cerrar_sesion_integrada: {
         Args: {

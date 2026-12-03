@@ -66,6 +66,8 @@ describe('códigos de corrida', () => {
       RECHAZADA: 'Rechazada',
       REVOCADA: 'Revocada',
       JUSTIFICADA: 'Justificada por el operador',
+      SOLICITADA_ESTIMADO: 'Pendiente: exceso de estimado',
+      VIGENTE_ESTIMADO: 'Exceso de estimado autorizado',
     });
   });
 });

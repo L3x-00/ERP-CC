@@ -94,6 +94,28 @@ INSERT INTO public.autorizaciones_hora_extra (
   '00000000-0000-4000-8000-0000000c2021', 'VIGENTE'
 );
 
+-- Cierre por estimado: la sesión de 10 h también declara su fin y requiere la
+-- autorización del exceso de estimado, además de la autorización del día.
+SELECT public.registrar_hora_fin_sesion(
+  (SELECT id FROM public.sesiones_trabajo
+    WHERE operador_id = '00000000-0000-4000-8000-0000000c2021' AND estado_sesion = 'activa'),
+  '00000000-0000-4000-8000-0000000c2021'::uuid, now());
+INSERT INTO public.autorizaciones_hora_extra (
+  orden_id, sesion_id, horas_autorizadas, motivo, autorizado_por, estado, tipo, horas_estimadas
+) VALUES (
+  '00000000-0000-4000-8000-0000000c2024',
+  (SELECT id FROM public.sesiones_trabajo
+    WHERE operador_id = '00000000-0000-4000-8000-0000000c2021' AND estado_sesion = 'activa'),
+  12, 'Exceso de estimado del cierre', '00000000-0000-4000-8000-0000000c2021',
+  'VIGENTE_ESTIMADO', 'EXCESO_ESTIMADO', 2
+);
+
+SELECT public.registrar_motivo_exceso_sesion(
+  (SELECT id FROM public.sesiones_trabajo
+    WHERE operador_id = '00000000-0000-4000-8000-0000000c2021' AND estado_sesion = 'activa'),
+  '00000000-0000-4000-8000-0000000c2021'::uuid,
+  'OLVIDE_CERRAR', 'Cierre de prueba C20');
+
 SELECT lives_ok($$SELECT * FROM public.cerrar_sesion_trabajo_operador(
   (SELECT id FROM public.sesiones_trabajo
     WHERE operador_id = '00000000-0000-4000-8000-0000000c2021' AND estado_sesion = 'activa'),
@@ -103,6 +125,7 @@ SELECT lives_ok($$SELECT * FROM public.cerrar_sesion_trabajo_operador(
 SELECT is((
   SELECT estado FROM public.autorizaciones_hora_extra
   WHERE orden_id = '00000000-0000-4000-8000-0000000c2024'
+    AND tipo = 'JORNADA'
 ), 'USADA', 'La autorización del día se consume en el cierre');
 
 SELECT is(has_function_privilege('authenticated',

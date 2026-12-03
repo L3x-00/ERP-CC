@@ -46,8 +46,12 @@ export function PanelHorasExtraProduccion({
     refetchInterval: 15_000,
   });
   const autorizaciones = consulta.data ?? [];
-  const pendientes = autorizaciones.filter((autorizacion) => autorizacion.estado === 'SOLICITADA');
-  const historial = autorizaciones.filter((autorizacion) => autorizacion.estado !== 'SOLICITADA');
+  const pendientes = autorizaciones.filter((autorizacion) => (
+    autorizacion.estado === 'SOLICITADA' || autorizacion.estado === 'SOLICITADA_ESTIMADO'
+  ));
+  const historial = autorizaciones.filter((autorizacion) => (
+    autorizacion.estado !== 'SOLICITADA' && autorizacion.estado !== 'SOLICITADA_ESTIMADO'
+  ));
 
   async function resolver(id: string, aprobar: boolean, nota?: string): Promise<void> {
     setMensaje(null);
@@ -122,6 +126,15 @@ export function PanelHorasExtraProduccion({
                     {formatearNumero(solicitud.horasAutorizadas, 2)} h extra
                     {solicitud.sesionId ? ' · sesión en curso' : ''}
                   </p>
+                  {solicitud.tipo === 'EXCESO_ESTIMADO' ? (
+                    <p className="mt-1 text-xs font-semibold text-advertencia-texto">
+                      Exceso de estimado
+                      {solicitud.horasEstimadas !== null
+                        ? ` · estimado ${formatearNumero(solicitud.horasEstimadas, 2)} h`
+                        : ''}
+                      {' · '}el operador ya puede cerrar con la hora declarada al aprobar
+                    </p>
+                  ) : null}
                   <p className="text-xs text-texto-secundario">
                     {solicitud.motivo}
                   </p>

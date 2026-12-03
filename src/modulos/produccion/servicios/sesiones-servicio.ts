@@ -72,6 +72,12 @@ export type CodigoErrorProduccion =
   | 'primera_pieza_pendiente'
   | 'horas_extra_sin_autorizacion'
   | 'horas_extra_no_requeridas'
+  | 'hora_fin_requerida'
+  | 'motivo_exceso_requerido'
+  | 'aprobacion_supervisor_requerida'
+  | 'aprobacion_supervisor_no_requerida'
+  | 'sin_permiso_exceso_estimado'
+  | 'solicitud_exceso_invalida'
   | 'justificacion_horas_extra_invalida'
   | 'solicitud_no_pendiente'
   | 'corrida_invalida'
@@ -245,6 +251,12 @@ const CODIGOS_ERROR: readonly CodigoErrorProduccion[] = [
   'primera_pieza_pendiente',
   'horas_extra_sin_autorizacion',
   'horas_extra_no_requeridas',
+  'hora_fin_requerida',
+  'motivo_exceso_requerido',
+  'aprobacion_supervisor_requerida',
+  'aprobacion_supervisor_no_requerida',
+  'sin_permiso_exceso_estimado',
+  'solicitud_exceso_invalida',
   'justificacion_horas_extra_invalida',
   'solicitud_no_pendiente',
   'corrida_invalida',
@@ -879,6 +891,21 @@ export function mensajeErrorSesion(
         + 'justifica el exceso o pide autorización a un responsable.';
     case 'horas_extra_no_requeridas':
       return 'La sesión no excede la jornada del turno, así que no requiere horas extra.';
+    case 'hora_fin_requerida':
+      return 'El tiempo de la sesión supera el estimado en más de 1 h. Indica la hora real de conclusión '
+        + 'para no cargar tiempo de más.';
+    case 'motivo_exceso_requerido':
+      return 'El tiempo declarado supera el estimado de la operación. Indica el motivo de la demora '
+        + '(por ejemplo, olvidaste cerrar la sesión).';
+    case 'aprobacion_supervisor_requerida':
+      return 'Este cierre supera el doble del tiempo estimado. Se requiere aprobación de supervisor. '
+        + 'La solicitud quedó enviada; la sesión sigue abierta hasta que se apruebe.';
+    case 'aprobacion_supervisor_no_requerida':
+      return 'El tiempo declarado no supera el doble del estimado, así que no requiere aprobación de supervisor.';
+    case 'sin_permiso_exceso_estimado':
+      return 'No tienes permiso para autorizar este exceso de tiempo.';
+    case 'solicitud_exceso_invalida':
+      return 'No se pudo registrar la solicitud de aprobación. Actualiza la ficha y vuelve a intentarlo.';
     case 'justificacion_horas_extra_invalida':
       return 'Escribe una justificación de al menos 10 caracteres para las horas extra.';
     case 'solicitud_no_pendiente':

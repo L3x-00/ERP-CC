@@ -36,6 +36,15 @@ export {
 } from '@/modulos/produccion/utilidades/corridas';
 
 export {
+  FACTOR_APROBACION_EXCESO_ESTIMADO,
+  MARGEN_CIERRE_ESTIMADO_HORAS,
+  excedeUmbralCierreEstimado,
+  horaFinSugerida,
+  horasNetasEntre,
+  requiereAprobacionExcesoEstimado,
+} from '@/modulos/produccion/utilidades/cierre-estimado';
+
+export {
   AYUDA_HORAS_EXTRA,
   HORAS_JORNADA_PREDETERMINADA,
   ahoraLocalDatetimeInput,
@@ -44,6 +53,7 @@ export {
   fechaHoraNegocioDesdeHora,
   horaFinEsFutura,
   horasTranscurridasSesion,
+  resolverHoraFinSesion,
   sesionCercaDeJornada,
 } from '@/modulos/produccion/utilidades/horas-extra';
 
