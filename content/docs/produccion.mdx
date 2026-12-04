@@ -84,7 +84,7 @@ El formulario de cierre muestra siempre la **hora de inicio del taller** y el **
 
 Si el tiempo declarado supera el **doble del estimado**, el cierre queda **pendiente de aprobación de supervisor**; el operador puede solicitar la aprobación desde el mismo aviso y el supervisor la autoriza desde su panel, que reintenta el cierre. La regla se valida también en el servidor, así que ninguna ruta de cierre puede saltarla. Cerrar una pausa sin producir no pide hora ni aprobación porque no agrega tiempo nuevo.
 
-En un **lote**, el campo de hora real es uno solo para todo el lote; los campos por ítem quedan detrás de **Ajustar hora por ítem** cuando hace falta un reparto distinto.
+En un **lote**, el campo **Hora real de fin del lote** es siempre visible y único. El sistema reparte el tiempo entre los ítems en proporción a su estimado (o a las piezas pendientes si falta el estimado) y muestra el tiempo asignado en solo lectura; no hay horas editables por ítem.
 
 Si el material no tiene costo confirmado, el sistema avisa que no se puede finalizar sin valorizar el consumo: pide a administración registrarlo en **Materiales y costos** o pausa la sesión mientras tanto.
 

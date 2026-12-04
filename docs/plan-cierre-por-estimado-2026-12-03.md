@@ -72,6 +72,9 @@ creada desde `main`, con una sola tanda y CI/CD completo en verde.
 | Fin declarado > estimado + 1 h y ≤ 2 × estimado | Visible | Obligatorio (`OTRO` con detalle) | No |
 | Fin declarado > 2 × estimado | Visible | Obligatorio | Sí, salvo cierre directo de un supervisor autorizado |
 
+Esta tabla aplica al cierre individual. En el cierre de lote el campo es siempre
+visible y el reparto es automático (ver §4).
+
 La aprobación se mide sobre el **tiempo declarado**, no sobre el reloj. Si el
 operador olvidó cerrar 8 h pero declara que terminó a la hora estimada, no
 necesita supervisor: solo se corrige la hora. Si declara que realmente trabajó
@@ -84,10 +87,10 @@ más del doble de lo estimado, ahí sí hay excepción que autorizar.
 - Estimado 0.25 h, declara fin a los 2 h: campo visible, motivo obligatorio;
   2 h no superan 0.5 h (2×), así que no hay supervisor.
 - Estimado 0.25 h, declara fin a las 8 h: motivo y aprobación de supervisor.
-- Lote estimado 0.75 h, pausado por jornada a las 8 h, el operador acepta el
-  fin sugerido (inicio + 0.75 h): se registran 0.75 h, sin motivo ni
-  aprobación. Si pulsa «Usar corte de jornada», se registran 8 h y se exige
-  aprobación.
+- Lote estimado 0.75 h, pausado por jornada a las 8 h: el campo se prellena con
+  el corte y reparte esas 8 h entre los ítems, con motivo y aprobación porque
+  supera el doble del estimado. Si el trabajo terminó antes, el operador corrige
+  la hora real y el reparto se ajusta sin pedir aprobación.
 
 ## 3. Cierre individual
 
@@ -135,23 +138,24 @@ Archivo principal: `src/modulos/produccion/componentes/dialogo-cierre-lote.tsx`.
 
 1. **Resumen siempre visible** en la cabecera: inicio, estimado total
    (`lote.limiteHoras`), transcurrido neto y, si aplica, el corte de jornada.
-2. **Un solo campo** `Hora real de conclusión del lote (taller)`:
-   - Oculto si el tiempo neto no supera `estimado + 1 h`; se abre con
-     **Corregir hora real**.
-   - Visible si se supera, prellenado con `inicio + estimado`.
-   - Al cambiarlo, se recalculan las horas de fin de cada ítem distribuyendo el
-     tiempo declarado en proporción a sus estimados (misma secuencia que hoy).
-   - Los campos por ítem quedan detrás de **Ajustar hora por ítem** para quien
-     necesite precisión; por defecto no se muestran.
-3. **Corrección del prellenado**. En `horasFinIniciales` se elimina la rama
-   `pausada ||`; la ventana siempre es `Math.min(estimado, transcurrido)`.
-   Así una sesión pausada por jornada no reparte las 8 h entre ítems de 15 min.
-   El corte solo se usa si el operador pulsa **Usar corte de jornada**, con un
-   aviso de que ese fin puede requerir aprobación.
-4. **Motivo**. El panel de motivo se exige solo si el fin declarado deja un
-   tiempo mayor que `estimado + 1 h`, o si el lote siguió después del corte de
-   jornada. Si el operador corrige antes del corte, se muestra la nota «Se
-   registrará el tiempo real declarado» y no se pide motivo.
+2. **Un solo campo, siempre visible**, `Hora real de fin del lote`:
+   - Se prellena con la hora actual si el lote sigue dentro del estimado; con
+     `inicio + estimado` si ya se superó; y con el corte si la jornada pausó el
+     lote automáticamente.
+   - No hay horas por ítem ni botones de «Usar ahora», «Corregir hora real» o
+     «Ajustar hora por ítem». Si la sesión se olvidó, el operador solo corrige
+     esa hora.
+3. **Reparto automático**. Los minutos netos entre el inicio y la hora real de
+   fin se reparten entre todos los ítems:
+   - Peso principal: `horasEstimadas`.
+   - Si falta el estimado de algún ítem: piezas pendientes.
+   - Si tampoco hay piezas: partes iguales.
+   - Redondeo por mayor residuo, con al menos un minuto por ítem y suma exacta
+     al tiempo de la sesión. El operador ve el tiempo asignado en solo lectura.
+4. **Motivo**. El panel de motivo se exige si el fin declarado deja un
+   tiempo mayor que `estimado + 1 h`, o si en una pausa por jornada el lote
+   siguió después del corte. Si el operador corrige antes del corte, se muestra
+   la nota «Se registrará el tiempo real declarado» y no se pide motivo.
 5. **Aprobación**. Si el fin declarado supera `2 × estimado`, aplica el mismo
    flujo que el cierre individual. El lote usa la acción del operador o del
    supervisor según `modo`; el payload `itemsIntegrados` no cambia.
@@ -280,7 +284,7 @@ lee la sesión y calcula el tiempo declarado con la hora propuesta.
 | `src/modulos/produccion/utilidades/cierre-estimado.ts` | Nuevo: constantes 1 h y 2×, `excedeEstimadoSesion`, `requiereAprobacionSupervisor`, `horaFinSugerida`, cálculo neto seguro. |
 | `src/modulos/produccion/componentes/resumen-cierre-estimado.tsx` | Nuevo: inicio, estimado, transcurrido y estado, compartido por ficha y lote. |
 | `detalle-proceso-operador.tsx` | Resumen, campo condicional, motivo, aprobación; retiro del modal duplicado y del campo siempre visible. |
-| `dialogo-cierre-lote.tsx` | Resumen, campo único de fin, `horasFinIniciales` sin la rama de pausa, motivo y aprobación. |
+| `dialogo-cierre-lote.tsx` | Resumen, campo único de fin, reparto automático por estimado/piezas, motivo y aprobación. |
 | `acciones/cerrar-sesion-operador.ts` | Manejo de los códigos nuevos, solicitud de aprobación y limpieza de hora declarada solo cuando corresponda. |
 | `acciones/cerrar-sesion-supervisor.ts` | Aprobación implícita y reintento; permiso `aprobar_ordenes`. |
 | `acciones/solicitar-aprobacion-exceso-estimado.ts` | Nueva acción para la solicitud del operador. |
@@ -294,8 +298,8 @@ lee la sesión y calcula el tiempo declarado con la hora propuesta.
 | `supabase/tests/cierre_por_estimado.test.sql` | Nuevo: pgTAP de todas las rutas. |
 | `tests/unitarias/cierre-estimado.test.ts` | Nuevo: umbrales y sugerencia de hora. |
 | `tests/unitarias/detalle-proceso-operador.test.ts` | Campo oculto/visible, prellenado, motivo y aprobación. |
-| `tests/unitarias/dialogo-cierre-lote.test.ts` | Pausa por jornada con fin sugerido, campo único y reparto. |
-| `content/docs/produccion.mdx` | Paso 2: campo condicional y resumen de inicio/estimado. |
+| `tests/unitarias/dialogo-cierre-lote.test.ts` | Pausa por jornada con corte, campo único, reparto proporcional y respaldo por piezas. |
+| `content/docs/produccion.mdx` | Campo único del lote, reparto automático y resumen de inicio/estimado. |
 | `docs/CUELLOS-DE-BOTELLA.md` | Sección nueva con el diagnóstico y la regla. |
 | `docs/estado-actual.md` | Resumen del cambio. |
 
@@ -334,8 +338,8 @@ en `supabase_migrations.schema_migrations` y verificar el trigger y las RPCs.
   visible y prellenado sobre el umbral; «Corregir hora real» lo abre; sin
   `horaFin` cuando está oculto; motivo solo si el fin declarado sigue sobre el
   umbral; aviso de aprobación sobre 2×.
-- Lote: `horasFinIniciales` con `pendienteActualizacionAvance` usa el estimado,
-  no el corte; el campo único reparte los ítems; «Usar corte» explícito;
+- Lote: `pendienteActualizacionAvance` prellena el corte; el campo único
+  reparte los ítems por estimado o piezas; sin horas ni botones por ítem;
   motivo solo cuando corresponde.
 
 ### pgTAP

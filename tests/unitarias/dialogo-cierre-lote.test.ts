@@ -3,7 +3,10 @@ import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fechaLocalNegocio } from '@/compartido/utilidades/fecha-negocio';
-import { DialogoCierreLote } from '@/modulos/produccion/componentes/dialogo-cierre-lote';
+import {
+  DialogoCierreLote,
+  repartirMinutosLote,
+} from '@/modulos/produccion/componentes/dialogo-cierre-lote';
 import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
 import {
   ahoraHoraInputNegocio,
@@ -123,14 +126,42 @@ function loteConInicio(fechaInicio: Date, extra: Partial<LoteTablero> = {}): Lot
   };
 }
 
-function horasDeEntrada(): string[] {
-  return [
-    (screen.getByTestId('cierre-fin-IT01') as HTMLInputElement).value,
-    (screen.getByTestId('cierre-fin-IT02') as HTMLInputElement).value,
-  ];
-}
-
 describe('DialogoCierreLote', () => {
+  it('reparte por piezas pendientes cuando falta el estimado', () => {
+    const items = LOTE.items.map((item, indice) => ({
+      ...item,
+      horasEstimadas: null,
+      pendientePiezas: indice === 0 ? 160 : 140,
+    }));
+
+    expect(repartirMinutosLote(items, 171)).toEqual({
+      'partida-1': 91,
+      'partida-2': 80,
+    });
+  });
+
+  it('garantiza al menos un minuto a cada ítem', () => {
+    expect(repartirMinutosLote(LOTE.items, 2)).toEqual({
+      'partida-1': 1,
+      'partida-2': 1,
+    });
+    expect(repartirMinutosLote(LOTE.items, 1)).toBeNull();
+  });
+
+  it('reparte en partes iguales cuando no hay estimado ni piezas', () => {
+    const items = LOTE.items.map((item) => ({
+      ...item,
+      horasEstimadas: null,
+      pendientePiezas: 0,
+      cantidad: 0,
+    }));
+
+    expect(repartirMinutosLote(items, 121)).toEqual({
+      'partida-1': 61,
+      'partida-2': 60,
+    });
+  });
+
   it('muestra un renglón por ítem y las pausas del lote', () => {
     renderizar();
     expect(screen.getByTestId('cierre-item-partida-1')).toBeTruthy();
@@ -152,49 +183,44 @@ describe('DialogoCierreLote', () => {
     expect(motivo.compareDocumentPosition(pausas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('prellena una hora real por ítem sin proponer horas futuras', () => {
+  it('muestra un solo campo de fin del lote, sin horas por ítem ni botones redundantes', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
+
+    expect(screen.getByTestId('hora-fin-lote')).toBeTruthy();
+    expect(screen.queryByTestId('cierre-fin-IT01')).toBeNull();
+    expect(screen.queryByTestId('cierre-fin-IT02')).toBeNull();
+    expect(screen.queryByTestId('ajustar-hora-item')).toBeNull();
+    expect(screen.queryByTestId('corregir-hora-lote')).toBeNull();
+    expect(screen.queryByTestId('usar-hora-ahora-lote')).toBeNull();
+  });
+
+  it('prellena con la hora actual cuando el lote sigue dentro del estimado', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     const inicio = new Date(Date.now() - 30 * 60_000);
     renderizar(loteConInicio(inicio, {
       items: LOTE.items.map((item) => ({ ...item, horasEstimadas: 3 })),
+      limiteHoras: 6,
     }));
-    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
 
-    const [primera, segunda] = horasDeEntrada();
-    expect(primera).toBeTruthy();
-    expect(segunda).toBeTruthy();
-    const primeraResuelta = resolverHoraFinSesion(primera!, inicio.toISOString(), new Date());
-    const segundaResuelta = resolverHoraFinSesion(segunda!, inicio.toISOString(), new Date());
-    expect(primeraResuelta).not.toBeNull();
-    expect(segundaResuelta).not.toBeNull();
-    expect(primeraResuelta!.instante.getTime()).toBeLessThan(segundaResuelta!.instante.getTime());
-    expect(segundaResuelta!.instante.getTime()).toBeLessThanOrEqual(Date.now() + 120_000);
+    const campo = screen.getByTestId('hora-fin-lote') as HTMLInputElement;
+    expect(campo.value).toBe('10:38');
+    expect(resolverHoraFinSesion(campo.value, inicio.toISOString(), new Date())).not.toBeNull();
   });
 
-  it('oculta la hora real bajo el umbral y la abre con «Corregir hora real»', () => {
+  it('prellena con el fin estimado cuando ya se superó el tiempo previsto', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
-    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
+    const inicio = new Date(Date.now() - 5 * 60 * 60_000);
+    renderizar(loteConInicio(inicio, { limiteHoras: 2 }));
 
-    expect(screen.queryByTestId('hora-fin-lote')).toBeNull();
-    fireEvent.click(screen.getByTestId('corregir-hora-lote'));
-    expect(screen.getByTestId('hora-fin-lote')).toBeTruthy();
+    const campo = screen.getByTestId('hora-fin-lote') as HTMLInputElement;
+    expect(campo.value).toBe(ahoraHoraInputNegocio(new Date(inicio.getTime() + 2 * 3_600_000)));
   });
 
-  it('muestra las correcciones de hora con color y en la misma fila', () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
-    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
-
-    const corregir = screen.getByTestId('corregir-hora-lote');
-    const ajustar = screen.getByTestId('ajustar-hora-item');
-    expect(corregir.parentElement).toBe(ajustar.parentElement);
-    expect(corregir.className).toContain('bg-secundario');
-    expect(ajustar.className).toContain('bg-acento-hover');
-  });
-
-  it('muestra la hora real sobre el umbral y registra el olvido de cierre', async () => {
+  it('cierra con el fin estimado sin inflar el tiempo de una sesión olvidada', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     mocks.cerrarSesion.mockResolvedValue({ exito: true });
@@ -210,53 +236,41 @@ describe('DialogoCierreLote', () => {
     await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
     const payload = mocks.cerrarSesion.mock.calls[0]![0];
     expect(payload.horaFin).toBe(`${fechaLocalNegocio(inicio)}T${campo.value}`);
-    expect(payload.motivoExceso).toBe('OLVIDE_CERRAR');
+    expect(payload.motivoExceso).toBeUndefined();
     const minutos = payload.itemsIntegrados.map((item: { minutos: number }) => item.minutos);
     expect(minutos.reduce((suma: number, valor: number) => suma + valor, 0)).toBe(120);
   });
 
-  it('«Usar ahora» reparte los ítems hasta el reloj vivo del taller', () => {
+  it('pide la hora real cuando quedó vacía y no llama al cierre', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
-    renderizar(loteConInicio(new Date(Date.now() - 2 * 60 * 60_000), { limiteHoras: 0.5 }));
-
-    // El campo aparece sobre el umbral; el respaldo lo lleva a la hora actual.
-    expect(screen.getByTestId('hora-fin-lote')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('usar-hora-ahora-lote'));
-
-    expect((screen.getByTestId('hora-fin-lote') as HTMLInputElement).value).toBe('10:38');
-  });
-
-  it('pide la hora real cuando quedó vacía y no llama al cierre', async () => {
-    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000), {
-      items: LOTE.items.map((item) => ({ ...item, horasEstimadas: 0 })),
-    }));
-    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
-    // Se vacía a mano para comprobar que la hora de cada ítem es obligatoria.
-    fireEvent.change(screen.getByTestId('cierre-fin-IT01'), { target: { value: '' } });
-    fireEvent.change(screen.getByTestId('cierre-piezas-IT01'), { target: { value: '0' } });
+    renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
+    fireEvent.change(screen.getByTestId('hora-fin-lote'), { target: { value: '' } });
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
 
     expect(await screen.findByRole('alert')).toHaveProperty(
       'textContent',
-      expect.stringContaining('Indica la hora real de término de IT01'),
+      expect.stringContaining('Indica la hora real de fin del lote'),
     );
     expect(mocks.cerrarSesion).not.toHaveBeenCalled();
   });
 
-  it('usa la hora real por ítem para calcular minutos y un solo motivo de consumo', async () => {
-    // 10:38 en Tijuana: la sesión de 60 min no cruza la comida.
+  it('reparte 2 h entre ítems con estimados 0.45 h y 0.75 h', async () => {
+    // 10:38 en Tijuana: la sesión de 2 h no cruza la comida.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     mocks.cerrarSesion.mockResolvedValue({ exito: true });
-    const inicio = new Date(Date.now() - 60 * 60_000);
-    const { onCerrado, onCerrar } = renderizar(loteConInicio(inicio));
-    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
+    const inicio = new Date(Date.now() - 2 * 60 * 60_000);
+    const { onCerrado, onCerrar } = renderizar(loteConInicio(inicio, {
+      items: LOTE.items.map((item, indice) => ({
+        ...item,
+        horasEstimadas: indice === 0 ? 0.45 : 0.75,
+      })),
+      limiteHoras: 1.2,
+    }));
 
-    const finPrimero = ahoraHoraInputNegocio(new Date(inicio.getTime() + 30 * 60_000));
-    const finSegundo = ahoraHoraInputNegocio(new Date(inicio.getTime() + 60 * 60_000));
-    fireEvent.change(screen.getByTestId('cierre-fin-IT01'), { target: { value: finPrimero } });
-    fireEvent.change(screen.getByTestId('cierre-fin-IT02'), { target: { value: finSegundo } });
+    const finAhora = ahoraHoraInputNegocio(new Date());
+    fireEvent.change(screen.getByTestId('hora-fin-lote'), { target: { value: finAhora } });
     fireEvent.change(screen.getByTestId('cierre-piezas-IT01'), { target: { value: '3' } });
     fireEvent.change(screen.getByTestId('cierre-piezas-IT02'), { target: { value: '2' } });
     for (const codigo of ['IT01', 'IT02']) {
@@ -267,6 +281,9 @@ describe('DialogoCierreLote', () => {
       target: { value: 'Corte del lote' },
     });
 
+    expect(screen.getByTestId('cierre-tiempo-IT01').textContent).toContain('45 min');
+    expect(screen.getByTestId('cierre-tiempo-IT02').textContent).toContain('1 h 15 min');
+
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
 
     await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
@@ -276,15 +293,19 @@ describe('DialogoCierreLote', () => {
       estadoDestino: 'finalizada',
       piezasProducidas: 3,
     });
-    expect(payload.horaFin).toBe(`${fechaLocalNegocio(inicio)}T${finSegundo}`);
+    expect(payload.horaFin).toBe(`${fechaLocalNegocio(inicio)}T${finAhora}`);
     expect(payload.itemsIntegrados).toHaveLength(2);
     expect(payload.itemsIntegrados[0]).toMatchObject({
       partidaId: 'partida-1',
       piezas: 3,
-      minutos: 30,
+      minutos: 45,
       consumo: { materialId: 'material-1', cantidadUsada: 2, cantidadScrap: 0, motivo: 'Corte del lote' },
     });
-    expect(payload.itemsIntegrados[1].consumo.motivo).toBe('Corte del lote');
+    expect(payload.itemsIntegrados[1]).toMatchObject({
+      partidaId: 'partida-2',
+      piezas: 2,
+      minutos: 75,
+    });
     await waitFor(() => expect(onCerrado).toHaveBeenCalled());
     expect(onCerrar).toHaveBeenCalled();
   });
@@ -293,10 +314,9 @@ describe('DialogoCierreLote', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
     renderizar(loteConInicio(new Date(Date.now() - 60 * 60_000)));
-    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
 
     const horaFutura = ahoraHoraInputNegocio(new Date(Date.now() + 2 * 60 * 60_000));
-    fireEvent.change(screen.getByTestId('cierre-fin-IT02'), {
+    fireEvent.change(screen.getByTestId('hora-fin-lote'), {
       target: { value: horaFutura },
     });
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
@@ -305,25 +325,9 @@ describe('DialogoCierreLote', () => {
     expect(mocks.cerrarSesion).not.toHaveBeenCalled();
   });
 
-  it('rechaza horas repetidas entre ítems', () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
-    const inicio = new Date(Date.now() - 60 * 60_000);
-    renderizar(loteConInicio(inicio));
-    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
-
-    const mismaHora = ahoraHoraInputNegocio(new Date(inicio.getTime() + 30 * 60_000));
-    fireEvent.change(screen.getByTestId('cierre-fin-IT01'), { target: { value: mismaHora } });
-    fireEvent.change(screen.getByTestId('cierre-fin-IT02'), { target: { value: mismaHora } });
-    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
-
-    expect(screen.getByRole('alert').textContent).toContain('debe ser posterior');
-    expect(mocks.cerrarSesion).not.toHaveBeenCalled();
-  });
-
   it('cierra un lote pausado por jornada en un clic con el motivo preseleccionado', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    // Corte a las 15:00 de Tijuana (22:00Z). El reloj del test es 9 h después.
+    // Corte a las 14:00 de Tijuana (22:00Z). El reloj del test es horas después.
     vi.setSystemTime(new Date('2026-11-22T06:00:00.000Z'));
     mocks.cerrarSesion.mockResolvedValue({ exito: true });
     const pausado: LoteTablero = {
@@ -343,21 +347,18 @@ describe('DialogoCierreLote', () => {
     expect(screen.getByTestId('corte-jornada-cierre-lote').textContent).toContain('Pausada por jornada');
     expect(screen.getByTestId('corte-jornada-cierre-lote').textContent).toContain('14:00');
     expect(screen.getByTestId('motivo-exceso-inline')).toBeTruthy();
-    expect((screen.getByTestId('hora-fin-lote') as HTMLInputElement).value).toBe('09:00');
-
-    fireEvent.click(screen.getByTestId('ajustar-hora-item'));
-    expect(horasDeEntrada()[1]).toBe('09:00');
+    expect((screen.getByTestId('hora-fin-lote') as HTMLInputElement).value).toBe('14:00');
 
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
 
     await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
     const payload = mocks.cerrarSesion.mock.calls[0]![0];
     expect(payload.estadoDestino).toBe('finalizada');
-    expect(payload.horaFin).toBe('2026-11-21T09:00');
+    expect(payload.horaFin).toBe('2026-11-21T14:00');
     expect(payload.motivoExceso).toBe('OLVIDE_CERRAR');
-    expect(payload.detalleExceso).toContain('IT01');
+    expect(payload.detalleExceso).toContain('Hora real de fin del lote');
     const minutos = payload.itemsIntegrados.map((item: { minutos: number }) => item.minutos);
-    expect(minutos.reduce((suma: number, valor: number) => suma + valor, 0)).toBe(120);
+    expect(minutos.reduce((suma: number, valor: number) => suma + valor, 0)).toBe(360);
   });
 
   it('exige el detalle al elegir «Otro motivo» en la pausa por jornada', () => {

@@ -479,4 +479,50 @@ y la corrección de datos se describen en §1.1 y §10.
 - `npx eslint` limpio sobre los archivos tocados.
 - 57 pruebas de ficha/lote/kanban + 143 de espacio, panel y detalle del operador en verde,
   incluidas las nuevas de «oculta pausar y finalizar cuando la sesión la lleva otro
-  operador» y «muestra las correcciones de hora con color y en la misma fila».
+  operador». La prueba de color del cierre de lote se sustituyó en §12 al retirar
+  esos botones.
+
+## 12. Cierre de lote con una sola hora real y reparto automático
+
+### 12.1 Causa raíz del bloqueo de LAS17
+
+- El prellenado por ítem usaba solo `horasEstimadas` como peso. En LAS17, IT01
+  tenía 3.4 h e IT02 no tenía estimado: IT02 recibía fracción cero y ambos
+  quedaban con la misma hora de fin.
+- La validación exigía horas estrictamente crecientes y rechazaba esa igualdad
+  con «La hora real de IT02 debe ser posterior a la del ítem anterior».
+- Los minutos se calculaban como diferencias acumuladas entre horas de fin, así
+  que dos ítems con la misma hora dejaban al segundo con cero minutos. No bastaba
+  con permitir la igualdad: había que cambiar el modelo de reparto.
+
+### 12.2 Corrección
+
+- `dialogo-cierre-lote.tsx` muestra un único campo `Hora real de fin del lote`,
+  siempre visible. Se prellena con la hora actual dentro del estimado, con
+  `inicio + estimado` si ya se superó, o con el corte de jornada si la sesión
+  está pausada por jornada.
+- Se eliminaron las horas por ítem y los botones «Usar ahora», «Corregir hora
+  real», «Ajustar hora por ítem» y «Usar el corte de jornada».
+- `repartirMinutosLote` reparte los minutos netos del lote:
+  - por `horasEstimadas` cuando todos los ítems tienen estimado;
+  - por piezas pendientes cuando falta algún estimado;
+  - en partes iguales cuando tampoco hay piezas.
+  Reserva un minuto por ítem y usa el método del mayor residuo para que la suma
+  coincida exactamente con la sesión y nadie reciba cero.
+- Cada ítem muestra su tiempo asignado en solo lectura (`cierre-tiempo-<código>`),
+  sin campo editable.
+- La validación de horas estrictamente crecientes desapareció. Solo se valida
+  que la hora del lote esté entre el inicio y la hora actual del taller.
+- El cierre individual (`detalle-proceso-operador.tsx`) no cambió.
+
+### 12.3 Verificación
+
+- `npx tsc --noEmit` limpio.
+- `npx eslint` limpio sobre el diálogo de lote, su prueba unitaria y el E2E.
+- Pruebas unitarias del diálogo: 17 en verde, incluida la del ejemplo 0.45 h +
+  0.75 h con 2 h reales (45 y 75 minutos), el respaldo por piezas de LAS17 y
+  el reparto igualitario sin estimado ni piezas.
+- E2E actualizado: ya no busca «Ajustar hora por ítem»; exige el campo único y
+  el tiempo asignado de solo lectura.
+- Sin migración: `cerrar_sesion_lote` ya acepta minutos por ítem y valida que la
+  suma no exceda la sesión.
