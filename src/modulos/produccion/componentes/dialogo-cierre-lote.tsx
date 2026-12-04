@@ -29,6 +29,8 @@ import {
 } from '@/modulos/produccion/utilidades/cierre-estimado';
 import { etiquetaFechaHoraNegocio, tiempoAcumuladoLegible } from '@/modulos/produccion/utilidades/formato-operador';
 
+import { CampoDecimal } from './campo-decimal';
+import { CampoEntero } from './campo-entero';
 import { ContadorSesionVivo } from './contador-sesion-vivo';
 
 interface PropsDialogoCierreLote {
@@ -602,12 +604,9 @@ export function DialogoCierreLote({
             </span>
             {sesion?.operadorNombre ? <span>Operador: <strong>{sesion.operadorNombre}</strong></span> : null}
             <span>Estimado: <strong>{formatearNumero(limiteHoras, 2)} h</strong></span>
-            <span>
-              Transcurrido: <strong>{tiempoAcumuladoLegible(minutosTranscurridos / 60)}</strong>
-            </span>
-            {sesion ? (
+            {sesion && sesionPausadaPorJornada ? (
               <span>
-                Tiempo acumulado: <strong>{tiempoAcumuladoLegible(sesion.horasNetas)}</strong>
+                Transcurrido: <strong>{tiempoAcumuladoLegible(minutosTranscurridos / 60)}</strong>
               </span>
             ) : null}
             {sesion && sesionPausadaPorJornada ? (
@@ -735,13 +734,10 @@ export function DialogoCierreLote({
                 <div className="grid gap-3 sm:grid-cols-3">
                   <label className={CLASE_ETIQUETA}>
                     Piezas de esta sesión
-                    <Input
-                      type="number"
-                      min={0}
+                    <CampoEntero
+                      valor={fila.piezas}
                       max={item.pendientePiezas ?? undefined}
-                      step={1}
-                      value={fila.piezas}
-                      onChange={(evento) => actualizar(item.partidaId, { piezas: evento.target.value })}
+                      onValorCambiar={(valor) => actualizar(item.partidaId, { piezas: valor })}
                       data-testid={`cierre-piezas-${item.codigoItem}`}
                     />
                   </label>
@@ -768,23 +764,17 @@ export function DialogoCierreLote({
                   <div className="grid gap-3 rounded-md border border-borde bg-superficie-2/30 p-2 sm:grid-cols-2">
                     <label className={CLASE_ETIQUETA}>
                       Material usado
-                      <Input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={fila.usado}
-                        onChange={(evento) => actualizar(item.partidaId, { usado: evento.target.value })}
+                      <CampoDecimal
+                        valor={fila.usado}
+                        onValorCambiar={(valor) => actualizar(item.partidaId, { usado: valor })}
                         data-testid={`cierre-usado-${item.codigoItem}`}
                       />
                     </label>
                     <label className={CLASE_ETIQUETA}>
                       Merma
-                      <Input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={fila.merma}
-                        onChange={(evento) => actualizar(item.partidaId, { merma: evento.target.value })}
+                      <CampoDecimal
+                        valor={fila.merma}
+                        onValorCambiar={(valor) => actualizar(item.partidaId, { merma: valor })}
                         data-testid={`cierre-merma-${item.codigoItem}`}
                       />
                     </label>
@@ -839,13 +829,11 @@ export function DialogoCierreLote({
           </label>
         ) : null}
 
-        <section className="grid gap-2 rounded-lg border border-borde p-3" aria-label="Pausas del lote">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-texto-secundario">
-            Pausas del lote
-          </h3>
-          {(lote.pausas ?? []).length === 0 ? (
-            <p className="text-sm text-texto-secundario">Este lote no tiene pausas registradas.</p>
-          ) : (
+        {(lote.pausas ?? []).length > 0 ? (
+          <section className="grid gap-2 rounded-lg border border-borde p-3" aria-label="Pausas del lote">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-texto-secundario">
+              Pausas del lote
+            </h3>
             <ul className="grid gap-1 text-sm">
               {(lote.pausas ?? []).map((pausa) => (
                 <li key={pausa.sesionId} className="flex flex-wrap gap-x-3">
@@ -860,8 +848,8 @@ export function DialogoCierreLote({
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        ) : null}
 
         <div className="grid gap-3">
           <label className={CLASE_ETIQUETA}>

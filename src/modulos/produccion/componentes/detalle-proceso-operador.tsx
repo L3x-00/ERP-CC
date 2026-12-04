@@ -74,6 +74,7 @@ import { solicitarHorasExtraAccion } from '@/modulos/produccion/acciones/solicit
 import { justificarHorasExtraAccion } from '@/modulos/produccion/acciones/justificar-horas-extra';
 import { pausarSesionJornadaAccion } from '@/modulos/produccion/acciones/pausar-sesion-jornada';
 import { CampoEntero } from '@/modulos/produccion/componentes/campo-entero';
+import { CampoDecimal } from '@/modulos/produccion/componentes/campo-decimal';
 import { obtenerUrlArchivoPisoAccion } from '@/modulos/ordenes/acciones/obtener-url-archivo-piso';
 import {
   turnosDelDia,
@@ -2464,7 +2465,6 @@ export function DetalleProcesoOperador({
                       <p className="text-sm font-semibold" data-testid="resumen-cierre-estimado">
                         Inicio {ahoraHoraInputNegocio(new Date(proceso.sesionActiva.fechaInicio))}
                         {' · '}Estimado {horasLegibles(proceso.horasEstimadas)}
-                        {' · '}Transcurrido {duracionLegible(horasNetasTranscurridas)}
                       </p>
                       {campoHoraFinVisible ? (
                         <div className="grid gap-3">
@@ -2713,12 +2713,9 @@ export function DetalleProcesoOperador({
                           <div className="grid grid-cols-2 gap-3">
                             <label className={CLASE_ETIQUETA}>
                               Usado
-                              <Input
-                                type="number"
-                                min="0"
-                                step="any"
-                                value={cantidadUsada}
-                                onChange={(evento) => setCantidadUsada(evento.target.value)}
+                              <CampoDecimal
+                                valor={cantidadUsada}
+                                onValorCambiar={setCantidadUsada}
                                 data-testid="usado-cierre"
                                 aria-invalid={consumoPendiente}
                                 className={consumoPendiente ? CLASE_CAMPO_FALTANTE : undefined}
@@ -2727,12 +2724,9 @@ export function DetalleProcesoOperador({
 
                             <label className={CLASE_ETIQUETA}>
                               Merma
-                              <Input
-                                type="number"
-                                min="0"
-                                step="any"
-                                value={cantidadMerma}
-                                onChange={(evento) => setCantidadMerma(evento.target.value)}
+                              <CampoDecimal
+                                valor={cantidadMerma}
+                                onValorCambiar={setCantidadMerma}
                                 data-testid="merma-cierre"
                                 aria-invalid={consumoPendiente}
                                 className={consumoPendiente ? CLASE_CAMPO_FALTANTE : undefined}
@@ -2793,23 +2787,17 @@ export function DetalleProcesoOperador({
                               <div className="grid gap-3 sm:grid-cols-2">
                                 <label className={CLASE_ETIQUETA}>
                                   Recuperables (retrabajo)
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    value={recuperablesCierre}
-                                    onChange={(evento) => setRecuperablesCierre(evento.target.value)}
+                                  <CampoEntero
+                                    valor={recuperablesCierre}
+                                    onValorCambiar={setRecuperablesCierre}
                                     data-testid="recuperables-inspeccion-cierre"
                                   />
                                 </label>
                                 <label className={CLASE_ETIQUETA}>
                                   Scrap definitivo
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    value={scrapCierre}
-                                    onChange={(evento) => setScrapCierre(evento.target.value)}
+                                  <CampoEntero
+                                    valor={scrapCierre}
+                                    onValorCambiar={setScrapCierre}
                                     data-testid="scrap-inspeccion-cierre"
                                   />
                                 </label>
@@ -2882,23 +2870,17 @@ export function DetalleProcesoOperador({
                               <div className="grid grid-cols-2 gap-3">
                                 <label className={CLASE_ETIQUETA}>
                                   Usado
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="any"
-                                    value={consumoClienteUsado}
-                                    onChange={(evento) => setConsumoClienteUsado(evento.target.value)}
+                                  <CampoDecimal
+                                    valor={consumoClienteUsado}
+                                    onValorCambiar={setConsumoClienteUsado}
                                     data-testid="consumo-cliente-usado"
                                   />
                                 </label>
                                 <label className={CLASE_ETIQUETA}>
                                   Merma
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="any"
-                                    value={consumoClienteMerma}
-                                    onChange={(evento) => setConsumoClienteMerma(evento.target.value)}
+                                  <CampoDecimal
+                                    valor={consumoClienteMerma}
+                                    onValorCambiar={setConsumoClienteMerma}
                                     data-testid="consumo-cliente-merma"
                                   />
                                 </label>
@@ -2968,34 +2950,25 @@ export function DetalleProcesoOperador({
                               </label>
                               <label className={CLASE_ETIQUETA}>
                                 Tiempo del retrabajo (min)
-                                <Input
-                                  type="number"
-                                  min="1"
-                                  step="1"
-                                  value={retrabajoMinutos}
-                                  onChange={(evento) => setRetrabajoMinutos(evento.target.value)}
+                                <CampoEntero
+                                  valor={retrabajoMinutos}
+                                  onValorCambiar={setRetrabajoMinutos}
                                   data-testid="retrabajo-minutos"
                                 />
                               </label>
                               <label className={CLASE_ETIQUETA}>
                                 Usado
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="any"
-                                  value={retrabajoUsado}
-                                  onChange={(evento) => setRetrabajoUsado(evento.target.value)}
+                                <CampoDecimal
+                                  valor={retrabajoUsado}
+                                  onValorCambiar={setRetrabajoUsado}
                                   data-testid="retrabajo-usado"
                                 />
                               </label>
                               <label className={CLASE_ETIQUETA}>
                                 Merma
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="any"
-                                  value={retrabajoMerma}
-                                  onChange={(evento) => setRetrabajoMerma(evento.target.value)}
+                                <CampoDecimal
+                                  valor={retrabajoMerma}
+                                  onValorCambiar={setRetrabajoMerma}
                                   data-testid="retrabajo-merma"
                                 />
                               </label>
