@@ -16,6 +16,13 @@ export const MARGEN_CIERRE_ESTIMADO_HORAS = 1;
 export const FACTOR_APROBACION_EXCESO_ESTIMADO = 2;
 
 /**
+ * Fracción del estimado a partir de la cual se ofrece corregir la hora real.
+ * Antes de ese punto el cierre normal ya registra el tiempo correcto y el
+ * enlace solo distrae al operador.
+ */
+export const FRACCION_MINIMA_CORRECCION_HORA = 0.5;
+
+/**
  * Horas netas entre dos instantes, con la misma comida de 12 a 13 que descuenta
  * el servidor. Devuelve 0 si el rango no es válido para no romper la UI.
  */
@@ -39,6 +46,34 @@ export function excedeUmbralCierreEstimado(
 ): boolean {
   if (!Number.isFinite(horasEstimadas) || horasEstimadas <= 0) return false;
   return horasTranscurridas > horasEstimadas + MARGEN_CIERRE_ESTIMADO_HORAS;
+}
+
+/**
+ * `true` cuando ya pasó al menos la mitad del estimado. Solo ahí tiene sentido
+ * ofrecer «Corregir hora real»: un cierre recién iniciado no acumuló tiempo de
+ * más que valga la pena corregir.
+ */
+export function ameritaCorreccionHoraReal(
+  horasEstimadas: number,
+  horasTranscurridas: number,
+): boolean {
+  if (!Number.isFinite(horasEstimadas) || horasEstimadas <= 0) return false;
+  return horasTranscurridas >= horasEstimadas * FRACCION_MINIMA_CORRECCION_HORA;
+}
+
+/**
+ * `true` cuando la hora declarada es una corrección real: estrictamente
+ * anterior al instante de referencia (el reloj del servidor al confirmar).
+ * Dejar la hora actual no es una corrección y no debe etiquetarse como olvido.
+ */
+export function esCorreccionHoraReal(
+  horaDeclarada: Date | string,
+  ahora: Date | string,
+): boolean {
+  const declarada = horaDeclarada instanceof Date ? horaDeclarada : new Date(horaDeclarada);
+  const referencia = ahora instanceof Date ? ahora : new Date(ahora);
+  if (Number.isNaN(declarada.getTime()) || Number.isNaN(referencia.getTime())) return false;
+  return declarada.getTime() < referencia.getTime();
 }
 
 /** `true` cuando el tiempo declarado supera el doble del estimado. */
