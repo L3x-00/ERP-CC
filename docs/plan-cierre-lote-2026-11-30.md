@@ -200,13 +200,14 @@ insertara de nuevo, el ítem principal se sumaría dos veces. Por eso:
 
 - **Nuevo componente**
   `src/modulos/produccion/componentes/dialogo-cierre-lote.tsx`:
-  - encabezado: lote, operador, hora de inicio del lote, tiempo acumulado;
+  - encabezado: lote, operador, hora de inicio del lote y un solo cronómetro
+    en vivo;
   - tabla de ítems: código, material visible, **piezas de esta sesión**, total
     acumulado, minutos de esta sesión, primera pieza, consumo (material, usada,
     merma, motivo);
   - botón «Repartir el tiempo de esta sesión»;
   - sección «Pausas del lote» de solo lectura (motivo, nota y hora de cada
-    pausa);
+    pausa), visible solo cuando el lote tiene pausas;
   - pie: nota general y botón «Finalizar lote».
 - **`espacio-operador.tsx`**, **`pagina-mi-panel-operador.tsx`** y
   **`panel-operador-produccion.tsx`**: cuando la operación es un lote, abren el

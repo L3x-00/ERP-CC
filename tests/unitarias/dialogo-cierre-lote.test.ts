@@ -171,6 +171,36 @@ describe('DialogoCierreLote', () => {
     expect(screen.getByText(/Faltó lámina/)).toBeTruthy();
   });
 
+  it('oculta las pausas cuando el lote no tiene ninguna', () => {
+    renderizar({ ...LOTE, pausas: [] });
+    expect(screen.queryByText('Pausas del lote')).toBeNull();
+    expect(screen.queryByText('Este lote no tiene pausas registradas.')).toBeNull();
+  });
+
+  it('muestra un solo dato de tiempo en curso', () => {
+    renderizar();
+    expect(screen.getByTestId('contador-cierre-lote')).toBeTruthy();
+    expect(screen.queryByText(/Tiempo acumulado/)).toBeNull();
+    expect(screen.queryByText(/Transcurrido/)).toBeNull();
+  });
+
+  it('captura piezas, material y merma sin flechas ni rueda', () => {
+    renderizar();
+    const piezas = screen.getByTestId('cierre-piezas-IT01');
+    const usado = screen.getByTestId('cierre-usado-IT01');
+    const merma = screen.getByTestId('cierre-merma-IT01');
+
+    expect(piezas.getAttribute('type')).toBe('text');
+    expect(piezas.getAttribute('inputMode')).toBe('numeric');
+    expect(usado.getAttribute('type')).toBe('text');
+    expect(usado.getAttribute('inputMode')).toBe('decimal');
+    expect(merma.getAttribute('type')).toBe('text');
+    expect(merma.getAttribute('inputMode')).toBe('decimal');
+
+    fireEvent.change(usado, { target: { value: '1,5 kg' } });
+    expect((usado as HTMLInputElement).value).toBe('1.5');
+  });
+
   it('muestra el motivo del consumo después de los ítems y antes de las pausas', () => {
     renderizar();
     fireEvent.change(screen.getByTestId('cierre-piezas-IT01'), { target: { value: '1' } });

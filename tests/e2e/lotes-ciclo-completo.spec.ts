@@ -305,7 +305,7 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     await expect(page.getByTestId('piezas-pausa-lote')).toBeVisible();
 
     // Cierre en un solo formulario: un renglón por ítem, hora real única del
-    // lote y pausas del lote como historial. El cierre efectivo se cubre en
+    // lote y, si hubo pausas, su historial. El cierre efectivo se cubre en
     // pgTAP e integración; aquí se verifica el cableado de la pantalla sin
     // depender de la hora ni del día en que corre CI.
     await page.getByTestId('finalizar-lote').click();
@@ -314,7 +314,7 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     for (const partidaId of contexto.partidaIds) {
       await expect(page.getByTestId(`cierre-item-${partidaId}`)).toBeVisible();
     }
-    await expect(cierre).toContainText('Pausas del lote');
+    await expect(cierre).not.toContainText('Pausas del lote');
     await expect(page.getByTestId('cierre-piezas-IT01')).toBeVisible();
     // Un solo campo de fin del lote: no hay horas por ítem ni botones de reparto.
     await expect(page.getByTestId('hora-fin-lote')).toBeVisible();
