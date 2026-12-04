@@ -35,6 +35,10 @@ export type SesionJornadaPausada = {
   ordenId: string;
   programacionId: string;
   horasNetas: number;
+  /** Jornada del día según el recurso; 0 si la RPC no la devolvió. */
+  jornadaHoras: number;
+  /** Horas netas ya cerradas en otros lotes del mismo día. */
+  horasPreviasDia: number;
 };
 
 export type AutorizacionHorasExtraRegistrada = {
@@ -232,6 +236,8 @@ export async function pausarSesionesJornadaExcedidaServicio(
     ordenId: texto(fila.orden_id),
     programacionId: texto(fila.programacion_id),
     horasNetas: numero(fila.horas_netas),
+    jornadaHoras: numero(fila.jornada_horas),
+    horasPreviasDia: numero(fila.horas_previas_dia),
   }));
 }
 

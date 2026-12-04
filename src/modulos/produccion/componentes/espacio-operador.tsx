@@ -49,6 +49,7 @@ import {
   horasLegibles,
   tiempoAcumuladoLegible,
 } from '@/modulos/produccion/utilidades/formato-operador';
+import { textoDesgloseJornada } from '@/modulos/produccion/utilidades/horas-extra';
 import {
   fechaInicioSugerida,
   resumirJornadaDiaria,
@@ -297,10 +298,12 @@ export function EspacioOperador({
       }
       falloAvisado = false;
       if ((respuesta.datos?.sesionesPausadas ?? 0) === 0) return;
+      const desglose = respuesta.datos?.desglose;
       setAviso({
         tipo: 'error',
-        texto: 'Se cumplió la jornada acumulada del día: la sesión se pausó automáticamente. '
-          + 'Continúala en el siguiente turno o justifica horas extra si debes terminarla hoy.',
+        texto: 'Se cumplió la jornada acumulada del día: la sesión se pausó automáticamente.'
+          + (desglose ? ` ${textoDesgloseJornada(desglose)}` : '')
+          + ' Continúala en el siguiente turno o justifica horas extra si debes terminarla hoy.',
       });
       enrutador.refresh();
     };

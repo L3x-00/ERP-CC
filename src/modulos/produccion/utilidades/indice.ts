@@ -58,7 +58,10 @@ export {
   horasTranscurridasSesion,
   resolverHoraFinSesion,
   sesionCercaDeJornada,
+  textoDesgloseJornada,
 } from '@/modulos/produccion/utilidades/horas-extra';
+
+export type { DesgloseJornada } from '@/modulos/produccion/utilidades/horas-extra';
 
 export {
   ayudaLimitePiezas,

@@ -47,6 +47,16 @@ function admin(datosPorTabla: Record<string, Record<string, unknown>[]>) {
   } as never;
 }
 
+function adminConRpc(
+  datosPorTabla: Record<string, Record<string, unknown>[]>,
+  resumen: Record<string, unknown>[],
+) {
+  return {
+    from: (tabla: string) => consulta(datosPorTabla[tabla] ?? []),
+    rpc: () => Promise.resolve({ data: resumen, error: null }),
+  } as never;
+}
+
 const DATOS = {
   corridas: [{
     id: CORRIDA,
@@ -227,7 +237,15 @@ describe('lotes visibles en los tableros', () => {
       inspecciones_calidad: [],
     };
 
-    const [lote] = await obtenerLotesTableroServicio(admin(datos), [ORDEN]);
+    const [lote] = await obtenerLotesTableroServicio(
+      adminConRpc(datos, [{
+        corrida_id: CORRIDA,
+        jornada_horas: 8,
+        horas_previas_dia: 2.5,
+        horas_lote_dia: 1.25,
+      }]),
+      [ORDEN],
+    );
     expect(lote?.estado).toBe('EN_PROCESO');
     expect(lote?.items[0]).toMatchObject({
       descripcion: 'Pieza A', materialCodigo: 'LAM-CR-14', materialNombre: 'Acero calibre 14',
@@ -240,5 +258,8 @@ describe('lotes visibles en los tableros', () => {
       estadoSesion: 'activa', operadorNombre: 'Jorge Ramírez', pendienteActualizacionAvance: false,
     });
     expect(lote?.limiteHoras).toBeCloseTo(0.58, 2);
+    expect(lote?.jornadaHoras).toBe(8);
+    expect(lote?.horasPreviasDia).toBe(2.5);
+    expect(lote?.horasLoteDia).toBe(1.25);
   });
 });

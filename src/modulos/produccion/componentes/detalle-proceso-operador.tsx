@@ -39,6 +39,7 @@ import {
   maximoPiezasProceso,
   requiereAprobacionExcesoEstimado,
   resolverHoraFinSesion,
+  textoDesgloseJornada,
   validarCantidadPiezas,
 } from '@/modulos/produccion/utilidades/indice';
 import {
@@ -537,11 +538,13 @@ export function DetalleProcesoOperador({
       }
       falloAvisado = false;
       if ((respuesta.datos?.sesionesPausadas ?? 0) === 0) return;
+      const desglose = respuesta.datos?.desglose;
       setMensaje({
         exito: false,
         codigo: 'pausa_automatica_jornada',
-        error: 'Se cumplió la jornada acumulada del día: la sesión se pausó automáticamente. '
-          + 'Actualiza el avance y la hora real, o justifica horas extra si debes terminarla hoy.',
+        error: 'Se cumplió la jornada acumulada del día: la sesión se pausó automáticamente.'
+          + (desglose ? ` ${textoDesgloseJornada(desglose)}` : '')
+          + ' Actualiza el avance y la hora real, o justifica horas extra si debes terminarla hoy.',
       });
       onPausaAutomatica?.();
     };

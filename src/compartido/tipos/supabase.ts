@@ -7590,9 +7590,20 @@ export type Database = {
         Args: { p_operador_id?: string | null }
         Returns: {
           horas_netas: number
+          horas_previas_dia: number
+          jornada_horas: number
           orden_id: string
           programacion_id: string
           sesion_id: string
+        }[]
+      }
+      resumen_jornada_lotes: {
+        Args: { p_corrida_ids: string[] }
+        Returns: {
+          corrida_id: string
+          horas_lote_dia: number
+          horas_previas_dia: number
+          jornada_horas: number
         }[]
       }
       justificar_horas_extra_operador: {
