@@ -27,6 +27,8 @@ import {
   AYUDA_HORAS_EXTRA,
   HORAS_JORNADA_PREDETERMINADA,
   ahoraHoraInputNegocio,
+  ameritaCorreccionHoraReal,
+  esCorreccionHoraReal,
   excedeUmbralCierreEstimado,
   ayudaLimitePiezas,
   etiquetaEstadoOrden,
@@ -317,10 +319,14 @@ export function DetalleProcesoOperador({
   const [cierreAbierto, setCierreAbierto] = useState(false);
   // Cierre por estimado: el inicio es un dato del taller y no se edita. El campo
   // de hora real solo aparece cuando el tiempo neto supera el estimado en más de
-  // 1 h o cuando el operador pulsa «Corregir hora real».
+  // 1 h; el enlace «¿Olvidaste cerrar antes?» aparece a partir de la mitad del
+  // estimado y solo si el operador editó la hora se envía una corrección.
   const [horaFinVisible, setHoraFinVisible] = useState(false);
   const [horaFinValor, setHoraFinValor] = useState('');
   const [horaFinTocada, setHoraFinTocada] = useState(false);
+  // `horaFinEditada` distingue «abrió el campo» de «cambió la hora». Abrir y
+  // dejar la hora actual es un cierre normal, no un olvido de cierre.
+  const [horaFinEditada, setHoraFinEditada] = useState(false);
   const [opcionDemora, setOpcionDemora] = useState<'OLVIDE_CERRAR' | 'OTRO'>('OLVIDE_CERRAR');
   const [detalleDemora, setDetalleDemora] = useState('');
   const [errorCierreEstimado, setErrorCierreEstimado] = useState<string | null>(null);
@@ -589,6 +595,10 @@ export function DetalleProcesoOperador({
     ? resolverHoraFinSesion(horaFinEfectiva, proceso.sesionActiva.fechaInicio, ahoraAviso)
     : null;
   const campoHoraFinVisible = excedeEstimado || horaFinVisible;
+  // El enlace de corrección solo se ofrece cuando el cierre ya lleva al menos
+  // la mitad del estimado. Un cierre recién iniciado ya registra su tiempo real.
+  const correccionHoraRealDisponible = !campoHoraFinVisible
+    && ameritaCorreccionHoraReal(proceso.horasEstimadas, horasNetasTranscurridas);
   const horasDeclaradas = proceso.sesionActiva
     ? (horaFinResuelta
       ? horasNetasEntre(proceso.sesionActiva.fechaInicio, horaFinResuelta.instante)
@@ -1020,6 +1030,7 @@ export function DetalleProcesoOperador({
   function corregirHoraReal(): void {
     setHoraFinValor(horaActualTaller());
     setHoraFinTocada(true);
+    setHoraFinEditada(false);
     setHoraFinVisible(true);
     setErrorCierreEstimado(null);
   }
@@ -1032,6 +1043,7 @@ export function DetalleProcesoOperador({
   function usarHoraAhora(): void {
     setHoraFinValor('');
     setHoraFinTocada(false);
+    setHoraFinEditada(false);
     setHoraFinVisible(true);
     setErrorCierreEstimado(null);
   }
@@ -1061,16 +1073,16 @@ export function DetalleProcesoOperador({
     const inicioSesionCierre = proceso.sesionActiva.fechaInicio;
     const horaResueltaCierre = estadoDestino === 'finalizada'
       && campoHoraFinVisible
-      && horaFinTocada
+      && horaFinEditada
       && horaFinValor
       ? resolverHoraFinSesion(horaFinValor, inicioSesionCierre, ahoraCierre)
       : null;
-    // Sin captura manual no se manda hora: el servidor sella su now() al
-    // recibir el cierre. Así el operador no escribe nada y no depende del
-    // reloj de su equipo.
+    // Sin edición manual no se manda hora: el servidor sella su now() al
+    // recibir el cierre. Abrir el campo y dejar la hora actual es un cierre
+    // normal, no una corrección.
     const usarHoraServidor = estadoDestino === 'finalizada'
       && campoHoraFinVisible
-      && !horaFinTocada;
+      && !horaFinEditada;
     const horasDeclaradasCierre = estadoDestino === 'finalizada' && campoHoraFinVisible
       ? horasNetasEntre(inicioSesionCierre, horaResueltaCierre?.instante ?? ahoraCierre)
       : 0;
@@ -1079,11 +1091,11 @@ export function DetalleProcesoOperador({
       && excedeUmbralCierreEstimado(proceso.horasEstimadas, horasDeclaradasCierre);
     const incluirHoraFin = estadoDestino === 'finalizada'
       && campoHoraFinVisible
-      && horaFinTocada
+      && horaFinEditada
       && horaResueltaCierre !== null;
 
     if (estadoDestino === 'finalizada' && campoHoraFinVisible
-      && horaFinTocada && !horaResueltaCierre) {
+      && horaFinEditada && !horaResueltaCierre) {
       const mensajeHora = 'La hora real debe estar entre el inicio de la sesión y ahora.';
       setErrorCierreEstimado(mensajeHora);
       fallarCierre({
@@ -1246,7 +1258,14 @@ export function DetalleProcesoOperador({
     const horaTextoDeclarada = horaResueltaCierre?.valor
       ?? ahoraHoraInputNegocio(ahoraCierre);
     // Si la hora declarada deja el tiempo dentro del umbral, no se pregunta:
-    // se registra el olvido de cierre para dejar rastro de la corrección.
+    // se registra el olvido de cierre para dejar rastro de la corrección. Solo
+    // cuenta si el operador escribió una hora anterior al cierre; abrir el
+    // campo y dejarlo en la hora actual no etiqueta la sesión como olvidada.
+    const corrigeHoraReal = estadoDestino === 'finalizada'
+      && campoHoraFinVisible
+      && horaFinEditada
+      && horaResueltaCierre !== null
+      && esCorreccionHoraReal(horaResueltaCierre.instante, ahoraCierre);
     const excesoPayload = estadoDestino === 'finalizada' && campoHoraFinVisible
       ? (motivoRequeridoCierre
         ? {
@@ -1255,10 +1274,12 @@ export function DetalleProcesoOperador({
               ? detalleDemora.trim()
               : `Hora real declarada: ${horaTextoDeclarada}`,
           }
-        : {
-            motivoExceso: 'OLVIDE_CERRAR' as const,
-            detalleExceso: `Hora real corregida: ${horaTextoDeclarada}`,
-          })
+        : corrigeHoraReal
+          ? {
+              motivoExceso: 'OLVIDE_CERRAR' as const,
+              detalleExceso: `Hora real corregida: ${horaTextoDeclarada}`,
+            }
+          : null)
       : null;
 
     const resultado = await acciones.cerrar(proceso, {
@@ -1374,6 +1395,7 @@ export function DetalleProcesoOperador({
       setHoraFinVisible(false);
       setHoraFinValor('');
       setHoraFinTocada(false);
+      setHoraFinEditada(false);
       setDetalleDemora('');
       setErrorCierreEstimado(null);
       setNotas('');
@@ -2456,6 +2478,7 @@ export function DetalleProcesoOperador({
                               onChange={(evento) => {
                                 setHoraFinValor(evento.target.value);
                                 setHoraFinTocada(true);
+                                setHoraFinEditada(true);
                                 setErrorCierreEstimado(null);
                               }}
                               data-testid="hora-fin-cierre"
@@ -2539,20 +2562,23 @@ export function DetalleProcesoOperador({
                           ) : null}
                         </div>
                       ) : (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-xs text-texto-secundario">
-                            El cierre normal usa la hora actual del taller. Si terminaste antes y
-                            olvidaste cerrar, corrige la hora real para no cargar tiempo de más.
-                          </p>
-                          <Button
-                            type="button"
-                            tamano="sm"
-                            variante="contorno"
-                            onClick={corregirHoraReal}
-                            data-testid="corregir-hora-real"
+                        <div className="grid gap-1">
+                          <p
+                            className="text-xs text-texto-secundario"
+                            data-testid="mensaje-cierre-normal"
                           >
-                            Corregir hora real
-                          </Button>
+                            El cierre usará la hora actual del taller.
+                          </p>
+                          {correccionHoraRealDisponible ? (
+                            <button
+                              type="button"
+                              onClick={corregirHoraReal}
+                              className="w-fit text-left text-xs font-medium text-texto-secundario underline decoration-borde-fuerte underline-offset-2 transition-colors hover:text-texto-primario focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
+                              data-testid="corregir-hora-real"
+                            >
+                              ¿Olvidaste cerrar antes? Corregir hora
+                            </button>
+                          ) : null}
                         </div>
                       )}
                     </div>

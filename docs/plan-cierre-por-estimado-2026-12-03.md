@@ -66,9 +66,9 @@ creada desde `main`, con una sola tanda y CI/CD completo en verde.
 
 | Situación | Campo hora real | Motivo | Aprobación de supervisor |
 | --- | --- | --- | --- |
-| Transcurrido ≤ estimado + 1 h | Oculto; se abre con «Corregir hora real» | No | No |
+| Transcurrido ≤ estimado + 1 h | Oculto; el enlace de corrección aparece desde la mitad del estimado | No | No |
 | Transcurrido > estimado + 1 h y sin fin declarado | Visible y obligatorio | — | — |
-| Fin declarado ≤ estimado + 1 h | Visible | Se registra automáticamente `OLVIDE_CERRAR` con la hora | No |
+| Fin declarado ≤ estimado + 1 h y editado antes del cierre | Visible | Se registra automáticamente `OLVIDE_CERRAR` con la hora | No |
 | Fin declarado > estimado + 1 h y ≤ 2 × estimado | Visible | Obligatorio (`OTRO` con detalle) | No |
 | Fin declarado > 2 × estimado | Visible | Obligatorio | Sí, salvo cierre directo de un supervisor autorizado |
 
@@ -108,15 +108,19 @@ Archivo principal: `src/modulos/produccion/componentes/detalle-proceso-operador.
      conclusión (hora del taller)`, prellenado con `inicio + estimado`
      (truncado al minuto). La ayuda muestra la línea de tiempo
      `Inicio 07:00 → Estimado 07:15 → Ahora 10:20`.
-   - Si no se supera el umbral: el campo queda oculto y se muestra el enlace
-     **Corregir hora real**. Al pulsarlo se abre el campo con la hora actual
-     del taller; el operador puede ajustarla si terminó antes.
+   - Si no se supera el umbral: el campo queda oculto. Debajo del resumen se
+     muestra solo el mensaje de cierre normal («El cierre usará la hora actual
+     del taller»). El enlace de texto **«¿Olvidaste cerrar antes? Corregir
+     hora»** aparece únicamente cuando el tiempo transcurrido alcanza al menos
+     la mitad del estimado; al pulsarlo se abre el campo con la hora actual del
+     taller.
 3. **Motivo**. Si la hora declarada deja un tiempo neto mayor que
    `estimado + 1 h`, se muestra el motivo (`OLVIDE_CERRAR` u `OTRO` con
    detalle) y es obligatorio. Si la hora declarada corrige el tiempo dentro del
-   umbral, no se pregunta nada: se envía automáticamente
-   `motivoExceso='OLVIDE_CERRAR'` y `detalleExceso='Hora real corregida:
-   HH:mm'` para dejar rastro.
+   umbral, se envía automáticamente `motivoExceso='OLVIDE_CERRAR'` y
+   `detalleExceso='Hora real corregida: HH:mm'` solo si el operador **editó**
+   la hora y esta quedó estrictamente antes del cierre. Abrir el campo y
+   dejarlo en la hora actual registra un cierre normal, sin etiqueta de olvido.
 4. **Aprobación**. Si la hora declarada supera `2 × estimado`, el bloque
    muestra el aviso y el botón que corresponda:
    - Operador: **Solicitar aprobación**. La acción crea una solicitud
@@ -124,9 +128,10 @@ Archivo principal: `src/modulos/produccion/componentes/detalle-proceso-operador.
      apruebe.
    - Supervisor/Admin: **Aprobar y cerrar**. La acción registra la aprobación
      `VIGENTE` y reintenta el cierre en la misma operación.
-5. **Envío**. Si el campo está oculto no se envía `horaFin` y el servidor usa
-   `now()`. Si está visible se envía la hora resuelta. El payload conserva
-   `motivoExceso`/`detalleExceso` y el consumo actuales.
+5. **Envío**. Si el campo está oculto o el operador no editó la hora, no se
+   envía `horaFin` y el servidor usa `now()`. Si la editó se envía la hora
+   resuelta. El payload conserva `motivoExceso`/`detalleExceso` y el consumo
+   actuales.
 6. **Errores**. Se agregan `hora_fin_requerida`,
    `motivo_exceso_requerido` y `aprobacion_supervisor_requerida` a
    `mensajeErrorSesion` y a `mensajes-error-produccion.ts`, con el campo y la
@@ -334,10 +339,11 @@ en `supabase_migrations.schema_migrations` y verificar el trigger y las RPCs.
   (igual al umbral no dispara; un minuto más sí).
 - `horaFinSugerida`: inicio + estimado en America/Tijuana, truncado.
 - `calcularHorasSesion`: comida 12-13 descontada; sesión que cruza medianoche.
-- Ficha: inicio y estimado siempre visibles; campo oculto bajo el umbral;
-  visible y prellenado sobre el umbral; «Corregir hora real» lo abre; sin
-  `horaFin` cuando está oculto; motivo solo si el fin declarado sigue sobre el
-  umbral; aviso de aprobación sobre 2×.
+- Ficha: inicio y estimado siempre visibles; campo oculto bajo el umbral y
+  enlace de corrección solo desde la mitad del estimado; visible y prellenado
+  sobre el umbral; sin `horaFin` cuando está oculto o no se editó; motivo solo
+  si el fin declarado sigue sobre el umbral o si la hora editada quedó antes
+  del cierre; aviso de aprobación sobre 2×.
 - Lote: `pendienteActualizacionAvance` prellena el corte; el campo único
   reparte los ítems por estimado o piezas; sin horas ni botones por ítem;
   motivo solo cuando corresponde.

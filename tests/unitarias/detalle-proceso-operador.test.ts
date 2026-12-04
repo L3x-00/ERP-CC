@@ -6,7 +6,6 @@ import { act, createElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   fechaLocalNegocio,
-  sumarDiasFecha,
 } from '@/compartido/utilidades/fecha-negocio';
 import { ahoraHoraInputNegocio } from '@/modulos/produccion/utilidades/horas-extra';
 import type { SugerenciaCorrida } from '@/modulos/produccion/utilidades/agrupacion-corridas';
@@ -938,18 +937,23 @@ describe('DetalleProcesoOperador', () => {
     ));
   });
 
-  it('A20: bloquea el cierre cuando la hora editada está adelantada', async () => {
-    const manana = sumarDiasFecha(fechaLocalNegocio(), 1);
+  it('A20: bloquea el cierre cuando la hora editada queda antes del inicio', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
     const conSesionHoy = {
       ...proceso,
-      fechaOperativa: manana,
-      sesionActiva: { ...proceso.sesionActiva, fechaInicio: `${manana}T12:00:00` },
+      horasEstimadas: 2,
+      fechaOperativa: fechaLocalNegocio(),
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        // Dos horas de reloj: con un estimado de 2 h ya se ofrece el enlace de
+        // corrección aunque la comida descuente parte del tiempo.
+        fechaInicio: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+      },
     } as unknown as ProcesoEspacioOperador;
 
     render(createElement(DetalleProcesoOperador, {
       proceso: conSesionHoy,
-      hoy: manana,
+      hoy: fechaLocalNegocio(),
       soloLectura: false,
       procesando: false,
       motivosPausa: [],
@@ -968,7 +972,9 @@ describe('DetalleProcesoOperador', () => {
     const campo = screen.getByTestId('hora-fin-cierre') as HTMLInputElement;
     expect(campo.value).toMatch(/^\d{2}:\d{2}$/u);
     fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
-    fireEvent.change(campo, { target: { value: '15:00' } });
+    fireEvent.change(campo, {
+      target: { value: ahoraHoraInputNegocio(new Date(Date.now() - 3 * 3_600_000)) },
+    });
     fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
 
     expect(cerrar).not.toHaveBeenCalled();
@@ -1341,7 +1347,7 @@ describe('DetalleProcesoOperador', () => {
     expect(screen.queryByTestId('aviso-material-sin-costo')).toBeNull();
   });
 
-  it('muestra el resumen de inicio y estimado y oculta la hora real bajo el umbral', () => {
+  it('oculta la hora real y el enlace de corrección cuando el cierre va en tiempo normal', () => {
     render(createElement(DetalleProcesoOperador, {
       proceso,
       hoy: '2026-10-28',
@@ -1370,8 +1376,48 @@ describe('DetalleProcesoOperador', () => {
     expect(screen.getByTestId('resumen-cierre-estimado').textContent).toContain('Inicio');
     expect(screen.getByTestId('resumen-cierre-estimado').textContent).toContain('Estimado');
     expect(screen.queryByTestId('hora-fin-cierre')).toBeNull();
+    // 30 min de 2 h: el cierre normal ya registra el tiempo real, así que no se
+    // ofrece corregir nada.
+    expect(screen.queryByTestId('corregir-hora-real')).toBeNull();
+    expect(screen.getByTestId('mensaje-cierre-normal').textContent)
+      .toContain('hora actual del taller');
+  });
 
-    fireEvent.click(screen.getByTestId('corregir-hora-real'));
+  it('ofrece el enlace de corrección al superar la mitad del estimado', () => {
+    const enMitad = {
+      ...proceso,
+      horasEstimadas: 1,
+    } as typeof proceso;
+
+    render(createElement(DetalleProcesoOperador, {
+      proceso: enMitad,
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    expect(screen.queryByTestId('hora-fin-cierre')).toBeNull();
+    const enlace = screen.getByTestId('corregir-hora-real');
+    expect(enlace.tagName).toBe('BUTTON');
+    expect(enlace.textContent).toContain('¿Olvidaste cerrar antes?');
+
+    fireEvent.click(enlace);
     const campo = screen.getByTestId('hora-fin-cierre') as HTMLInputElement;
     expect(campo.value).toMatch(/^\d{2}:\d{2}$/u);
     expect(campo.type).toBe('time');
@@ -1381,8 +1427,10 @@ describe('DetalleProcesoOperador', () => {
 
   it('envía la hora real de conclusión corregida por el operador', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+    // 30 min transcurridos de un estimado de 1 h: el enlace está disponible.
+    const conMitadDelTiempo = { ...proceso, horasEstimadas: 1 } as typeof proceso;
     render(createElement(DetalleProcesoOperador, {
-      proceso,
+      proceso: conMitadDelTiempo,
       hoy: '2026-10-28',
       soloLectura: false,
       procesando: false,
@@ -1416,8 +1464,12 @@ describe('DetalleProcesoOperador', () => {
 
     await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
     expect(cerrar).toHaveBeenCalledWith(
-      proceso,
-      expect.objectContaining({ horaFin: expect.stringMatching(new RegExp(`T${horaFin}$`)) }),
+      conMitadDelTiempo,
+      expect.objectContaining({
+        horaFin: expect.stringMatching(new RegExp(`T${horaFin}$`)),
+        motivoExceso: 'OLVIDE_CERRAR',
+        detalleExceso: expect.stringContaining('Hora real corregida'),
+      }),
     );
   });
 
@@ -1470,8 +1522,9 @@ describe('DetalleProcesoOperador', () => {
 
   it('«Usar ahora» descarta la hora escrita y vuelve al reloj del servidor', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+    const conMitadDelTiempo = { ...proceso, horasEstimadas: 1 } as typeof proceso;
     render(createElement(DetalleProcesoOperador, {
-      proceso,
+      proceso: conMitadDelTiempo,
       hoy: '2026-10-28',
       soloLectura: false,
       procesando: false,
@@ -1505,14 +1558,62 @@ describe('DetalleProcesoOperador', () => {
     expect(payload.horaFin).toBeUndefined();
   });
 
+  it('no etiqueta olvido de cierre cuando abre la hora y la deja en la actual', async () => {
+    const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+    const conMitadDelTiempo = { ...proceso, horasEstimadas: 1 } as typeof proceso;
+    render(createElement(DetalleProcesoOperador, {
+      proceso: conMitadDelTiempo,
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar,
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    // Abre el campo: queda prellenado con la hora actual y el operador no la
+    // cambia. El cierre debe ser normal, sin `OLVIDE_CERRAR`.
+    fireEvent.click(screen.getByTestId('corregir-hora-real'));
+    fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
+    fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
+
+    await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
+    const payload = cerrar.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(payload.motivoExceso).toBeUndefined();
+    expect(payload.detalleExceso).toBeUndefined();
+    expect(payload.horaFin).toBeUndefined();
+    expect(payload.usarHoraServidor).toBe(true);
+  });
+
 });
 
   it('CRIT-1: la hora real se prellena con la hora de Tijuana, no con la del dispositivo', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+    const enMitadDelTiempo = {
+      ...proceso,
+      horasEstimadas: 2,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        fechaInicio: '2026-11-21T16:38:00.000Z',
+      },
+    } as typeof proceso;
 
     render(createElement(DetalleProcesoOperador, {
-      proceso,
+      proceso: enMitadDelTiempo,
       hoy: '2026-11-21',
       soloLectura: false,
       procesando: false,
