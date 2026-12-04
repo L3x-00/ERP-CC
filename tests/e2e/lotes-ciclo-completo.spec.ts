@@ -304,8 +304,8 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     await expect(page.getByTestId('pausar-lote')).toBeVisible();
     await expect(page.getByTestId('piezas-pausa-lote')).toBeVisible();
 
-    // Cierre en un solo formulario: un renglón por ítem, hora real de término
-    // por ítem y pausas del lote como historial. El cierre efectivo se cubre en
+    // Cierre en un solo formulario: un renglón por ítem, hora real única del
+    // lote y pausas del lote como historial. El cierre efectivo se cubre en
     // pgTAP e integración; aquí se verifica el cableado de la pantalla sin
     // depender de la hora ni del día en que corre CI.
     await page.getByTestId('finalizar-lote').click();
@@ -316,10 +316,13 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     }
     await expect(cierre).toContainText('Pausas del lote');
     await expect(page.getByTestId('cierre-piezas-IT01')).toBeVisible();
-    // El cierre guiado por estimado oculta las horas por ítem; se abren a mano.
-    await page.getByTestId('ajustar-hora-item').click();
-    await expect(page.getByTestId('cierre-fin-IT01')).toBeVisible();
-    await expect(page.getByTestId('cierre-fin-IT02')).toBeVisible();
+    // Un solo campo de fin del lote: no hay horas por ítem ni botones de reparto.
+    await expect(page.getByTestId('hora-fin-lote')).toBeVisible();
+    await expect(page.getByTestId('cierre-fin-IT01')).toHaveCount(0);
+    await expect(page.getByTestId('cierre-fin-IT02')).toHaveCount(0);
+    await expect(page.getByTestId('ajustar-hora-item')).toHaveCount(0);
+    await expect(page.getByTestId('cierre-tiempo-IT01')).toBeVisible();
+    await expect(page.getByTestId('cierre-tiempo-IT02')).toBeVisible();
     await expect(cierre.getByRole('button', { name: /Repartir el tiempo/ })).toHaveCount(0);
 
     // La primera pieza se aprueba dentro del cierre, sin abrir la ficha del ítem.
@@ -328,10 +331,10 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     await page.getByTestId('aprobar-primera-IT02').click();
     await expect(cierre.getByRole('status')).toContainText('Primera pieza de IT02 aprobada');
 
-    // Sin hora real de término el formulario no envía el cierre.
-    await page.getByTestId('cierre-fin-IT01').fill('');
+    // Sin hora real de fin del lote el formulario no envía el cierre.
+    await page.getByTestId('hora-fin-lote').fill('');
     await page.getByTestId('confirmar-cierre-lote').click();
-    await expect(cierre.getByRole('alert')).toContainText('Indica la hora real de término de IT01');
+    await expect(cierre.getByRole('alert')).toContainText('Indica la hora real de fin del lote');
 
     await cierre.getByRole('button', { name: 'Cancelar' }).click();
     await expect(cierre).toBeHidden();
