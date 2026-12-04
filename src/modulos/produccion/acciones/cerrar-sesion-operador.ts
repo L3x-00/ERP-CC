@@ -7,6 +7,7 @@ import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import {
   ErrorProduccion,
   cerrarSesionTrabajoServicio,
+  declararHoraFinAhoraServicio,
   fechaHoraLocalTallerAIso,
   limpiarHoraFinSesionServicio,
   mensajeErrorSesion,
@@ -53,13 +54,22 @@ export async function cerrarSesionOperadorAccion(
     // cierre no cambia de firma y sigue su flujo normal.
     if (analisis.data.motivoExceso && analisis.data.detalleExceso) {
       // La hora real debe quedar declarada antes de medir el exceso: la RPC de
-      // justificación usa `fecha_fin_declarada`, igual que el cierre.
-      if (analisis.data.estadoDestino === 'finalizada' && analisis.data.horaFin) {
-        await registrarHoraFinSesionServicio(admin, {
-          sesionId: analisis.data.sesionId,
-          operadorId: operador.id,
-          fechaFin: fechaHoraLocalTallerAIso(analisis.data.horaFin),
-        });
+      // justificación usa `fecha_fin_declarada`, igual que el cierre. Sin hora
+      // capturada, el servidor sella su propio now() en este instante.
+      if (analisis.data.estadoDestino === 'finalizada'
+        && (analisis.data.horaFin || analisis.data.usarHoraServidor)) {
+        if (analisis.data.usarHoraServidor) {
+          await declararHoraFinAhoraServicio(admin, {
+            sesionId: analisis.data.sesionId,
+            operadorId: operador.id,
+          });
+        } else if (analisis.data.horaFin) {
+          await registrarHoraFinSesionServicio(admin, {
+            sesionId: analisis.data.sesionId,
+            operadorId: operador.id,
+            fechaFin: fechaHoraLocalTallerAIso(analisis.data.horaFin),
+          });
+        }
         // El operador cierra con su hora real aunque el día supere la jornada:
         // la autorización queda JUSTIFICADA y atada a esta sesión. Sin exceso
         // no se crea ninguna fila.
@@ -100,7 +110,8 @@ export async function cerrarSesionOperadorAccion(
     console.error('[PRODUCCION] Error al cerrar sesión:', error);
     // Cierre por estimado: si el tiempo declarado supera el doble del
     // estimado, se deja la solicitud lista para el supervisor. La sesión sigue
-    // abierta y el operador reintenta con la misma hora cuando se apruebe.
+    // abierta y el operador reintenta cuando se apruebe: el servidor conserva
+    // la hora declarada, así el reintento no mueve las horas autorizadas.
     let aprobacionSolicitada = false;
     if (codigo === 'aprobacion_supervisor_requerida') {
       try {
@@ -114,7 +125,10 @@ export async function cerrarSesionOperadorAccion(
       }
     }
     // C20: no dejar una hora declarada huérfana si el cierre no se completó.
-    if (analisis.data.horaFin) {
+    // Excepción: si se pidió aprobación, la hora sellada se conserva para que
+    // el reintento tras la aprobación use exactamente las horas autorizadas.
+    if (codigo !== 'aprobacion_supervisor_requerida'
+      && (analisis.data.horaFin || analisis.data.usarHoraServidor)) {
       try {
         await limpiarHoraFinSesionServicio(admin, {
           sesionId: analisis.data.sesionId,
@@ -133,7 +147,7 @@ export async function cerrarSesionOperadorAccion(
       exito: false,
       error: aprobacionSolicitada
         ? 'Solicitud enviada. Un supervisor debe aprobar el exceso de tiempo; la sesión sigue abierta. '
-          + 'Vuelve a cerrar con la misma hora cuando esté aprobada.'
+          + 'Vuelve a cerrar cuando esté aprobada.'
         : mensajeErrorSesion(error),
       codigo,
     };

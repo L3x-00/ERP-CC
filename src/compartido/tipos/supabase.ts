@@ -5668,7 +5668,7 @@ export type Database = {
         }[]
       }
       registrar_hora_fin_sesion: {
-        Args: { p_fecha_fin: string; p_operador_id: string; p_sesion_id: string }
+        Args: { p_fecha_fin: string | null; p_operador_id: string; p_sesion_id: string }
         Returns: string
       }
       limpiar_hora_fin_sesion: {

@@ -1421,6 +1421,90 @@ describe('DetalleProcesoOperador', () => {
     );
   });
 
+  it('cierra con la hora del servidor cuando el operador no toca la hora real', async () => {
+    const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+    const conDemora = {
+      ...proceso,
+      horasEstimadas: 0.5,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        fechaInicio: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      },
+    } as typeof proceso;
+
+    render(createElement(DetalleProcesoOperador, {
+      proceso: conDemora,
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar,
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    const campo = screen.getByTestId('hora-fin-cierre') as HTMLInputElement;
+    // El campo muestra el reloj vivo; el operador no escribe nada.
+    expect(campo.value).toMatch(/^\d{2}:\d{2}$/u);
+    fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
+    fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
+
+    await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
+    const payload = cerrar.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(payload.usarHoraServidor).toBe(true);
+    expect(payload.horaFin).toBeUndefined();
+    expect(payload.motivoExceso).toBe('OLVIDE_CERRAR');
+  });
+
+  it('«Usar ahora» descarta la hora escrita y vuelve al reloj del servidor', async () => {
+    const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+    render(createElement(DetalleProcesoOperador, {
+      proceso,
+      hoy: '2026-10-28',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar,
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    fireEvent.click(screen.getByTestId('corregir-hora-real'));
+    fireEvent.change(screen.getByTestId('hora-fin-cierre'), { target: { value: '09:00' } });
+    fireEvent.click(screen.getByTestId('usar-hora-ahora'));
+    fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
+    fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
+
+    await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
+    const payload = cerrar.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(payload.usarHoraServidor).toBe(true);
+    expect(payload.horaFin).toBeUndefined();
+  });
+
 });
 
   it('CRIT-1: la hora real se prellena con la hora de Tijuana, no con la del dispositivo', () => {
@@ -1451,12 +1535,13 @@ describe('DetalleProcesoOperador', () => {
 
   it('CRIT-1: el cierre bajo el umbral envía el olvido de cierre sin pedir motivo', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true, datos: { id: 'sesion-1', actualizadoEn: new Date().toISOString() } });
+    const inicioHaceTresHoras = new Date(Date.now() - 3 * 3_600_000);
     const conDemora = {
       ...proceso,
       horasEstimadas: 0.25,
       sesionActiva: {
         ...proceso.sesionActiva,
-        fechaInicio: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+        fechaInicio: inicioHaceTresHoras.toISOString(),
       },
     } as typeof proceso;
 
@@ -1477,9 +1562,15 @@ describe('DetalleProcesoOperador', () => {
     }));
 
     fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
-    // El campo aparece solo porque el tiempo superó el umbral; la hora sugerida
-    // (inicio + estimado) deja el cierre dentro del umbral y no pide motivo.
+    // El campo ya aparece porque el reloj actual superó el umbral. El operador
+    // corrige a una hora dentro del umbral y el cierre no pide motivo.
     expect(screen.getByTestId('hora-fin-cierre')).toBeTruthy();
+    const inicioDeclarado = inicioHaceTresHoras;
+    fireEvent.change(screen.getByTestId('hora-fin-cierre'), {
+      target: {
+        value: ahoraHoraInputNegocio(new Date(inicioDeclarado.getTime() + 30 * 60_000)),
+      },
+    });
     expect(screen.queryByTestId('motivo-exceso-cierre')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Piezas cortadas'), { target: { value: '3' } });
@@ -1498,7 +1589,9 @@ describe('DetalleProcesoOperador', () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true, datos: { id: 'sesion-1', actualizadoEn: '2026-10-28T12:00:00.000Z' } });
     const conDemora = {
       ...proceso,
-      horasEstimadas: 1.5,
+      // Estimado bajo para que el tiempo transcurrido (neto, sin comida) siga
+      // superando el umbral sin depender de la hora a la que corra la suite.
+      horasEstimadas: 0.5,
       sesionActiva: {
         ...proceso.sesionActiva,
         fechaInicio: new Date(Date.now() - 3 * 3_600_000).toISOString(),

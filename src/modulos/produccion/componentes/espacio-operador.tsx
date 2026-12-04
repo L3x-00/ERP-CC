@@ -270,11 +270,14 @@ export function EspacioOperador({
   // C27: vigilante del tablero. La jornada es acumulada por día y la decide el
   // servidor: el cliente no compara reloj bruto contra 8 h (esa medición era la
   // causa del desfase). Solo consulta al servidor y refresca cuando pausó algo.
+  // Se limita a las sesiones del operador de esta terminal: el tablero muestra
+  // las de todos, pero nadie más puede disparar la pausa de una sesión ajena.
   useEffect(() => {
     if (!operativo) return;
     const sesionActiva = procesos
       .map((proceso) => proceso.sesionActiva)
-      .find((sesion): sesion is NonNullable<typeof sesion> => sesion !== null);
+      .find((sesion): sesion is NonNullable<typeof sesion> => sesion !== null
+        && sesion.operadorId === operadorId);
     if (!sesionActiva) return;
     let cancelado = false;
     let falloAvisado = false;
@@ -308,7 +311,7 @@ export function EspacioOperador({
       cancelado = true;
       window.clearInterval(temporizador);
     };
-  }, [procesos, operativo, enrutador]);
+  }, [procesos, operativo, operadorId, enrutador]);
 
   const filtrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
@@ -667,12 +670,24 @@ export function EspacioOperador({
     void abrirInicio(proceso, fecha, turno);
   }
 
+  /** Solo el operador dueño de la sesión puede pausarla, reanudarla o cerrarla. */
+  function esSesionDelOperador(lote: LoteTablero): boolean {
+    return operadorId !== null && lote.sesion?.operadorId === operadorId;
+  }
+
   async function pausarLote(
     lote: LoteTablero,
     datos: { motivoPausa: string; piezasProducidas: number; notas?: string },
   ): Promise<void> {
     if (!operativo || !lote.sesion) {
       setAviso({ tipo: 'error', texto: 'No hay una sesión de este lote que se pueda pausar.' });
+      return;
+    }
+    if (!esSesionDelOperador(lote)) {
+      setAviso({
+        tipo: 'error',
+        texto: `Esta sesión la está llevando ${lote.sesion.operadorNombre ?? 'otro operador'}. Solo esa persona puede pausarla.`,
+      });
       return;
     }
     setProcesando(lote.sesion.sesionId);
@@ -1053,6 +1068,7 @@ export function EspacioOperador({
         key={loteAbierto?.id ?? 'sin-lote'}
         lote={loteActual}
         puedeOperar={operativo}
+        operadorId={operadorId}
         procesando={procesando !== null}
         motivosPausa={motivosPausa}
         mensajeEquipoOcupado={loteActual?.estado === 'PLANIFICADA' ? (ocupacionLote.data ?? null) : null}

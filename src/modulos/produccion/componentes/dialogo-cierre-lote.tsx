@@ -350,10 +350,19 @@ export function DialogoCierreLote({
 
   /** Abre el campo único con la hora actual del taller. */
   function corregirHoraLote(): void {
-    setHoraFinLoteValor(ahoraHoraInputNegocio(new Date(ahora)));
+    setHoraFinLoteValor(ahoraHoraInputNegocio(new Date()));
     setHoraFinLoteTocada(true);
     setHoraFinLoteVisible(true);
     setMensaje(null);
+  }
+
+  /**
+   * Respaldo del cierre: vuelve a la hora actual del taller y reparte los fines
+   * por ítem. Se lee el reloj en el clic, no el último render de 30 s.
+   */
+  function usarHoraAhoraLote(): void {
+    setHoraFinLoteVisible(true);
+    cambiarHoraFinLote(ahoraHoraInputNegocio(new Date()));
   }
 
   /** Cambia la hora del lote y recalcula los fines por ítem. */
@@ -362,7 +371,7 @@ export function DialogoCierreLote({
     setHoraFinLoteTocada(true);
     setMensaje(null);
     if (!sesion || !inicioSesion) return;
-    const resuelta = resolverHoraFinSesion(valor, sesion.fechaInicio, new Date(ahora));
+    const resuelta = resolverHoraFinSesion(valor, sesion.fechaInicio, new Date());
     if (resuelta) repartirFines(minutosNetosSesion(inicioSesion, resuelta.instante));
   }
 
@@ -401,7 +410,13 @@ export function DialogoCierreLote({
     if (!sesion || !principal) return;
     setMensaje(null);
 
-    if (campoHoraFinLoteVisible && !horaFinLoteResuelta) {
+    // El reloj se lee en el clic: el último render puede tener hasta 30 s de
+    // antigüedad y rechazar una hora que ya es válida.
+    const ahoraCierre = new Date();
+    const horaFinLoteResueltaCierre = horaFinLoteEfectiva
+      ? resolverHoraFinSesion(horaFinLoteEfectiva, sesion.fechaInicio, ahoraCierre)
+      : null;
+    if (campoHoraFinLoteVisible && !horaFinLoteResueltaCierre) {
       setMensaje({
         tipo: 'error',
         texto: 'La hora real del lote debe estar entre el inicio de la sesión y la hora actual del taller.',
@@ -480,7 +495,7 @@ export function DialogoCierreLote({
         });
         return;
       }
-      const resuelta = resolverHoraFinSesion(fila.horaFin, sesion.fechaInicio, new Date(ahora));
+      const resuelta = resolverHoraFinSesion(fila.horaFin, sesion.fechaInicio, ahoraCierre);
       if (!resuelta) {
         setMensaje({
           tipo: 'error',
@@ -737,6 +752,32 @@ export function DialogoCierreLote({
                     en proporción a su estimado; ajusta las horas por ítem si necesitas precisión.
                   </span>
                 </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-texto-secundario">
+                    Si el lote terminó ahora, usa la hora actual y reparte los ítems sobre el
+                    tiempo transcurrido.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      tamano="sm"
+                      variante="secundario"
+                      onClick={usarHoraAhoraLote}
+                      data-testid="usar-hora-ahora-lote"
+                    >
+                      Usar ahora
+                    </Button>
+                    <Button
+                      type="button"
+                      tamano="sm"
+                      variante="primario"
+                      onClick={() => setAjustarPorItem((valor) => !valor)}
+                      data-testid="ajustar-hora-item"
+                    >
+                      {ajustarPorItem ? 'Ocultar horas por ítem' : 'Ajustar hora por ítem'}
+                    </Button>
+                  </div>
+                </div>
                 {motivoDeclaradoRequerido && !sesionPausadaPorJornada ? (
                   <p className="text-xs text-texto-secundario">
                     El tiempo declarado supera el estimado en más de 1 h: al finalizar se pedirá
@@ -757,28 +798,28 @@ export function DialogoCierreLote({
                   El cierre normal usa el estimado del lote. Si terminó antes y se olvidó cerrar,
                   corrige la hora real para no cargar tiempo de más.
                 </p>
-                <Button
-                  type="button"
-                  tamano="sm"
-                  variante="contorno"
-                  onClick={corregirHoraLote}
-                  data-testid="corregir-hora-lote"
-                >
-                  Corregir hora real
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    tamano="sm"
+                    variante="secundario"
+                    onClick={corregirHoraLote}
+                    data-testid="corregir-hora-lote"
+                  >
+                    Corregir hora real
+                  </Button>
+                  <Button
+                    type="button"
+                    tamano="sm"
+                    variante="primario"
+                    onClick={() => setAjustarPorItem((valor) => !valor)}
+                    data-testid="ajustar-hora-item"
+                  >
+                    {ajustarPorItem ? 'Ocultar horas por ítem' : 'Ajustar hora por ítem'}
+                  </Button>
+                </div>
               </div>
             )}
-            <div>
-              <Button
-                type="button"
-                tamano="sm"
-                variante="contorno"
-                onClick={() => setAjustarPorItem((valor) => !valor)}
-                data-testid="ajustar-hora-item"
-              >
-                {ajustarPorItem ? 'Ocultar horas por ítem' : 'Ajustar hora por ítem'}
-              </Button>
-            </div>
           </section>
         ) : null}
 

@@ -259,6 +259,7 @@ export async function obtenerLotesTableroServicio(
       fechaFin: sesion.fecha_fin,
       estadoSesion,
       horasNetas: Number(sesion.horas_netas ?? 0),
+      operadorId: sesion.operador_id,
       operadorNombre: nombresOperador.get(sesion.operador_id) ?? null,
       motivoPausa: sesion.motivo_pausa_codigo,
       pendienteActualizacionAvance: sesion.pendiente_actualizacion_avance === true,

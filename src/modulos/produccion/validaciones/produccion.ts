@@ -71,6 +71,11 @@ export const esquemaCerrarSesion = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Indica la hora real de finalización')
       .optional(),
+    /**
+     * Cierre sin captura de hora: el servidor registra su `now()` al recibir
+     * la solicitud. Evita depender del reloj del equipo del operador.
+     */
+    usarHoraServidor: z.boolean().optional(),
     /** B7: identificación del setup dentro del tiempo real de la sesión. */
     minutosSetup: z.number().finite().min(0).max(1440).optional(),
     consumo: z.object({
@@ -159,6 +164,11 @@ export const esquemaCerrarSesionSupervisor = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Indica la hora real de finalización')
       .optional(),
+    /**
+     * Cierre sin captura de hora: el servidor registra su `now()` al recibir
+     * la solicitud. Evita depender del reloj del equipo del operador.
+     */
+    usarHoraServidor: z.boolean().optional(),
     /** Cierre administrativo de lote: ítems con piezas y minutos de la sesión. */
     itemsIntegrados: esquemaItemsIntegrados.optional(),
     consumo: z.object({

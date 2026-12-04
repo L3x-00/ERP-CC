@@ -481,6 +481,25 @@ export async function registrarHoraFinSesionServicio(
   return String(data ?? entrada.fechaFin);
 }
 
+/**
+ * Cierre sin captura de hora: PostgreSQL registra su propio `now()` en la
+ * misma llamada. La UI no depende del reloj del equipo del operador. Si ya hay
+ * una hora declarada (reintento tras una aprobación), la conserva para no mover
+ * las horas autorizadas.
+ */
+export async function declararHoraFinAhoraServicio(
+  admin: SupabaseClient<Database>,
+  entrada: { sesionId: string; operadorId: string },
+): Promise<string> {
+  const { data, error } = await admin.rpc('registrar_hora_fin_sesion', {
+    p_sesion_id: entrada.sesionId,
+    p_operador_id: entrada.operadorId,
+    p_fecha_fin: null,
+  });
+  if (error) lanzarErrorProduccion(error.message);
+  return String(data ?? '');
+}
+
 /** C20: descarta la hora declarada si el cierre falló, para no heredarla. */
 export async function limpiarHoraFinSesionServicio(
   admin: SupabaseClient<Database>,
@@ -547,8 +566,14 @@ export async function cerrarSesionTrabajoServicio(
   },
 ): Promise<CierreSesionRegistrado> {
   // C20: si el operador declaró la hora real de fin, se guarda antes del cierre
-  // para que la RPC calcule horas hasta ese instante y no hasta now().
-  if (entrada.horaFin) {
+  // para que la RPC calcule horas hasta ese instante y no hasta now(). Si no
+  // declaró hora, el servidor sella su propio now() en ese momento.
+  if (entrada.usarHoraServidor) {
+    await declararHoraFinAhoraServicio(admin, {
+      sesionId: entrada.sesionId,
+      operadorId: entrada.operadorId,
+    });
+  } else if (entrada.horaFin) {
     await registrarHoraFinSesionServicio(admin, {
       sesionId: entrada.sesionId,
       operadorId: entrada.operadorId,
