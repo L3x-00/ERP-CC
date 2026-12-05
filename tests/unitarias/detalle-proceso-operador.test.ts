@@ -201,6 +201,18 @@ const proceso = {
   motivoNoInicia: 'Ya hay una sesión activa en este proceso',
 } as unknown as ProcesoEspacioOperador;
 
+/**
+ * Reloj fijo a media mañana en Tijuana (09:58) para que las horas netas no
+ * dependan de la hora real a la que corre la suite: si la prueba cae entre las
+ * 12:00 y las 13:00, la comida del taller deja el tiempo neto en cero y el
+ * enlace de corrección no aparece. Devuelve un inicio de sesión 40 min antes.
+ */
+function relojDeMediaManana(): string {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-21T18:38:00.000Z'));
+  return '2026-11-21T17:58:00.000Z';
+}
+
 describe('DetalleProcesoOperador', () => {
   it('envía el consumo al cierre y muestra el resumen confirmado de la sesión', async () => {
     let resolverCierre: (resultado: ResultadoOperacion) => void = () => undefined;
@@ -1387,6 +1399,10 @@ describe('DetalleProcesoOperador', () => {
     const enMitad = {
       ...proceso,
       horasEstimadas: 1,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        fechaInicio: relojDeMediaManana(),
+      },
     } as typeof proceso;
 
     render(createElement(DetalleProcesoOperador, {
@@ -1427,8 +1443,15 @@ describe('DetalleProcesoOperador', () => {
 
   it('envía la hora real de conclusión corregida por el operador', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
-    // 30 min transcurridos de un estimado de 1 h: el enlace está disponible.
-    const conMitadDelTiempo = { ...proceso, horasEstimadas: 1 } as typeof proceso;
+    // 40 min transcurridos de un estimado de 1 h: el enlace está disponible.
+    const conMitadDelTiempo = {
+      ...proceso,
+      horasEstimadas: 1,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        fechaInicio: relojDeMediaManana(),
+      },
+    } as typeof proceso;
     render(createElement(DetalleProcesoOperador, {
       proceso: conMitadDelTiempo,
       hoy: '2026-10-28',
@@ -1522,7 +1545,14 @@ describe('DetalleProcesoOperador', () => {
 
   it('«Usar ahora» descarta la hora escrita y vuelve al reloj del servidor', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
-    const conMitadDelTiempo = { ...proceso, horasEstimadas: 1 } as typeof proceso;
+    const conMitadDelTiempo = {
+      ...proceso,
+      horasEstimadas: 1,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        fechaInicio: relojDeMediaManana(),
+      },
+    } as typeof proceso;
     render(createElement(DetalleProcesoOperador, {
       proceso: conMitadDelTiempo,
       hoy: '2026-10-28',
@@ -1560,7 +1590,14 @@ describe('DetalleProcesoOperador', () => {
 
   it('no etiqueta olvido de cierre cuando abre la hora y la deja en la actual', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
-    const conMitadDelTiempo = { ...proceso, horasEstimadas: 1 } as typeof proceso;
+    const conMitadDelTiempo = {
+      ...proceso,
+      horasEstimadas: 1,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        fechaInicio: relojDeMediaManana(),
+      },
+    } as typeof proceso;
     render(createElement(DetalleProcesoOperador, {
       proceso: conMitadDelTiempo,
       hoy: '2026-10-28',
