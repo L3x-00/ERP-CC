@@ -318,6 +318,9 @@ test('crear lote, iniciar con checklist y dejar la tarjeta en En proceso', async
     await expect(page.getByTestId('cierre-piezas-IT01')).toBeVisible();
     // Un solo campo de fin del lote: no hay horas por ítem ni botones de reparto.
     await expect(page.getByTestId('hora-fin-lote')).toBeVisible();
+    await expect(cierre).toContainText(
+      'Corrige esta hora si la sesión terminó antes o después del corte de jornada',
+    );
     await expect(page.getByTestId('cierre-fin-IT01')).toHaveCount(0);
     await expect(page.getByTestId('cierre-fin-IT02')).toHaveCount(0);
     await expect(page.getByTestId('ajustar-hora-item')).toHaveCount(0);

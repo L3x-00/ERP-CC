@@ -48,6 +48,7 @@ Las rutas no contienen reglas de negocio. Las Server Actions validan con Zod, co
 - Programar, reprogramar y activar preparación bloquean los recursos con `FOR UPDATE` en orden estable.
 - El motor calcula la capacidad efectiva dentro de RPCs; TypeScript puede anticipar holgura y cuellos de botella, pero PostgreSQL conserva la decisión final.
 - **Horario laboral (C18/C24):** lunes a viernes 8 h, sábado 4 h, domingo cerrado. Matutino y vespertino son solo etiquetas visuales: ambos ven la jornada completa y no la reparten. `privado.jornada_laboral_dia(fecha)` es la fuente única para capacidad, planeación, producción y la jornada del operador.
+- **Jornada y zonas remotas en el cierre:** la jornada se consume por día y el servidor la deriva de `privado.horas_netas_operador_dia`; el cliente solo la explica con el desglose de horas previas y de la sesión actual. El valor de las horas de cierre siempre se guarda en `America/Tijuana`. Si el dispositivo reporta otra zona IANA, el formulario muestra la hora local y convierte lo capturado antes de enviar; la autoridad final sigue siendo la RPC de cierre.
 
 ## Producción y entregas
 

@@ -5,9 +5,13 @@
  * el contador. El aviso es informativo: la base decide y consume la autorización.
  */
 import { fechaLocalNegocio, sumarDiasFecha } from '@/compartido/utilidades/fecha-negocio';
-import { fechaHoraLocalTallerAIso } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
+import { fechaHoraLocalTallerAIso, ZONA_HORARIA_TALLER } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
+import { tiempoAcumuladoLegible } from '@/modulos/produccion/utilidades/formato-operador';
 
 export const HORAS_JORNADA_PREDETERMINADA = 8;
+
+/** Zona de la planta; el cierre siempre se guarda en este reloj. */
+export const ZONA_HORARIA_PLANTA = ZONA_HORARIA_TALLER;
 
 /** Horas transcurridas desde el inicio de la sesión, nunca negativas. */
 export function horasTranscurridasSesion(fechaInicio: string, ahora: Date): number {
@@ -118,3 +122,169 @@ export function sesionCercaDeJornada(
 /** Texto accionable que explica qué hacer si el cierre pide horas extra. */
 export const AYUDA_HORAS_EXTRA =
   'La jornada es corrida de 8 horas (la comida de 12 a 1 no se cuenta). Si el tiempo neto acumulado del día supera esas 8 horas, el cierre te pedirá justificar el exceso o pedir aprobación en Producción → Horas extra. Reanudar el mismo día no reinicia el contador; la sesión también se pausa sola al cumplir la jornada.';
+
+/** Desglose con el que se explica de dónde salen las horas de la jornada. */
+export type DesgloseJornada = {
+  jornadaHoras: number;
+  horasPrevias: number;
+  horasSesion: number;
+};
+
+/**
+ * Texto único para el aviso de pausa y la cabecera del cierre. El operador
+ * necesita ver que la jornada es del DÍA: lo ya trabajado en otros lotes más
+ * lo de este lote, no un tope nuevo por lote.
+ */
+export function textoDesgloseJornada({
+  jornadaHoras,
+  horasPrevias,
+  horasSesion,
+}: DesgloseJornada): string {
+  const jornada = tiempoAcumuladoLegible(jornadaHoras);
+  const previas = tiempoAcumuladoLegible(horasPrevias);
+  const sesion = tiempoAcumuladoLegible(horasSesion);
+  if (horasPrevias >= jornadaHoras) {
+    return `Jornada ${jornada} ya cubierta por ${previas} previas en otros lotes; este lote suma ${sesion} extra.`;
+  }
+  return `Jornada ${jornada} = ${previas} previas en otros lotes + ${sesion} de este lote.`;
+}
+
+type PartesZona = {
+  anio: number;
+  mes: number;
+  dia: number;
+  hora: number;
+  minuto: number;
+  segundo: number;
+};
+
+function dosDigitos(valor: number): string {
+  return String(valor).padStart(2, '0');
+}
+
+function partesEnZona(fecha: Date, zona: string): PartesZona {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: zona,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(fecha);
+  const valor = (tipo: Intl.DateTimeFormatPartTypes): number => {
+    const parte = partes.find((actual) => actual.type === tipo)?.value;
+    if (!parte) throw new Error(`No se pudo leer la zona horaria ${zona}`);
+    return Number(parte);
+  };
+  return {
+    anio: valor('year'),
+    mes: valor('month'),
+    dia: valor('day'),
+    hora: valor('hour'),
+    minuto: valor('minute'),
+    segundo: valor('second'),
+  };
+}
+
+/**
+ * Zona del dispositivo. Se prefiere la zona IANA que reporta el navegador; si
+ * no está disponible (navegador antiguo o entorno de prueba), se asume la
+ * planta para no mostrar avisos de conversión falsos.
+ */
+export function zonaHorariaDispositivo(): string {
+  try {
+    const zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zona && zona.trim().length > 0 ? zona : ZONA_HORARIA_PLANTA;
+  } catch {
+    return ZONA_HORARIA_PLANTA;
+  }
+}
+
+export function zonasEquivalentes(primera: string, segunda: string): boolean {
+  return primera.trim().toLowerCase() === segunda.trim().toLowerCase();
+}
+
+/** Hora mural (`HH:mm`) de un instante en la zona indicada. */
+export function horaEnZona(fecha: Date, zona: string): string {
+  const partes = partesEnZona(fecha, zona);
+  return `${dosDigitos(partes.hora)}:${dosDigitos(partes.minuto)}`;
+}
+
+/** Fecha mural (`AAAA-MM-DD`) de un instante en la zona indicada. */
+export function fechaLocalEnZona(fecha: Date, zona: string): string {
+  const partes = partesEnZona(fecha, zona);
+  return `${partes.anio}-${dosDigitos(partes.mes)}-${dosDigitos(partes.dia)}`;
+}
+
+/**
+ * Convierte una hora mural de la zona indicada al instante real y devuelve la
+ * hora equivalente en la planta. Respeta el horario de verano de ambas zonas
+ * porque el offset se resuelve con `Intl` en la fecha concreta.
+ */
+export function convertirHoraLocalAHoraPlanta(
+  hora: string,
+  fecha: string,
+  zonaOrigen: string,
+): { horaPlanta: string; valorPlanta: string; instante: Date } | null {
+  if (!/^\d{2}:\d{2}$/u.test(hora)) return null;
+  const coincidencia = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(fecha.slice(0, 10));
+  if (!coincidencia) return null;
+  const mural = Date.UTC(
+    Number(coincidencia[1]),
+    Number(coincidencia[2]) - 1,
+    Number(coincidencia[3]),
+    Number(hora.slice(0, 2)),
+    Number(hora.slice(3, 5)),
+  );
+  try {
+    const aproximado = new Date(mural);
+    const partes = partesEnZona(aproximado, zonaOrigen);
+    const muralAproximado = Date.UTC(
+      partes.anio,
+      partes.mes - 1,
+      partes.dia,
+      partes.hora,
+      partes.minuto,
+      partes.segundo,
+    );
+    const instante = new Date(mural - (muralAproximado - mural));
+    if (Number.isNaN(instante.getTime())) return null;
+    const horaPlanta = horaEnZona(instante, ZONA_HORARIA_PLANTA);
+    // La fecha del valor también es la de la planta: en zonas muy al este el
+    // día local del operador puede ser distinto al de Tijuana.
+    return {
+      horaPlanta,
+      valorPlanta: `${fechaLocalEnZona(instante, ZONA_HORARIA_PLANTA)}T${horaPlanta}`,
+      instante,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Interpreta la hora que tecleó un operador en su zona y la resuelve contra una
+ * sesión concreta. Prueba el día local del inicio y el siguiente (sesiones que
+ * cruzan medianoche) y solo acepta instantes entre el inicio y la hora actual,
+ * con la misma tolerancia de dos minutos del cierre.
+ */
+export function resolverHoraLocalEnSesion(
+  hora: string,
+  fechaInicioSesion: string,
+  zonaOrigen: string,
+  ahora: Date = new Date(),
+): { horaPlanta: string; valorPlanta: string; instante: Date } | null {
+  const inicio = new Date(fechaInicioSesion);
+  if (Number.isNaN(inicio.getTime())) return null;
+  const fechaBase = fechaLocalEnZona(inicio, zonaOrigen);
+  const limite = ahora.getTime() + 120_000;
+  for (const fecha of [fechaBase, sumarDiasFecha(fechaBase, 1)]) {
+    const conversion = convertirHoraLocalAHoraPlanta(hora, fecha, zonaOrigen);
+    if (!conversion) continue;
+    const instante = conversion.instante.getTime();
+    if (instante >= inicio.getTime() && instante <= limite) return conversion;
+  }
+  return null;
+}

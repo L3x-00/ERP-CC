@@ -266,6 +266,32 @@ export async function obtenerLotesTableroServicio(
     });
   }
 
+  // Desglose de jornada: lo ya trabajado hoy en otros lotes + lo que aporta
+  // este lote. Sin la RPC el tablero sigue funcionando; solo se omite el texto.
+  const desglosePorCorrida = new Map<
+    string,
+    { jornadaHoras: number; horasPreviasDia: number; horasLoteDia: number }
+  >();
+  const corridasConSesion = [...sesionPorCorrida.keys()];
+  if (corridasConSesion.length > 0 && typeof cliente.rpc === 'function') {
+    try {
+      const { data, error } = await cliente.rpc('resumen_jornada_lotes', {
+        p_corrida_ids: corridasConSesion,
+      });
+      if (!error) {
+        for (const fila of data ?? []) {
+          desglosePorCorrida.set(fila.corrida_id, {
+            jornadaHoras: Number(fila.jornada_horas ?? 0),
+            horasPreviasDia: Number(fila.horas_previas_dia ?? 0),
+            horasLoteDia: Number(fila.horas_lote_dia ?? 0),
+          });
+        }
+      }
+    } catch {
+      // Un tablero debe seguir visible aunque esta lectura opcional falle.
+    }
+  }
+
   const pausasPorCorrida = new Map<string, PausaLote[]>();
   for (const sesion of sesiones) {
     if (sesion.corrida_id === null || sesion.estado_sesion !== 'pausada') continue;
@@ -355,6 +381,9 @@ export async function obtenerLotesTableroServicio(
       sesion: sesionPorCorrida.get(corrida.id) ?? null,
       pausas: pausasPorCorrida.get(corrida.id) ?? [],
       limiteHoras: corridaItems.reduce((total, item) => total + (item.horasEstimadas ?? 0), 0),
+      jornadaHoras: desglosePorCorrida.get(corrida.id)?.jornadaHoras ?? null,
+      horasPreviasDia: desglosePorCorrida.get(corrida.id)?.horasPreviasDia ?? null,
+      horasLoteDia: desglosePorCorrida.get(corrida.id)?.horasLoteDia ?? null,
     };
   });
 }

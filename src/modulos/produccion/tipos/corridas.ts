@@ -138,6 +138,12 @@ export interface LoteTablero {
   pausas?: PausaLote[];
   /** Suma de las horas estimadas de los ítems, para el contador en vivo. */
   limiteHoras?: number | null;
+  /** Jornada del día del operador (8 h hábiles); null si el lote no tiene sesión. */
+  jornadaHoras?: number | null;
+  /** Horas netas ya cerradas por el operador en otros lotes del mismo día. */
+  horasPreviasDia?: number | null;
+  /** Horas netas ya cerradas de este lote en el día (segmentos anteriores). */
+  horasLoteDia?: number | null;
 }
 
 /** Inspección de calidad básica (§6.3). */

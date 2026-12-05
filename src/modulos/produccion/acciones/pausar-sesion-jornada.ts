@@ -8,7 +8,14 @@ import {
   mensajeErrorSesion,
   pausarSesionesJornadaExcedidaServicio,
 } from '@/modulos/produccion/servicios/indice';
+import type { DesgloseJornada } from '@/modulos/produccion/utilidades/horas-extra';
 import { esquemaPausarSesionJornada } from '@/modulos/produccion/validaciones/indice';
+
+export type ResultadoPausaJornada = {
+  sesionesPausadas: number;
+  /** Desglose del día para explicar por qué se pausó la primera sesión. */
+  desglose: DesgloseJornada | null;
+};
 
 /**
  * C15/C20: vigilante del panel del operador. Al cumplirse la jornada del turno
@@ -17,7 +24,7 @@ import { esquemaPausarSesionJornada } from '@/modulos/produccion/validaciones/in
  */
 export async function pausarSesionJornadaAccion(
   entrada: unknown,
-): Promise<RespuestaAccion<{ sesionesPausadas: number }>> {
+): Promise<RespuestaAccion<ResultadoPausaJornada>> {
   const resultado = esquemaPausarSesionJornada.safeParse(entrada);
   if (!resultado.success) {
     return { exito: false, error: resultado.error.issues[0]?.message ?? 'Datos inválidos' };
@@ -35,6 +42,14 @@ export async function pausarSesionJornadaAccion(
       crearClienteSupabaseAdmin(),
       { operadorId: operador.id },
     );
+    const primera = pausadas[0];
+    const desglose: DesgloseJornada | null = primera && primera.jornadaHoras > 0
+      ? {
+        jornadaHoras: primera.jornadaHoras,
+        horasPrevias: primera.horasPreviasDia,
+        horasSesion: primera.horasNetas,
+      }
+      : null;
     if (pausadas.length > 0) {
       await registrarLog(operador, 'pausa_automatica_jornada', 'produccion',
         resultado.data.sesionId, {
@@ -42,7 +57,7 @@ export async function pausarSesionJornadaAccion(
           horasNetas: pausadas.map((sesion) => sesion.horasNetas),
         }, correlationId);
     }
-    return { exito: true, datos: { sesionesPausadas: pausadas.length } };
+    return { exito: true, datos: { sesionesPausadas: pausadas.length, desglose } };
   } catch (error) {
     console.error('[PRODUCCION] Error al pausar por jornada:', error);
     return { exito: false, error: mensajeErrorSesion(error) };
