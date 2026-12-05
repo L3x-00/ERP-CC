@@ -1496,6 +1496,59 @@ describe('DetalleProcesoOperador', () => {
     );
   });
 
+  it('envía la fecha y hora reales de un cierre de un día anterior', async () => {
+    const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+    const inicio = new Date(Date.now() - 26 * 3_600_000);
+    const conSesionAnterior = {
+      ...proceso,
+      horasEstimadas: 1,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        fechaInicio: inicio.toISOString(),
+      },
+    } as typeof proceso;
+    render(createElement(DetalleProcesoOperador, {
+      proceso: conSesionAnterior,
+      hoy: fechaLocalNegocio(),
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(),
+        mover: vi.fn(),
+        liberar: vi.fn(),
+        iniciar: vi.fn(),
+        reanudar: vi.fn(),
+        cerrarPausa: vi.fn(),
+        actualizarAvance: vi.fn(),
+        cerrar,
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    const fin = new Date(inicio.getTime() + 30 * 60_000);
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
+    fireEvent.change(screen.getByTestId('fecha-fin-cierre'), {
+      target: { value: fechaLocalNegocio(fin) },
+    });
+    fireEvent.change(screen.getByTestId('hora-fin-cierre'), {
+      target: { value: ahoraHoraInputNegocio(fin) },
+    });
+    fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
+
+    await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
+    expect(cerrar).toHaveBeenCalledWith(
+      conSesionAnterior,
+      expect.objectContaining({
+        horaFin: `${fechaLocalNegocio(fin)}T${ahoraHoraInputNegocio(fin)}`,
+      }),
+    );
+  });
+
   it('cierra con la hora del servidor cuando el operador no toca la hora real', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
     const conDemora = {

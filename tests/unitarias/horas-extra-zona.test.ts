@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analizarFinSesionEnPlanta,
   convertirHoraLocalAHoraPlanta,
+  resolverHoraLocalEnFechaPlanta,
   resolverHoraLocalEnSesion,
   textoDesgloseJornada,
+  valorFinPrellenadoSesion,
 } from '@/modulos/produccion/utilidades/horas-extra';
 
 describe('conversión de zona horaria del operador', () => {
@@ -53,6 +56,73 @@ describe('conversión de zona horaria del operador', () => {
 
     expect(conversion?.horaPlanta).toBe('07:50');
     expect(conversion?.instante.toISOString()).toBe('2026-12-04T15:50:00.000Z');
+  });
+
+  it('convierte la hora local con la fecha de la planta que eligió el operador', () => {
+    const ahora = new Date('2026-12-05T18:00:00.000Z');
+    // La sesión empieza el 3 dic a las 21:00 en Tijuana. El fin real es el
+    // 3 dic a las 23:30 en Tijuana, que en Lima son las 02:30 del 4 dic.
+    const conversion = resolverHoraLocalEnFechaPlanta(
+      '02:30',
+      '2026-12-03',
+      '2026-12-04T05:00:00.000Z',
+      'America/Lima',
+      ahora,
+    );
+
+    expect(conversion?.horaPlanta).toBe('23:30');
+    expect(conversion?.valorPlanta).toBe('2026-12-03T23:30');
+    expect(conversion?.instante.toISOString()).toBe('2026-12-04T07:30:00.000Z');
+  });
+});
+
+describe('fecha de conclusión del cierre', () => {
+  const ahora = new Date('2026-12-05T18:00:00.000Z');
+
+  it('acepta un fin en un día anterior dentro de la sesión', () => {
+    const analisis = analizarFinSesionEnPlanta(
+      '2026-12-03',
+      '23:40',
+      '2026-12-04T07:10:32.000Z',
+      ahora,
+    );
+
+    expect(analisis.ok).toBe(true);
+    if (analisis.ok) {
+      expect(analisis.valor).toBe('2026-12-03T23:40');
+      expect(analisis.instante.toISOString()).toBe('2026-12-04T07:40:00.000Z');
+    }
+  });
+
+  it('detecta un fin anterior al inicio de la sesión', () => {
+    const analisis = analizarFinSesionEnPlanta(
+      '2026-12-03',
+      '22:50',
+      '2026-12-04T07:10:32.000Z',
+      ahora,
+    );
+
+    expect(analisis).toEqual({ ok: false, motivo: 'anterior_inicio' });
+  });
+
+  it('detecta un fin en el futuro', () => {
+    const analisis = analizarFinSesionEnPlanta(
+      '2026-12-06',
+      '10:00',
+      '2026-12-04T07:10:32.000Z',
+      ahora,
+    );
+
+    expect(analisis).toEqual({ ok: false, motivo: 'futuro' });
+  });
+
+  it('prellena el fin con la fecha del corte de jornada', () => {
+    expect(valorFinPrellenadoSesion(
+      '2026-12-04T07:10:32.000Z',
+      ahora,
+      0.25,
+      new Date('2026-12-04T12:40:14.000Z'),
+    )).toBe('2026-12-04T04:40');
   });
 });
 

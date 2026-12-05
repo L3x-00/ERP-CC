@@ -16,14 +16,17 @@ import { formatearNumero } from '@/compartido/utilidades/formatear';
 import { cerrarSesionOperadorAccion } from '@/modulos/produccion/acciones/cerrar-sesion-operador';
 import { cerrarSesionSupervisorAccion } from '@/modulos/produccion/acciones/cerrar-sesion-supervisor';
 import { registrarInspeccionAccion } from '@/modulos/produccion/acciones/registrar-inspeccion';
-import { calcularHorasSesion } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
+import { calcularHorasSesion, fechaHoraLocalTallerAIso } from '@/modulos/produccion/servicios/calculo-tiempos-servicio';
 import type { CorridaItem, LoteTablero } from '@/modulos/produccion/tipos/indice';
 import {
   ahoraHoraInputNegocio,
+  analizarFinSesionEnPlanta,
+  fechaLocalEnZona,
   horaEnZona,
-  resolverHoraFinSesion,
-  resolverHoraLocalEnSesion,
+  resolverHoraLocalEnFechaPlanta,
   textoDesgloseJornada,
+  valorDatetimeLocalPlanta,
+  valorFinPrellenadoSesion,
   ZONA_HORARIA_PLANTA,
   zonaHorariaDispositivo,
   zonasEquivalentes,
@@ -119,6 +122,17 @@ function detalleExcesoAutomatico(
   return 'Se olvidó cerrar la sesión';
 }
 
+/** Texto legible de una fecha y hora del taller, aunque todavía no sea válida. */
+function textoFechaHoraPlanta(fecha: string, hora: string): string {
+  try {
+    const instante = new Date(fechaHoraLocalTallerAIso(`${fecha}T${hora.slice(0, 5)}`));
+    if (!Number.isNaN(instante.getTime())) return etiquetaFechaHoraNegocio(instante.toISOString());
+  } catch {
+    // Formato incompleto: se muestra el valor tal cual.
+  }
+  return `${fecha} ${hora}`.trim();
+}
+
 /** Minutos netos (sin comida) que el servidor aceptará para repartir en el lote. */
 function minutosNetosSesion(inicio: Date, fin: Date): number {
   if (!Number.isFinite(inicio.getTime()) || !Number.isFinite(fin.getTime()) || fin < inicio) {
@@ -179,32 +193,9 @@ export function repartirMinutosLote(
 }
 
 /**
- * Hora sugerida del campo único. Si la jornada pausó el lote, usa el corte; si
- * ya se superó el estimado, usa inicio + estimado; mientras siga dentro del
- * estimado, usa la hora actual. Así el operador no infla el tiempo por olvido.
- */
-function horaFinLotePrellenada(
-  sesion: NonNullable<LoteTablero['sesion']>,
-  ahora: Date,
-  limiteHoras: number,
-  finJornada: Date | null,
-): string {
-  if (sesion.pendienteActualizacionAvance && finJornada
-    && !Number.isNaN(finJornada.getTime())) {
-    return ahoraHoraInputNegocio(finJornada);
-  }
-  const inicio = new Date(sesion.fechaInicio);
-  if (Number.isNaN(inicio.getTime())) return '';
-  const finEstimado = horaFinSugerida(inicio, limiteHoras);
-  const referencia = limiteHoras > 0 && finEstimado.getTime() <= ahora.getTime()
-    ? finEstimado
-    : ahora;
-  return ahoraHoraInputNegocio(referencia);
-}
-
-/**
- * Cierre del lote en un solo formulario: piezas, hora real de fin, primera
- * pieza y consumo por ítem; pausas del lote como historial de solo lectura.
+ * Cierre del lote en un solo formulario: piezas, fecha y hora reales de fin,
+ * primera pieza y consumo por ítem; pausas del lote como historial de solo
+ * lectura.
  */
 export function DialogoCierreLote({
   lote,
@@ -233,6 +224,10 @@ export function DialogoCierreLote({
   // conserva su corrección.
   const [horaFinLoteValor, setHoraFinLoteValor] = useState('');
   const [horaFinLoteTocada, setHoraFinLoteTocada] = useState(false);
+  // C32: la fecha del fin se captura aparte. Un lote que terminó antes de
+  // medianoche no debe cerrarse con la fecha de hoy.
+  const [fechaFinLoteValor, setFechaFinLoteValor] = useState('');
+  const [fechaFinLoteTocada, setFechaFinLoteTocada] = useState(false);
   // Operador en otra zona: captura su hora local y la convertimos a Tijuana.
   const [horaLocalValor, setHoraLocalValor] = useState('');
   const [avisoHora, setAvisoHora] = useState<DatosErrorCierre | null>(null);
@@ -255,6 +250,8 @@ export function DialogoCierreLote({
     setErrorMotivo(null);
     setHoraFinLoteValor('');
     setHoraFinLoteTocada(false);
+    setFechaFinLoteValor('');
+    setFechaFinLoteTocada(false);
     setHoraLocalValor('');
     setAvisoHora(null);
   } else if (!lote && loteIdVisto !== null) {
@@ -309,9 +306,11 @@ export function DialogoCierreLote({
   const minutosTranscurridos = inicioSesion && !Number.isNaN(inicioSesion.getTime())
     ? minutosNetosSesion(inicioSesion, techoTranscurrido)
     : 0;
-  const horaFinLoteSugerida = sesion
-    ? horaFinLotePrellenada(sesion, new Date(ahora), limiteHoras, finJornada)
+  const valorFinSugerido = sesion
+    ? valorFinPrellenadoSesion(sesion.fechaInicio, new Date(ahora), limiteHoras, finJornada)
     : '';
+  const fechaFinSugerida = valorFinSugerido.slice(0, 10);
+  const horaFinSugeridaValor = valorFinSugerido.slice(11, 16);
   const horaFinEstimada = sesion
     ? ahoraHoraInputNegocio(horaFinSugerida(sesion.fechaInicio, limiteHoras))
     : '';
@@ -319,8 +318,18 @@ export function DialogoCierreLote({
   const zonaDelOperador = zonaOperador ?? zonaHorariaDispositivo();
   const esZonaRemota = !zonasEquivalentes(zonaDelOperador, ZONA_HORARIA_PLANTA);
   const horaLocalActual = horaEnZona(new Date(ahora), zonaDelOperador);
-  const conversionHoraLocal = esZonaRemota && sesion && horaLocalValor
-    ? resolverHoraLocalEnSesion(horaLocalValor, sesion.fechaInicio, zonaDelOperador, new Date(ahora))
+  const fechaFinLoteEfectiva = fechaFinLoteTocada ? fechaFinLoteValor : fechaFinSugerida;
+  const horaFinLoteEfectiva = horaFinLoteTocada ? horaFinLoteValor : horaFinSugeridaValor;
+  const fechaInicioPlanta = sesion ? fechaLocalEnZona(new Date(sesion.fechaInicio), ZONA_HORARIA_PLANTA) : '';
+  const fechaHoyPlanta = fechaLocalEnZona(new Date(ahora), ZONA_HORARIA_PLANTA);
+  const conversionHoraLocal = esZonaRemota && sesion && horaLocalValor && fechaFinLoteEfectiva
+    ? resolverHoraLocalEnFechaPlanta(
+      horaLocalValor,
+      fechaFinLoteEfectiva,
+      sesion.fechaInicio,
+      zonaDelOperador,
+      new Date(ahora),
+    )
     : null;
   // Si el operador escribió una hora local que no cae en la sesión, no debe
   // cerrar con la hora de la planta que quedó prellenada: primero corrige.
@@ -340,9 +349,16 @@ export function DialogoCierreLote({
       horasSesion: horasSesionDesglose,
     }
     : null;
-  const horaFinLoteEfectiva = horaFinLoteTocada ? horaFinLoteValor : horaFinLoteSugerida;
-  const horaFinLoteResuelta = sesion && horaFinLoteEfectiva
-    ? resolverHoraFinSesion(horaFinLoteEfectiva, sesion.fechaInicio, new Date(ahora))
+  const analisisFinLote = sesion && fechaFinLoteEfectiva && horaFinLoteEfectiva
+    ? analizarFinSesionEnPlanta(
+      fechaFinLoteEfectiva,
+      horaFinLoteEfectiva,
+      sesion.fechaInicio,
+      new Date(ahora),
+    )
+    : null;
+  const horaFinLoteResuelta = analisisFinLote && analisisFinLote.ok
+    ? { valor: analisisFinLote.valor, instante: analisisFinLote.instante }
     : null;
   const minutosDeclarados = inicioSesion && horaFinLoteResuelta
     ? minutosNetosSesion(inicioSesion, horaFinLoteResuelta.instante)
@@ -381,6 +397,13 @@ export function DialogoCierreLote({
     setMensaje(null);
   }
 
+  /** C32: corrige el día del fin sin mover la hora ya capturada. */
+  function cambiarFechaFinLote(valor: string): void {
+    setFechaFinLoteValor(valor);
+    setFechaFinLoteTocada(true);
+    setMensaje(null);
+  }
+
   /**
    * El operador escribe su hora local y la guardamos convertida a Tijuana.
    * Si la conversión no cae dentro de la sesión, no pisa la hora de la planta:
@@ -390,13 +413,16 @@ export function DialogoCierreLote({
     setHoraLocalValor(valor);
     setMensaje(null);
     if (!sesion || !valor) return;
-    const conversion = resolverHoraLocalEnSesion(
+    const conversion = resolverHoraLocalEnFechaPlanta(
       valor,
+      fechaFinLoteEfectiva,
       sesion.fechaInicio,
       zonaDelOperador,
       new Date(),
     );
     if (!conversion) return;
+    setFechaFinLoteValor(conversion.valorPlanta.slice(0, 10));
+    setFechaFinLoteTocada(true);
     setHoraFinLoteValor(conversion.horaPlanta);
     setHoraFinLoteTocada(true);
   }
@@ -432,7 +458,10 @@ export function DialogoCierreLote({
     }
   }
 
-  async function finalizar(motivoExceso?: MotivoExceso, horaOverride?: string): Promise<void> {
+  async function finalizar(
+    motivoExceso?: MotivoExceso,
+    finOverride?: { fecha: string; hora: string },
+  ): Promise<void> {
     if (!sesion || !principal) return;
     setMensaje(null);
 
@@ -445,70 +474,154 @@ export function DialogoCierreLote({
     }
 
     // El reloj se lee en el clic: el último render puede tener hasta 30 s de
-    // antigüedad. Si el operador no tocó el campo, el prellenado se recalcula
+    // antigüedad. Si el operador no tocó los campos, el prellenado se recalcula
     // aquí para que el cierre use la hora actual y no una lectura vieja.
     const ahoraCierre = new Date();
-    const horaFinLoteCierre = horaOverride
-      ?? (horaFinLoteTocada
-        ? horaFinLoteValor
-        : horaFinLotePrellenada(sesion, ahoraCierre, limiteHoras, finJornada));
-    if (horaFinLoteCierre.trim() === '') {
+    const valorSugeridoCierre = valorFinPrellenadoSesion(
+      sesion.fechaInicio,
+      ahoraCierre,
+      limiteHoras,
+      finJornada,
+    );
+    const fechaFinLoteCierre = finOverride?.fecha
+      ?? (fechaFinLoteTocada ? fechaFinLoteValor : valorSugeridoCierre.slice(0, 10));
+    const horaFinLoteCierre = finOverride?.hora
+      ?? (horaFinLoteTocada ? horaFinLoteValor : valorSugeridoCierre.slice(11, 16));
+    if (!fechaFinLoteCierre || horaFinLoteCierre.trim() === '') {
       setMensaje({
         tipo: 'error',
-        texto: 'Indica la hora real de fin del lote.',
+        texto: 'Indica la hora real de fin del lote y su fecha.',
       });
       return;
     }
-    const horaFinLoteResueltaCierre = resolverHoraFinSesion(
+    const analisisCierre = analizarFinSesionEnPlanta(
+      fechaFinLoteCierre,
       horaFinLoteCierre,
       sesion.fechaInicio,
       ahoraCierre,
     );
-    if (!horaFinLoteResueltaCierre) {
+    if (!analisisCierre.ok) {
       // Si la hora no es válida en Tijuana pero sí en la zona del operador,
       // ofrecemos la conversión en el minimodal en lugar de un error seco.
-      const conversion = esZonaRemota
-        ? resolverHoraLocalEnSesion(
+      const conversion = esZonaRemota && analisisCierre.motivo !== 'anterior_inicio'
+        ? resolverHoraLocalEnFechaPlanta(
           horaFinLoteCierre,
+          fechaFinLoteCierre,
           sesion.fechaInicio,
           zonaDelOperador,
           ahoraCierre,
         )
         : null;
       if (conversion && conversion.horaPlanta !== horaFinLoteCierre) {
+        const fechaConversion = conversion.valorPlanta.slice(0, 10);
         setAvisoHora({
           titulo: 'La hora no coincide con la planta',
-          mensaje: `Detectamos que estás en ${zonaDelOperador}. Tu hora ingresada (${horaFinLoteCierre}) equivale a ${conversion.horaPlanta} en la planta (Tijuana).`,
+          mensaje: `Detectamos que estás en ${zonaDelOperador}. Tu hora ingresada (${horaFinLoteCierre}) equivale a ${conversion.horaPlanta} en la planta (Tijuana) del ${fechaConversion}.`,
           etiquetaCerrar: 'Corregir manualmente',
           acciones: [
             {
               etiqueta: `Usar ${conversion.horaPlanta}`,
               alElegir: () => {
+                setFechaFinLoteValor(fechaConversion);
+                setFechaFinLoteTocada(true);
                 setHoraFinLoteValor(conversion.horaPlanta);
                 setHoraFinLoteTocada(true);
                 setHoraLocalValor(horaFinLoteCierre);
-                void finalizar(undefined, conversion.horaPlanta);
+                void finalizar(undefined, {
+                  fecha: fechaConversion,
+                  hora: conversion.horaPlanta,
+                });
               },
             },
             {
               etiqueta: 'Usar la hora actual del taller',
               alElegir: () => {
-                const horaTaller = ahoraHoraInputNegocio(new Date());
-                setHoraFinLoteValor(horaTaller);
+                const valor = valorDatetimeLocalPlanta(new Date());
+                setFechaFinLoteValor(valor.slice(0, 10));
+                setFechaFinLoteTocada(true);
+                setHoraFinLoteValor(valor.slice(11, 16));
                 setHoraFinLoteTocada(true);
-                void finalizar(undefined, horaTaller);
+                void finalizar(undefined, {
+                  fecha: valor.slice(0, 10),
+                  hora: valor.slice(11, 16),
+                });
               },
             },
           ],
         });
         return;
       }
+      const inicioTexto = etiquetaFechaHoraNegocio(sesion.fechaInicio);
+      const finTexto = textoFechaHoraPlanta(fechaFinLoteCierre, horaFinLoteCierre);
+      if (analisisCierre.motivo === 'anterior_inicio') {
+        setAvisoHora({
+          titulo: 'La fecha de fin es anterior al inicio',
+          mensaje: `El fin declarado (${finTexto}) es anterior al inicio de la sesión (${inicioTexto}). No se puede cerrar una sesión antes de que empiece: corrige la fecha y la hora o pide a supervisión que revise el inicio registrado.`,
+          etiquetaCerrar: 'Corregir fecha y hora',
+          acciones: [
+            ...(sesionPausadaPorJornada && finJornada
+              ? [{
+                etiqueta: `Usar el corte (${etiquetaFechaHoraNegocio(finJornada.toISOString())})`,
+                alElegir: () => {
+                  const valor = valorDatetimeLocalPlanta(finJornada);
+                  setFechaFinLoteValor(valor.slice(0, 10));
+                  setFechaFinLoteTocada(true);
+                  setHoraFinLoteValor(valor.slice(11, 16));
+                  setHoraFinLoteTocada(true);
+                  void finalizar(undefined, {
+                    fecha: valor.slice(0, 10),
+                    hora: valor.slice(11, 16),
+                  });
+                },
+              }]
+              : []),
+            {
+              etiqueta: 'Usar la hora actual del taller',
+              alElegir: () => {
+                const valor = valorDatetimeLocalPlanta(new Date());
+                setFechaFinLoteValor(valor.slice(0, 10));
+                setFechaFinLoteTocada(true);
+                setHoraFinLoteValor(valor.slice(11, 16));
+                setHoraFinLoteTocada(true);
+                void finalizar(undefined, {
+                  fecha: valor.slice(0, 10),
+                  hora: valor.slice(11, 16),
+                });
+              },
+            },
+          ],
+        });
+        return;
+      }
+      if (analisisCierre.motivo === 'futuro') {
+        setAvisoHora({
+          titulo: 'La fecha de fin está en el futuro',
+          mensaje: `El fin declarado (${finTexto}) todavía no ocurre; la hora del taller es ${etiquetaFechaHoraNegocio(ahoraCierre.toISOString())}. Corrige la fecha y la hora.`,
+          etiquetaCerrar: 'Corregir fecha y hora',
+          acciones: [{
+            etiqueta: 'Usar la hora actual del taller',
+            alElegir: () => {
+              const valor = valorDatetimeLocalPlanta(new Date());
+              setFechaFinLoteValor(valor.slice(0, 10));
+              setFechaFinLoteTocada(true);
+              setHoraFinLoteValor(valor.slice(11, 16));
+              setHoraFinLoteTocada(true);
+              void finalizar(undefined, {
+                fecha: valor.slice(0, 10),
+                hora: valor.slice(11, 16),
+              });
+            },
+          }],
+        });
+        return;
+      }
       setMensaje({
         tipo: 'error',
-        texto: 'La hora real de fin del lote debe estar entre el inicio de la sesión y la hora actual del taller.',
+        texto: 'La fecha y la hora reales de fin del lote deben estar entre el inicio de la sesión y la hora actual del taller.',
       });
       return;
     }
+    const horaFinLoteResueltaCierre = analisisCierre;
 
     const pendiente = items.find((item) => (
       item.primeraPiezaPendiente && !primeraPiezaAprobada[item.partidaId]
@@ -630,7 +743,7 @@ export function DialogoCierreLote({
           detalleExceso: detalleExcesoAutomatico(
             opcionMotivo,
             detalleMotivo,
-            horaFinLoteCierre,
+            `${fechaFinLoteCierre} ${horaFinLoteCierre}`,
             corteTexto,
           ),
         }
@@ -755,22 +868,39 @@ export function DialogoCierreLote({
             className="grid gap-3 rounded-lg border border-borde p-3"
             data-testid="cierre-estimado-lote"
           >
-            <label className={CLASE_ETIQUETA}>
-              Hora real de fin del lote
-              <Input
-                id="hora-fin-lote"
-                type="time"
-                value={horaFinLoteEfectiva}
-                onChange={(evento) => cambiarHoraFinLote(evento.target.value)}
-                data-testid="hora-fin-lote"
-              />
-              <span className="text-xs font-normal text-texto-tenue">
-                Inicio {ahoraHoraInputNegocio(new Date(sesion.fechaInicio))}
-                {' → '}Estimado {horaFinEstimada}
-                {' → '}Ahora {horaActualTaller}. Corrige esta hora si la sesión terminó antes o
-                después del corte de jornada.
-              </span>
-            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={CLASE_ETIQUETA}>
+                Fecha real de fin (Tijuana)
+                <Input
+                  id="fecha-fin-lote"
+                  type="date"
+                  value={fechaFinLoteEfectiva}
+                  min={fechaInicioPlanta || undefined}
+                  max={fechaHoyPlanta || undefined}
+                  onChange={(evento) => cambiarFechaFinLote(evento.target.value)}
+                  data-testid="fecha-fin-lote"
+                />
+              </label>
+              <label className={CLASE_ETIQUETA}>
+                Hora real de fin del lote
+                <Input
+                  id="hora-fin-lote"
+                  type="time"
+                  value={horaFinLoteEfectiva}
+                  onChange={(evento) => cambiarHoraFinLote(evento.target.value)}
+                  data-testid="hora-fin-lote"
+                />
+              </label>
+            </div>
+            <span className="text-xs font-normal text-texto-tenue">
+              {horaFinLoteResuelta
+                ? `Fin declarado: ${etiquetaFechaHoraNegocio(horaFinLoteResuelta.instante.toISOString())}. `
+                : ''}
+              Inicio {etiquetaFechaHoraNegocio(sesion.fechaInicio)}
+              {' → '}Estimado {horaFinEstimada}
+              {' → '}Ahora {horaActualTaller}. Corrige la fecha y la hora si la sesión terminó
+              en un día anterior o después del corte de jornada.
+            </span>
             {esZonaRemota ? (
               <div
                 className="grid gap-2 rounded-md border border-borde bg-superficie-2/60 p-2"
@@ -791,10 +921,10 @@ export function DialogoCierreLote({
                   />
                   <span className="text-xs font-normal text-texto-tenue">
                     {horaLocalValor && conversionHoraLocal
-                      ? `En Tijuana serían las ${conversionHoraLocal.horaPlanta}.`
+                      ? `En Tijuana serían las ${conversionHoraLocal.horaPlanta} del ${conversionHoraLocal.valorPlanta.slice(0, 10)}.`
                       : horaLocalValor
-                        ? 'Esa hora no queda dentro de la sesión actual. Revisa la hora local.'
-                        : 'Se convierte a la hora de la planta al capturarla.'}
+                        ? 'Esa hora no queda dentro de la sesión ni de la fecha elegida. Revisa la hora local.'
+                        : 'Se convierte a la hora y fecha de la planta al capturarla.'}
                   </span>
                 </label>
               </div>
@@ -807,9 +937,9 @@ export function DialogoCierreLote({
             ) : null}
             {aprobacionDeclaradaRequerida ? (
               <p className="text-xs font-semibold text-advertencia-texto">
-                El tiempo declarado supera el doble del estimado. Al cerrar se enviará una
-                solicitud de aprobación y el lote seguirá abierto hasta que un supervisor la
-                apruebe.
+                El tiempo declarado supera el doble del estimado. Revisa que la fecha y la hora
+                de fin sean las reales. Al cerrar se enviará una solicitud de aprobación y el
+                lote seguirá abierto hasta que un supervisor la apruebe.
               </p>
             ) : null}
           </section>
