@@ -22,9 +22,7 @@ import {
   ahoraHoraInputNegocio,
   analizarFinSesionEnPlanta,
   fechaLocalEnZona,
-  horaEnZona,
   resolverHoraLocalEnFechaPlanta,
-  textoDesgloseJornada,
   valorDatetimeLocalPlanta,
   valorFinPrellenadoSesion,
   ZONA_HORARIA_PLANTA,
@@ -228,8 +226,6 @@ export function DialogoCierreLote({
   // medianoche no debe cerrarse con la fecha de hoy.
   const [fechaFinLoteValor, setFechaFinLoteValor] = useState('');
   const [fechaFinLoteTocada, setFechaFinLoteTocada] = useState(false);
-  // Operador en otra zona: captura su hora local y la convertimos a Tijuana.
-  const [horaLocalValor, setHoraLocalValor] = useState('');
   const [avisoHora, setAvisoHora] = useState<DatosErrorCierre | null>(null);
 
   // Al abrir otro lote se reinicia la captura. Patrón de React para derivar
@@ -252,7 +248,6 @@ export function DialogoCierreLote({
     setHoraFinLoteTocada(false);
     setFechaFinLoteValor('');
     setFechaFinLoteTocada(false);
-    setHoraLocalValor('');
     setAvisoHora(null);
   } else if (!lote && loteIdVisto !== null) {
     // Al cerrarse, olvida el lote para que reabrirlo vuelva a iniciar limpio.
@@ -317,38 +312,10 @@ export function DialogoCierreLote({
   const horaActualTaller = ahoraHoraInputNegocio(new Date(ahora));
   const zonaDelOperador = zonaOperador ?? zonaHorariaDispositivo();
   const esZonaRemota = !zonasEquivalentes(zonaDelOperador, ZONA_HORARIA_PLANTA);
-  const horaLocalActual = horaEnZona(new Date(ahora), zonaDelOperador);
   const fechaFinLoteEfectiva = fechaFinLoteTocada ? fechaFinLoteValor : fechaFinSugerida;
   const horaFinLoteEfectiva = horaFinLoteTocada ? horaFinLoteValor : horaFinSugeridaValor;
   const fechaInicioPlanta = sesion ? fechaLocalEnZona(new Date(sesion.fechaInicio), ZONA_HORARIA_PLANTA) : '';
   const fechaHoyPlanta = fechaLocalEnZona(new Date(ahora), ZONA_HORARIA_PLANTA);
-  const conversionHoraLocal = esZonaRemota && sesion && horaLocalValor && fechaFinLoteEfectiva
-    ? resolverHoraLocalEnFechaPlanta(
-      horaLocalValor,
-      fechaFinLoteEfectiva,
-      sesion.fechaInicio,
-      zonaDelOperador,
-      new Date(ahora),
-    )
-    : null;
-  // Si el operador escribió una hora local que no cae en la sesión, no debe
-  // cerrar con la hora de la planta que quedó prellenada: primero corrige.
-  const horaLocalInvalida = esZonaRemota
-    && horaLocalValor.trim() !== ''
-    && conversionHoraLocal === null;
-  const horasLoteCerradas = lote.horasLoteDia ?? 0;
-  const horasSesionDesglose = Math.round((
-    sesion?.estadoSesion === 'activa'
-      ? horasLoteCerradas + minutosTranscurridos / 60
-      : Math.max(horasLoteCerradas, sesion?.horasNetas ?? 0)
-  ) * 100) / 100;
-  const desgloseJornada = sesion && lote.jornadaHoras != null && lote.jornadaHoras > 0
-    ? {
-      jornadaHoras: lote.jornadaHoras,
-      horasPrevias: lote.horasPreviasDia ?? 0,
-      horasSesion: horasSesionDesglose,
-    }
-    : null;
   const analisisFinLote = sesion && fechaFinLoteEfectiva && horaFinLoteEfectiva
     ? analizarFinSesionEnPlanta(
       fechaFinLoteEfectiva,
@@ -404,29 +371,6 @@ export function DialogoCierreLote({
     setMensaje(null);
   }
 
-  /**
-   * El operador escribe su hora local y la guardamos convertida a Tijuana.
-   * Si la conversión no cae dentro de la sesión, no pisa la hora de la planta:
-   * el aviso de zona explica qué corregir.
-   */
-  function cambiarHoraLocal(valor: string): void {
-    setHoraLocalValor(valor);
-    setMensaje(null);
-    if (!sesion || !valor) return;
-    const conversion = resolverHoraLocalEnFechaPlanta(
-      valor,
-      fechaFinLoteEfectiva,
-      sesion.fechaInicio,
-      zonaDelOperador,
-      new Date(),
-    );
-    if (!conversion) return;
-    setFechaFinLoteValor(conversion.valorPlanta.slice(0, 10));
-    setFechaFinLoteTocada(true);
-    setHoraFinLoteValor(conversion.horaPlanta);
-    setHoraFinLoteTocada(true);
-  }
-
   async function registrarPrimeraPieza(item: CorridaItem): Promise<void> {
     if (!sesion || !lote) return;
     setProcesandoPrimera(item.partidaId);
@@ -464,14 +408,6 @@ export function DialogoCierreLote({
   ): Promise<void> {
     if (!sesion || !principal) return;
     setMensaje(null);
-
-    if (horaLocalInvalida) {
-      setMensaje({
-        tipo: 'error',
-        texto: 'La hora local que capturaste no queda dentro de la sesión. Corrige «Tu hora local de fin» o escribe la hora de la planta.',
-      });
-      return;
-    }
 
     // El reloj se lee en el clic: el último render puede tener hasta 30 s de
     // antigüedad. Si el operador no tocó los campos, el prellenado se recalcula
@@ -526,7 +462,6 @@ export function DialogoCierreLote({
                 setFechaFinLoteTocada(true);
                 setHoraFinLoteValor(conversion.horaPlanta);
                 setHoraFinLoteTocada(true);
-                setHoraLocalValor(horaFinLoteCierre);
                 void finalizar(undefined, {
                   fecha: fechaConversion,
                   hora: conversion.horaPlanta,
@@ -844,11 +779,6 @@ export function DialogoCierreLote({
               />
             ) : null}
           </div>
-          {desgloseJornada ? (
-            <p className="text-sm font-medium text-texto-primario" data-testid="desglose-jornada-cierre">
-              {textoDesgloseJornada(desgloseJornada)}
-            </p>
-          ) : null}
           <p className="text-xs text-texto-secundario">
             Todas las horas de este formulario son la hora del taller (Tijuana).
           </p>
@@ -901,34 +831,6 @@ export function DialogoCierreLote({
               {' → '}Ahora {horaActualTaller}. Corrige la fecha y la hora si la sesión terminó
               en un día anterior o después del corte de jornada.
             </span>
-            {esZonaRemota ? (
-              <div
-                className="grid gap-2 rounded-md border border-borde bg-superficie-2/60 p-2"
-                data-testid="hora-zona-remota"
-              >
-                <p className="text-xs text-texto-secundario">
-                  Tu hora local es <strong>{horaLocalActual}</strong> ({zonaDelOperador}).
-                  Ingresa la hora de fin en horario de Tijuana o captura tu hora local y la
-                  convertimos.
-                </p>
-                <label className={CLASE_ETIQUETA}>
-                  Tu hora local de fin
-                  <Input
-                    type="time"
-                    value={horaLocalValor}
-                    onChange={(evento) => cambiarHoraLocal(evento.target.value)}
-                    data-testid="hora-fin-lote-local"
-                  />
-                  <span className="text-xs font-normal text-texto-tenue">
-                    {horaLocalValor && conversionHoraLocal
-                      ? `En Tijuana serían las ${conversionHoraLocal.horaPlanta} del ${conversionHoraLocal.valorPlanta.slice(0, 10)}.`
-                      : horaLocalValor
-                        ? 'Esa hora no queda dentro de la sesión ni de la fecha elegida. Revisa la hora local.'
-                        : 'Se convierte a la hora y fecha de la planta al capturarla.'}
-                  </span>
-                </label>
-              </div>
-            ) : null}
             {motivoDeclaradoRequerido && !sesionPausadaPorJornada ? (
               <p className="text-xs text-texto-secundario">
                 El tiempo declarado supera el estimado en más de 1 h: al finalizar se pedirá

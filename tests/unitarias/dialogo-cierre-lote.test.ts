@@ -494,16 +494,13 @@ describe('DialogoCierreLote', () => {
     expect(mocks.cerrarSesion).not.toHaveBeenCalled();
   });
 
-  it('muestra el desglose de la jornada del día en la cabecera', () => {
+  it('no repite el desglose de jornada en el cierre del lote', () => {
     renderizar({ ...LOTE, jornadaHoras: 8, horasPreviasDia: 2.5 });
 
-    const texto = screen.getByTestId('desglose-jornada-cierre').textContent ?? '';
-    expect(texto).toContain('Jornada 8 h');
-    expect(texto).toContain('2 h 30 min previas en otros lotes');
-    expect(texto).toContain('de este lote');
+    expect(screen.queryByTestId('desglose-jornada-cierre')).toBeNull();
   });
 
-  it('convierte la hora local del operador a la hora de Tijuana', () => {
+  it('captura la hora de fin una sola vez aunque el operador esté en otra zona', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-12-04T16:00:00.000Z'));
     renderizar(
@@ -512,34 +509,9 @@ describe('DialogoCierreLote', () => {
       'America/Lima',
     );
 
-    expect(screen.getByTestId('hora-zona-remota').textContent).toContain('Tu hora local es 11:00');
-    fireEvent.change(screen.getByTestId('hora-fin-lote-local'), {
-      target: { value: '10:50' },
-    });
-
-    expect((screen.getByTestId('hora-fin-lote') as HTMLInputElement).value).toBe('07:50');
-    expect(screen.getByTestId('hora-zona-remota').textContent)
-      .toContain('En Tijuana serían las 07:50');
-  });
-
-  it('no cierra con la hora de la planta si la hora local capturada no es válida', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(new Date('2026-12-04T16:00:00.000Z'));
-    mocks.cerrarSesion.mockResolvedValue({ exito: true });
-    renderizar(
-      loteConInicio(new Date('2026-12-04T14:30:00.000Z')),
-      undefined,
-      'America/Lima',
-    );
-
-    // 03:00 en Lima equivale a 00:00 en Tijuana, antes del inicio (06:30).
-    fireEvent.change(screen.getByTestId('hora-fin-lote-local'), {
-      target: { value: '03:00' },
-    });
-    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
-
-    expect(screen.getByRole('alert').textContent).toContain('La hora local que capturaste');
-    expect(mocks.cerrarSesion).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('hora-fin-lote-local')).toBeNull();
+    expect(screen.queryByTestId('hora-zona-remota')).toBeNull();
+    expect(screen.getByTestId('hora-fin-lote')).toBeTruthy();
   });
 
   it('ofrece la conversión de zona cuando la hora no es válida en Tijuana', async () => {
