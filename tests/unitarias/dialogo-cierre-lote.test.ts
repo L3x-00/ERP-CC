@@ -136,6 +136,24 @@ function loteConInicio(fechaInicio: Date, extra: Partial<LoteTablero> = {}): Lot
   };
 }
 
+/** Lote real del 3 dic 23:10 (Tijuana) que la jornada pausó el 4 dic 04:40. */
+function lotePausadoPorJornada(): LoteTablero {
+  return {
+    ...LOTE,
+    estado: 'PAUSADA',
+    limiteHoras: 0.25,
+    sesion: {
+      ...LOTE.sesion!,
+      fechaInicio: '2026-12-04T07:10:32.000Z',
+      fechaFin: '2026-12-04T12:40:14.000Z',
+      estadoSesion: 'pausada',
+      motivoPausa: 'FIN_JORNADA',
+      pendienteActualizacionAvance: true,
+      horasNetas: 5.5,
+    },
+  };
+}
+
 describe('DialogoCierreLote', () => {
   it('reparte por piezas pendientes cuando falta el estimado', () => {
     const items = LOTE.items.map((item, indice) => ({
@@ -361,7 +379,8 @@ describe('DialogoCierreLote', () => {
     });
     fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
 
-    expect(screen.getByRole('alert').textContent).toContain('debe estar entre el inicio');
+    const aviso = screen.getByTestId('error-hora-zona');
+    expect(aviso.textContent).toContain('todavía no ocurre');
     expect(mocks.cerrarSesion).not.toHaveBeenCalled();
   });
 
@@ -547,5 +566,60 @@ describe('DialogoCierreLote', () => {
 
     await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
     expect(mocks.cerrarSesion.mock.calls[0]![0].horaFin).toBe('2026-12-04T07:50');
+  });
+
+  it('prellena la fecha del corte cuando el lote quedó pausado por jornada', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-05T18:00:00.000Z'));
+    renderizar(lotePausadoPorJornada());
+
+    expect((screen.getByTestId('fecha-fin-lote') as HTMLInputElement).value)
+      .toBe('2026-12-04');
+  });
+
+  it('cierra con la fecha real de un día anterior sin inflar el tiempo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-05T18:00:00.000Z'));
+    mocks.cerrarSesion.mockResolvedValue({ exito: true });
+    renderizar(lotePausadoPorJornada());
+
+    fireEvent.change(screen.getByTestId('fecha-fin-lote'), {
+      target: { value: '2026-12-03' },
+    });
+    fireEvent.change(screen.getByTestId('hora-fin-lote'), {
+      target: { value: '23:40' },
+    });
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
+
+    await waitFor(() => expect(mocks.cerrarSesion).toHaveBeenCalledTimes(1));
+    const payload = mocks.cerrarSesion.mock.calls[0]![0];
+    expect(payload.horaFin).toBe('2026-12-03T23:40');
+    expect(payload.motivoExceso).toBeUndefined();
+    const minutos = payload.itemsIntegrados.map(
+      (item: { minutos: number }) => item.minutos,
+    );
+    const total = minutos.reduce((suma: number, valor: number) => suma + valor, 0);
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThan(60);
+  });
+
+  it('explica cuando la fecha y hora de fin son anteriores al inicio', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-05T18:00:00.000Z'));
+    renderizar(lotePausadoPorJornada());
+
+    fireEvent.change(screen.getByTestId('fecha-fin-lote'), {
+      target: { value: '2026-12-03' },
+    });
+    fireEvent.change(screen.getByTestId('hora-fin-lote'), {
+      target: { value: '22:50' },
+    });
+    fireEvent.click(screen.getByTestId('confirmar-cierre-lote'));
+
+    const aviso = screen.getByTestId('error-hora-zona');
+    expect(aviso.textContent).toContain('anterior al inicio');
+    expect(aviso.textContent).toContain('22:50');
+    expect(aviso.textContent).toContain('23:10');
+    expect(mocks.cerrarSesion).not.toHaveBeenCalled();
   });
 });

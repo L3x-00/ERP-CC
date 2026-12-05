@@ -28,19 +28,22 @@ import {
   HORAS_JORNADA_PREDETERMINADA,
   ahoraHoraInputNegocio,
   ameritaCorreccionHoraReal,
+  analizarFinSesionEnPlanta,
   esCorreccionHoraReal,
   excedeUmbralCierreEstimado,
   ayudaLimitePiezas,
   etiquetaEstadoOrden,
   etiquetaEstadoPlaneacion,
+  fechaLocalEnZona,
   horaFinSugerida,
   horasNetasEntre,
   horasTranscurridasSesion,
   maximoPiezasProceso,
   requiereAprobacionExcesoEstimado,
-  resolverHoraFinSesion,
   textoDesgloseJornada,
   validarCantidadPiezas,
+  valorDatetimeLocalPlanta,
+  ZONA_HORARIA_PLANTA,
 } from '@/modulos/produccion/utilidades/indice';
 import {
   fechaInicioSugerida,
@@ -326,6 +329,9 @@ export function DetalleProcesoOperador({
   const [horaFinVisible, setHoraFinVisible] = useState(false);
   const [horaFinValor, setHoraFinValor] = useState('');
   const [horaFinTocada, setHoraFinTocada] = useState(false);
+  // C32: la fecha del fin se captura aparte para cerrar sesiones que
+  // terminaron en un día anterior sin inflar el tiempo hasta hoy.
+  const [fechaFinValor, setFechaFinValor] = useState('');
   // `horaFinEditada` distingue «abrió el campo» de «cambió la hora». Abrir y
   // dejar la hora actual es un cierre normal, no un olvido de cierre.
   const [horaFinEditada, setHoraFinEditada] = useState(false);
@@ -595,8 +601,17 @@ export function DetalleProcesoOperador({
     ))
     : '';
   const horaFinEfectiva = horaFinTocada ? horaFinValor : ahoraHoraInputNegocio(ahoraAviso);
-  const horaFinResuelta = proceso.sesionActiva && horaFinEfectiva
-    ? resolverHoraFinSesion(horaFinEfectiva, proceso.sesionActiva.fechaInicio, ahoraAviso)
+  const fechaFinEfectiva = fechaFinValor || valorDatetimeLocalPlanta(ahoraAviso).slice(0, 10);
+  const analisisFin = proceso.sesionActiva && horaFinEfectiva && fechaFinEfectiva
+    ? analizarFinSesionEnPlanta(
+      fechaFinEfectiva,
+      horaFinEfectiva,
+      proceso.sesionActiva.fechaInicio,
+      ahoraAviso,
+    )
+    : null;
+  const horaFinResuelta = analisisFin && analisisFin.ok
+    ? { valor: analisisFin.valor, instante: analisisFin.instante }
     : null;
   const campoHoraFinVisible = excedeEstimado || horaFinVisible;
   // El enlace de corrección solo se ofrece cuando el cierre ya lleva al menos
@@ -1035,6 +1050,7 @@ export function DetalleProcesoOperador({
     setHoraFinValor(horaActualTaller());
     setHoraFinTocada(true);
     setHoraFinEditada(false);
+    setFechaFinValor(valorDatetimeLocalPlanta(new Date()).slice(0, 10));
     setHoraFinVisible(true);
     setErrorCierreEstimado(null);
   }
@@ -1048,6 +1064,7 @@ export function DetalleProcesoOperador({
     setHoraFinValor('');
     setHoraFinTocada(false);
     setHoraFinEditada(false);
+    setFechaFinValor('');
     setHoraFinVisible(true);
     setErrorCierreEstimado(null);
   }
@@ -1075,11 +1092,20 @@ export function DetalleProcesoOperador({
     // otra vez en el clic; el render puede tener hasta 30 s de antigüedad.
     const ahoraCierre = new Date();
     const inicioSesionCierre = proceso.sesionActiva.fechaInicio;
-    const horaResueltaCierre = estadoDestino === 'finalizada'
+    const fechaFinCierre = fechaFinValor
+      || valorDatetimeLocalPlanta(ahoraCierre).slice(0, 10);
+    const analisisCierre = estadoDestino === 'finalizada'
       && campoHoraFinVisible
       && horaFinEditada
-      && horaFinValor
-      ? resolverHoraFinSesion(horaFinValor, inicioSesionCierre, ahoraCierre)
+      ? analizarFinSesionEnPlanta(
+        fechaFinCierre,
+        horaFinEfectiva,
+        inicioSesionCierre,
+        ahoraCierre,
+      )
+      : null;
+    const horaResueltaCierre = analisisCierre && analisisCierre.ok
+      ? { valor: analisisCierre.valor, instante: analisisCierre.instante }
       : null;
     // Sin edición manual no se manda hora: el servidor sella su now() al
     // recibir el cierre. Abrir el campo y dejar la hora actual es un cierre
@@ -1100,15 +1126,21 @@ export function DetalleProcesoOperador({
 
     if (estadoDestino === 'finalizada' && campoHoraFinVisible
       && horaFinEditada && !horaResueltaCierre) {
-      const mensajeHora = 'La hora real debe estar entre el inicio de la sesión y ahora.';
+      const finTexto = `${fechaFinCierre} ${horaFinEfectiva}`;
+      const mensajeHora = analisisCierre && !analisisCierre.ok
+        && analisisCierre.motivo === 'anterior_inicio'
+        ? `El fin declarado (${finTexto}) es anterior al inicio de la sesión. La fecha y hora reales deben estar entre el inicio de la sesión y la hora actual del taller.`
+        : analisisCierre && !analisisCierre.ok && analisisCierre.motivo === 'futuro'
+          ? `El fin declarado (${finTexto}) está en el futuro. La fecha y hora reales deben estar entre el inicio de la sesión y la hora actual del taller.`
+          : 'La fecha y hora reales deben estar entre el inicio de la sesión y la hora actual del taller.';
       setErrorCierreEstimado(mensajeHora);
       fallarCierre({
         exito: false,
-        titulo: 'Revisa la hora real de conclusión',
+        titulo: 'Revisa la fecha y la hora reales de conclusión',
         error: mensajeHora,
         etiquetaCerrar: 'Volver a revisar',
         accion: {
-          etiqueta: 'Corregir hora',
+          etiqueta: 'Corregir fecha y hora',
           alElegir: () => {
             window.requestAnimationFrame(() => {
               document.getElementById('hora-fin-cierre')?.focus();
@@ -2471,6 +2503,27 @@ export function DetalleProcesoOperador({
                       </p>
                       {campoHoraFinVisible ? (
                         <div className="grid gap-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className={CLASE_ETIQUETA}>
+                            Fecha real de conclusión (hora del taller)
+                            <Input
+                              id="fecha-fin-cierre"
+                              type="date"
+                              value={fechaFinEfectiva}
+                              min={fechaLocalEnZona(
+                                new Date(proceso.sesionActiva.fechaInicio),
+                                ZONA_HORARIA_PLANTA,
+                              )}
+                              max={valorDatetimeLocalPlanta(new Date()).slice(0, 10)}
+                              required
+                              onChange={(evento) => {
+                                setFechaFinValor(evento.target.value);
+                                setHoraFinEditada(true);
+                                setErrorCierreEstimado(null);
+                              }}
+                              data-testid="fecha-fin-cierre"
+                            />
+                          </label>
                           <label className={CLASE_ETIQUETA}>
                             Hora real de conclusión (hora del taller)
                             <Input
@@ -2486,13 +2539,14 @@ export function DetalleProcesoOperador({
                               }}
                               data-testid="hora-fin-cierre"
                             />
-                            <span className="text-xs font-normal text-texto-tenue">
-                              Inicio {ahoraHoraInputNegocio(new Date(proceso.sesionActiva.fechaInicio))}
-                              {' → '}Estimado {horaFinSugeridaTexto}
-                              {' → '}Ahora {horaActualTaller()}. La fecha se toma del día de
-                              negocio y la hora se interpreta en Tijuana.
-                            </span>
                           </label>
+                        </div>
+                        <span className="text-xs font-normal text-texto-tenue">
+                          Inicio {ahoraHoraInputNegocio(new Date(proceso.sesionActiva.fechaInicio))}
+                          {' → '}Estimado {horaFinSugeridaTexto}
+                          {' → '}Ahora {horaActualTaller()}. Si la operación terminó en un día
+                          anterior, corrige también la fecha.
+                        </span>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-xs text-texto-secundario">
                               {horaFinTocada

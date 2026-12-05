@@ -53,12 +53,21 @@ export {
   ahoraLocalDatetimeInput,
   ahoraHoraInput,
   ahoraHoraInputNegocio,
+  analizarFinSesionEnPlanta,
   fechaHoraNegocioDesdeHora,
+  fechaLocalEnZona,
+  horaEnZona,
   horaFinEsFutura,
   horasTranscurridasSesion,
   resolverHoraFinSesion,
+  resolverHoraLocalEnFechaPlanta,
   sesionCercaDeJornada,
   textoDesgloseJornada,
+  valorDatetimeLocalPlanta,
+  valorFinPrellenadoSesion,
+  zonaHorariaDispositivo,
+  zonasEquivalentes,
+  ZONA_HORARIA_PLANTA,
 } from '@/modulos/produccion/utilidades/horas-extra';
 
 export type { DesgloseJornada } from '@/modulos/produccion/utilidades/horas-extra';

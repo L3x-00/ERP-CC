@@ -107,6 +107,75 @@ export function resolverHoraFinSesion(
   return null;
 }
 
+/** Motivos por los que una fecha y hora de fin no sirven para la sesión. */
+export type MotivoFinSesionInvalido = 'formato' | 'anterior_inicio' | 'futuro';
+
+export type AnalisisFinSesion =
+  | { ok: true; valor: string; instante: Date }
+  | { ok: false; motivo: MotivoFinSesionInvalido };
+
+/**
+ * C32: resuelve la fecha y la hora del taller que el operador declaró como fin.
+ * A diferencia de `resolverHoraFinSesion`, respeta el día elegido: una sesión
+ * que terminó el día anterior se cierra con su fecha real y no infla el tiempo
+ * hasta hoy. Valida el mismo rango que `registrar_hora_fin_sesion`.
+ */
+export function analizarFinSesionEnPlanta(
+  fecha: string,
+  hora: string,
+  fechaInicioSesion: string,
+  ahora: Date = new Date(),
+): AnalisisFinSesion {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(fecha) || !/^\d{2}:\d{2}$/u.test(hora)) {
+    return { ok: false, motivo: 'formato' };
+  }
+  const inicio = new Date(fechaInicioSesion);
+  if (Number.isNaN(inicio.getTime())) return { ok: false, motivo: 'formato' };
+  const valor = `${fecha}T${hora.slice(0, 5)}`;
+  let instante: Date;
+  try {
+    instante = new Date(fechaHoraLocalTallerAIso(valor));
+  } catch {
+    return { ok: false, motivo: 'formato' };
+  }
+  if (Number.isNaN(instante.getTime())) return { ok: false, motivo: 'formato' };
+  if (instante.getTime() < inicio.getTime()) return { ok: false, motivo: 'anterior_inicio' };
+  if (instante.getTime() > ahora.getTime() + 120_000) return { ok: false, motivo: 'futuro' };
+  return { ok: true, valor, instante };
+}
+
+/** Valor `AAAA-MM-DDTHH:mm` del taller para un instante concreto. */
+export function valorDatetimeLocalPlanta(fecha: Date): string {
+  if (Number.isNaN(fecha.getTime())) return '';
+  return `${fechaLocalEnZona(fecha, ZONA_HORARIA_PLANTA)}T${horaEnZona(fecha, ZONA_HORARIA_PLANTA)}`;
+}
+
+/**
+ * Fin que se precarga en el cierre: el corte de jornada si la sesión está
+ * pausada, el inicio más el estimado si ese momento ya pasó, o el reloj actual.
+ * Devuelve fecha y hora juntas para no perder el día cuando la sesión cruzó la
+ * medianoche o quedó abierta de un día anterior.
+ */
+export function valorFinPrellenadoSesion(
+  fechaInicioSesion: string,
+  ahora: Date,
+  limiteHoras: number,
+  finJornada: Date | null,
+): string {
+  const inicio = new Date(fechaInicioSesion);
+  if (finJornada && !Number.isNaN(finJornada.getTime())
+    && (Number.isNaN(inicio.getTime()) || finJornada.getTime() >= inicio.getTime())) {
+    return valorDatetimeLocalPlanta(finJornada);
+  }
+  if (Number.isNaN(inicio.getTime())) return '';
+  const horas = Number.isFinite(limiteHoras) ? Math.max(limiteHoras, 0) : 0;
+  const finEstimado = new Date(inicio.getTime() + horas * 3_600_000);
+  const referencia = horas > 0 && finEstimado.getTime() <= ahora.getTime()
+    ? finEstimado
+    : ahora;
+  return valorDatetimeLocalPlanta(referencia);
+}
+
 /**
  * `true` cuando la sesión ya alcanzó la jornada y probablemente el cierre pida
  * autorización. No garantiza el bloqueo: las pausas reducen las horas netas.
@@ -283,6 +352,42 @@ export function resolverHoraLocalEnSesion(
   for (const fecha of [fechaBase, sumarDiasFecha(fechaBase, 1)]) {
     const conversion = convertirHoraLocalAHoraPlanta(hora, fecha, zonaOrigen);
     if (!conversion) continue;
+    const instante = conversion.instante.getTime();
+    if (instante >= inicio.getTime() && instante <= limite) return conversion;
+  }
+  return null;
+}
+
+/**
+ * C32: convierte la hora local del operador usando el día de la planta que él
+ * eligió. La fecha local equivalente puede ser el día anterior o el siguiente
+ * (por ejemplo, 22:50 del 3 en Tijuana son las 01:50 del 4 en Lima), así que se
+ * prueban los días vecinos y se acepta solo la conversión que cae en la fecha
+ * de la planta y dentro de la sesión.
+ */
+export function resolverHoraLocalEnFechaPlanta(
+  hora: string,
+  fechaPlanta: string,
+  fechaInicioSesion: string,
+  zonaOrigen: string,
+  ahora: Date = new Date(),
+): { horaPlanta: string; valorPlanta: string; instante: Date } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(fechaPlanta)) return null;
+  const inicio = new Date(fechaInicioSesion);
+  if (Number.isNaN(inicio.getTime())) return null;
+  const fechaInicioLocal = fechaLocalEnZona(inicio, zonaOrigen);
+  const candidatas = new Set([
+    fechaPlanta,
+    sumarDiasFecha(fechaPlanta, -1),
+    sumarDiasFecha(fechaPlanta, 1),
+    fechaInicioLocal,
+    sumarDiasFecha(fechaInicioLocal, 1),
+  ]);
+  const limite = ahora.getTime() + 120_000;
+  for (const fecha of candidatas) {
+    const conversion = convertirHoraLocalAHoraPlanta(hora, fecha, zonaOrigen);
+    if (!conversion) continue;
+    if (fechaLocalEnZona(conversion.instante, ZONA_HORARIA_PLANTA) !== fechaPlanta) continue;
     const instante = conversion.instante.getTime();
     if (instante >= inicio.getTime() && instante <= limite) return conversion;
   }
