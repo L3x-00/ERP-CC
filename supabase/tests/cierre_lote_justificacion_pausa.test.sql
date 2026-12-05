@@ -54,7 +54,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-0000000c2908', '00000000-0000-4000-8000-0000000c2904',
   '00000000-0000-4000-8000-0000000c2906', '00000000-0000-4000-8000-0000000c2907',
-  current_date, 'matutino', 8, 1, 'en_proceso',
+  date '2026-08-05', 'matutino', 8, 1, 'en_proceso',
   (SELECT id FROM public.metas_proceso_partida
    WHERE partida_id = '00000000-0000-4000-8000-0000000c2906' AND secuencia = 1)
 );
@@ -72,10 +72,9 @@ INSERT INTO public.sesiones_trabajo (
   '00000000-0000-4000-8000-0000000c2910', '00000000-0000-4000-8000-0000000c2904',
   '00000000-0000-4000-8000-0000000c2906', '00000000-0000-4000-8000-0000000c2908',
   '00000000-0000-4000-8000-0000000c2901', '00000000-0000-4000-8000-0000000c2909',
-  -- Día completo anterior: el corte de jornada y el exceso declarado no
-  -- dependen de la hora en que corra la prueba ni del descuento de comida.
-  (((now() AT TIME ZONE 'America/Tijuana')::date - 1) + time '00:00')
-    AT TIME ZONE 'America/Tijuana'
+  -- Miércoles fijo: la jornada L-V es de 8 h. Con `current_date` la prueba
+  -- fallaba los sábados (jornada de 4 h) y el exceso esperado dejaba de ser 1 h.
+  TIMESTAMP '2026-08-05 00:00:00' AT TIME ZONE 'America/Tijuana'
 );
 
 -- La sesión se pausa sola al cumplir la jornada de 8 h.
