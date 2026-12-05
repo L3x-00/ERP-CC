@@ -549,6 +549,26 @@ describe('DialogoCierreLote', () => {
       .toBe('2026-12-04');
   });
 
+  it('no muestra el aviso de aprobación si no se editó la fecha ni la hora', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-05T18:00:00.000Z'));
+    renderizar(lotePausadoPorJornada());
+
+    expect(screen.queryByTestId('aviso-aprobacion-exceso')).toBeNull();
+  });
+
+  it('muestra el aviso de aprobación al editar el fin del lote', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-05T18:00:00.000Z'));
+    renderizar(lotePausadoPorJornada());
+
+    fireEvent.change(screen.getByTestId('hora-fin-lote'), {
+      target: { value: '12:30' },
+    });
+
+    expect(screen.getByTestId('aviso-aprobacion-exceso')).toBeTruthy();
+  });
+
   it('cierra con la fecha real de un día anterior sin inflar el tiempo', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-12-05T18:00:00.000Z'));

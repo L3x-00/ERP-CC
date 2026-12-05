@@ -837,8 +837,12 @@ export function DialogoCierreLote({
                 el motivo del exceso.
               </p>
             ) : null}
-            {aprobacionDeclaradaRequerida ? (
-              <p className="text-xs font-semibold text-advertencia-texto">
+            {aprobacionDeclaradaRequerida
+              && (fechaFinLoteTocada || horaFinLoteTocada) ? (
+              <p
+                className="text-xs font-semibold text-advertencia-texto"
+                data-testid="aviso-aprobacion-exceso"
+              >
                 El tiempo declarado supera el doble del estimado. Revisa que la fecha y la hora
                 de fin sean las reales. Al cerrar se enviará una solicitud de aprobación y el
                 lote seguirá abierto hasta que un supervisor la apruebe.
