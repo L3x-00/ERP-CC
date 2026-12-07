@@ -60,7 +60,7 @@ export const MENSAJES_ERROR_PRODUCCION: Readonly<Record<string, DescripcionError
   horas_extra_sin_autorizacion: { mensaje: 'El tiempo de esta sesión más lo ya trabajado hoy supera la jornada. Si terminaste antes, corrige la hora de conclusión; si trabajaste de más, justifica el exceso o pide autorización.', campo: 'hora-fin-cierre', accion: 'Corregir hora o justificar' },
   hora_fin_requerida: { mensaje: 'El tiempo de la sesión supera el estimado en más de 1 h. Indica la hora real de conclusión para no cargar tiempo de más.', campo: 'hora-fin-cierre', accion: 'Indicar hora real' },
   motivo_exceso_requerido: { mensaje: 'El tiempo declarado supera el estimado de la operación. Indica el motivo de la demora antes de cerrar.', campo: 'motivo-exceso-cierre', accion: 'Indicar motivo' },
-  aprobacion_supervisor_requerida: { mensaje: 'Este cierre supera el doble del tiempo estimado. La solicitud de aprobación quedó enviada; la sesión sigue abierta hasta que un supervisor la apruebe.', accion: 'Esperar aprobación' },
+  aprobacion_supervisor_requerida: { mensaje: 'Este cierre supera el umbral de aprobación (más del doble del tiempo estimado y más de una hora de exceso). La solicitud de aprobación quedó enviada; la sesión sigue abierta hasta que un supervisor la apruebe.', accion: 'Esperar aprobación' },
   minutos_setup_exceden_sesion: { mensaje: 'Los minutos de preparación superan el tiempo de la sesión. Baja los minutos de setup.', accion: 'Corregir preparación' },
   preparacion_invalida: { mensaje: 'La preparación de esta operación ya no es válida. Actualiza la ficha y vuelve a intentarlo.', accion: 'Actualizar ficha' },
   // Sesión y orden

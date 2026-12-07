@@ -29,6 +29,9 @@ export type PreparacionEntrega = {
     clienteId: string;
     clienteRazonSocial: string | null;
     condicionesPago: string | null;
+    /** Crédito del cliente: la entrega total activa su cuenta por cobrar. */
+    creditoHabilitado: boolean | null;
+    diasCredito: number | null;
   };
   pendientes: PendienteEntregaItem[];
   /** Filas por partida (para capturar cantidades exactas que exige la RPC). */
@@ -67,7 +70,7 @@ export async function prepararEntregaAccion(
 
   const { data: orden, error } = await servidor
     .from('ordenes_produccion')
-    .select('id, folio, folio_sii, estado_sii, cliente_id, clientes(razon_social, condiciones_pago)')
+    .select('id, folio, folio_sii, estado_sii, cliente_id')
     .eq('id', analisis.data.ordenId)
     .maybeSingle();
   if (error) {
@@ -77,7 +80,16 @@ export async function prepararEntregaAccion(
     return { exito: false, error: 'La orden no existe' };
   }
 
-  const cliente = orden.clientes as { razon_social: string; condiciones_pago: string | null } | null;
+  // El aviso de crédito lo necesita también `contador`, que puede generar
+  // entregas pero no ver el catálogo de clientes bajo RLS. Se lee solo la ficha
+  // del cliente de esta orden y solo los campos de pago, después del gate de
+  // permisos de arriba: no se expone el catálogo ni datos de otros clientes.
+  const { crearClienteSupabaseAdmin } = await import('@/nucleo/supabase/admin');
+  const { data: cliente } = await crearClienteSupabaseAdmin()
+    .from('clientes')
+    .select('razon_social, condiciones_pago, credito_habilitado, dias_credito')
+    .eq('id', orden.cliente_id)
+    .maybeSingle();
 
   const [pendientes, partidas, entregas, contactos] = await Promise.all([
     obtenerPendientesDeOrden(servidor, analisis.data.ordenId),
@@ -103,6 +115,10 @@ export async function prepararEntregaAccion(
         clienteId: orden.cliente_id,
         clienteRazonSocial: cliente?.razon_social ?? null,
         condicionesPago: cliente?.condiciones_pago ?? null,
+        creditoHabilitado: cliente?.credito_habilitado ?? null,
+        diasCredito: cliente?.dias_credito === null || cliente?.dias_credito === undefined
+          ? null
+          : Number(cliente.dias_credito),
       },
       pendientes,
       partidas,

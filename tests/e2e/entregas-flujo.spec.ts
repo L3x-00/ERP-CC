@@ -431,6 +431,37 @@ test.describe('Entregas SII-B7 ola 2: folio NE, parciales, evidencia y firma', (
     }
   });
 
+  test('cliente a crédito sin días: avisa y bloquea la entrega que completa la orden', async ({ page }) => {
+    const contexto = await prepararContexto();
+    try {
+      // La orden nace de contado; se marca el cliente como crédito sin días,
+      // que es el estado que el trigger de archivo rechaza al entregar todo.
+      const { error } = await contexto.admin.from('clientes').update({
+        condiciones_pago: 'credito',
+        credito_habilitado: false,
+        dias_credito: null,
+      }).eq('id', contexto.clienteId);
+      expect(error).toBeNull();
+
+      await iniciarSesion(page, contexto.correo, contexto.contrasena);
+      await page.goto('/entregas');
+      const filaPendiente = page.getByTestId(`fila-pendiente-${contexto.ordenFolioSii}`);
+      await expect(filaPendiente).toBeVisible();
+      await filaPendiente.getByTestId(`preparar-entrega-${contexto.ordenFolioSii}`).click();
+
+      const aviso = page.getByTestId('entrega-aviso-credito');
+      await expect(aviso).toBeVisible();
+      await expect(aviso).toContainText('Ir a Clientes');
+
+      // Capturar las 2 piezas completaría la orden: el botón queda bloqueado.
+      await page.getByTestId('entrega-cantidad-0').fill('2');
+      await expect(page.getByTestId('confirmar-registrar-entrega')).toBeDisabled();
+      await expect(aviso).toContainText('no se puede registrar');
+    } finally {
+      await limpiarContexto(contexto);
+    }
+  });
+
   test('anula una nota parcial con motivo y bloquea la anulación tras la cobranza', async ({ page }) => {
     const contexto = await prepararContexto();
     const { admin } = contexto;

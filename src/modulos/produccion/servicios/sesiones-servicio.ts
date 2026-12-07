@@ -923,10 +923,12 @@ export function mensajeErrorSesion(
       return 'El tiempo declarado supera el estimado de la operación. Indica el motivo de la demora '
         + '(por ejemplo, olvidaste cerrar la sesión).';
     case 'aprobacion_supervisor_requerida':
-      return 'Este cierre supera el doble del tiempo estimado. Se requiere aprobación de supervisor. '
+      return 'Este cierre supera el umbral de aprobación (más del doble del tiempo estimado y '
+        + 'más de una hora de exceso). Se requiere aprobación de supervisor. '
         + 'La solicitud quedó enviada; la sesión sigue abierta hasta que se apruebe.';
     case 'aprobacion_supervisor_no_requerida':
-      return 'El tiempo declarado no supera el doble del estimado, así que no requiere aprobación de supervisor.';
+      return 'El tiempo declarado ya no supera el umbral de aprobación, así que no requiere '
+        + 'supervisor. Rechaza la solicitud pendiente; el cierre puede completarse sin ella.';
     case 'sin_permiso_exceso_estimado':
       return 'No tienes permiso para autorizar este exceso de tiempo.';
     case 'solicitud_exceso_invalida':

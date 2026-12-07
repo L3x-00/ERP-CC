@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
 import { expect, test, type Page } from './utilidades/prueba';
 import type { Database } from '@/compartido/tipos/supabase';
+import { horasNetasEntre } from '@/modulos/produccion/utilidades/cierre-estimado';
 import { diaDeJornada } from './utilidades/dias';
 
 function cargarEntornoLocal(): void {
@@ -254,7 +255,7 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
     if (contexto) await limpiarContexto(contexto);
   });
 
-  test('ordena en curso, pausa por jornada, declara avance, reanuda y cierra con hora real', async ({ page }) => {
+  test('ordena en curso, pausa por jornada, declara avance, reanuda y cierra con el motivo del exceso', async ({ page }) => {
     const caso = contexto!;
     await entrarComoOperador(page, caso.pinOperador);
 
@@ -319,15 +320,42 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
     expect(pausa?.pendiente_actualizacion_avance).toBe(false);
     expect(Number(pausa?.horas_netas)).toBeLessThan(9);
 
-    // Reanudar y cerrar indicando la hora real de conclusión.
+    // Reanudar y cerrar: el cierre supera el estimado de 2 h pero no el margen
+    // de 1 h, así que debe pedir el motivo en un modal sin solicitar supervisor.
     await page.getByTestId('reanudar-detalle').click();
     await expect(page.getByTestId('columna-en_proceso')).toContainText('C20-');
 
-    await page.getByTestId('alternar-cierre-sesion').click();
-    await page.getByTestId('piezas-cierre').fill('2');
-    // Desde C26 la hora real de fin la registra el servidor al cerrar: el
-    // operador ya no captura una hora que no puede conocer.
-    await page.getByTestId('cerrar-sesion-detalle').click();
+    // 2.5 h netas desde el reinicio. Si la comida del taller (12:00-13:00)
+    // quedara dentro del rango, el neto bajaría a 1.5 h y no habría exceso:
+    // en ese caso se amplía una hora el inicio.
+    let inicioAjustado = new Date(Date.now() - 2.5 * 3_600_000);
+    if (horasNetasEntre(inicioAjustado, new Date()) <= 2.01) {
+      inicioAjustado = new Date(Date.now() - 3.5 * 3_600_000);
+    }
+    const { error: errorInicioAjustado } = await caso.admin.from('sesiones_trabajo')
+      .update({ fecha_inicio: inicioAjustado.toISOString() })
+      .eq('partida_id', caso.partidaId)
+      .eq('estado_sesion', 'activa');
+    if (errorInicioAjustado) {
+      throw new Error(`No se pudo ajustar el inicio del cierre: ${errorInicioAjustado.message}`);
+    }
+    await page.reload();
+    await expect(page.getByTestId('columna-en_proceso')).toContainText('C20-');
+    const tarjetaEnProceso = page.locator(`[data-testid^="proceso-${caso.partidaId}:"]`).first();
+    await expect(tarjetaEnProceso).toBeVisible();
+    await tarjetaEnProceso.getByTestId(/^abrir-detalle-/u).click();
+    const detalleCierre = page.getByTestId('detalle-proceso');
+    await expect(detalleCierre).toBeVisible();
+
+    await detalleCierre.getByTestId('alternar-cierre-sesion').click();
+    await detalleCierre.getByTestId('piezas-cierre').fill('2');
+    // Sin captura manual de hora, el servidor sella su now() al cerrar.
+    await detalleCierre.getByTestId('cerrar-sesion-detalle').click();
+
+    const dialogoMotivo = page.getByTestId('dialogo-motivo-exceso');
+    await expect(dialogoMotivo).toBeVisible();
+    await expect(dialogoMotivo).toContainText('supera el tiempo estimado');
+    await page.getByTestId('confirmar-motivo-exceso').click();
     // El refresh del tablero puede descartar el diálogo de resumen; se espera
     // el estado persistido y luego se verifican los datos.
     await expect.poll(async () => {
@@ -338,15 +366,18 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
       return (data ?? []).some((sesion) => Number(sesion.piezas_producidas) === 2);
     }).toBe(true);
     const { data: sesionesFinales } = await caso.admin.from('sesiones_trabajo')
-      .select('estado_sesion, piezas_producidas, fecha_fin, fecha_fin_declarada')
+      .select('estado_sesion, piezas_producidas, fecha_fin, fecha_fin_declarada, motivo_exceso')
       .eq('partida_id', caso.partidaId)
       .eq('estado_sesion', 'finalizada')
       .order('fecha_inicio', { ascending: false });
     const sesionFinal = (sesionesFinales ?? []).find((sesion) => Number(sesion.piezas_producidas) === 2);
     expect(sesionFinal, 'Debe existir la sesión cerrada con 2 piezas').toBeTruthy();
     expect(sesionFinal?.fecha_fin).not.toBeNull();
-    // Sin captura manual de hora, la sesión no declara un fin distinto al real.
+    // El cierre normal no declara hora: `fecha_fin` la pone el servidor. El
+    // motivo se guarda igual, sin inventar una fecha declarada.
     expect(sesionFinal?.fecha_fin_declarada).toBeNull();
+    // El motivo elegido en el modal queda persistido con el cierre.
+    expect(sesionFinal?.motivo_exceso).toBe('OLVIDE_CERRAR');
 
     const { data: partidaFinal } = await caso.admin.from('partidas_orden_produccion')
       .select('cantidad_producida')

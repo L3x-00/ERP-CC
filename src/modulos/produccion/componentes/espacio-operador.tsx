@@ -55,6 +55,7 @@ import {
   resumirJornadaDiaria,
   turnoInicioSugerido,
 } from '@/modulos/produccion/utilidades/mi-panel-operador';
+import { datosCierreParaAccion } from '@/modulos/produccion/utilidades/datos-cierre-operador';
 import {
   motivoSinSugerenciaLote,
   sugerenciasDeAgrupacion,
@@ -497,6 +498,11 @@ export function EspacioOperador({
       notas?: string;
       /** C27: hora real de conclusión cuando el operador olvidó cerrar. */
       horaFin?: string;
+      /** Sin captura manual, el servidor sella su propia hora de cierre. */
+      usarHoraServidor?: boolean;
+      /** Motivo del exceso sobre el estimado, capturado en el modal o el cierre. */
+      motivoExceso?: 'OLVIDE_CERRAR' | 'OTRO';
+      detalleExceso?: string;
       consumo?: {
         materialId: string;
         cantidadUsada: number;
@@ -506,20 +512,11 @@ export function EspacioOperador({
     },
   ): Promise<ResultadoOperacion> {
     return ejecutar(proceso, async () => {
-      const datosCierre = {
-        sesionId: datos.sesionId,
-        piezasProducidas: datos.piezasProducidas,
-        estadoDestino: datos.estadoDestino,
-        ...(datos.motivoPausa ? { motivoPausa: datos.motivoPausa } : {}),
-        ...(datos.notas ? { notas: datos.notas } : {}),
-        ...(datos.horaFin ? { horaFin: datos.horaFin } : {}),
-        ...(datos.consumo ? { consumo: datos.consumo } : {}),
-      };
+      // No reconstruir el payload campo por campo: cualquier dato nuevo del
+      // cierre (hora del servidor, motivo del exceso) se perdería en silencio.
+      const datosCierre = datosCierreParaAccion(datos, proceso.metaProcesoId);
 
-      const respuesta = await cerrarSesionOperadorAccion({
-        ...datosCierre,
-        ...(proceso.metaProcesoId ? { metaProcesoId: proceso.metaProcesoId } : {}),
-      });
+      const respuesta = await cerrarSesionOperadorAccion(datosCierre);
       if (!respuesta.exito) {
         return {
           exito: false,

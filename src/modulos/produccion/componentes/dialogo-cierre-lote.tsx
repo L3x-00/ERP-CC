@@ -94,7 +94,7 @@ function mensajeDeError(codigo: string | undefined, texto: string): string {
     case 'motivo_exceso_requerido':
       return 'El tiempo declarado supera el estimado del lote. Indica el motivo antes de cerrar.';
     case 'aprobacion_supervisor_requerida':
-      return 'El tiempo declarado supera el doble del estimado. La solicitud de aprobación quedó enviada; el lote sigue abierto hasta que un supervisor la apruebe.';
+      return 'El tiempo declarado supera el umbral de aprobación (más del doble del estimado y más de una hora de exceso). La solicitud quedó enviada; el lote sigue abierto hasta que un supervisor la apruebe.';
     case 'sesion_no_activa':
       return 'La sesión del lote ya no está activa. Actualiza el tablero.';
     case 'items_incompletos':
@@ -843,9 +843,10 @@ export function DialogoCierreLote({
                 className="text-xs font-semibold text-advertencia-texto"
                 data-testid="aviso-aprobacion-exceso"
               >
-                El tiempo declarado supera el doble del estimado. Revisa que la fecha y la hora
-                de fin sean las reales. Al cerrar se enviará una solicitud de aprobación y el
-                lote seguirá abierto hasta que un supervisor la apruebe.
+                El tiempo declarado supera el umbral de aprobación (más del doble del estimado y
+                más de una hora de exceso). Revisa que la fecha y la hora de fin sean las reales.
+                Al cerrar se enviará una solicitud y el lote seguirá abierto hasta que un
+                supervisor la apruebe.
               </p>
             ) : null}
           </section>

@@ -16,6 +16,14 @@ export const MARGEN_CIERRE_ESTIMADO_HORAS = 1;
 export const FACTOR_APROBACION_EXCESO_ESTIMADO = 2;
 
 /**
+ * Piso absoluto del exceso para pedir aprobación. Con estimados por debajo de
+ * una hora el doble se alcanza demasiado pronto (0.5 h para una operación de
+ * 0.25 h), así que la aprobación solo se pide cuando el exceso real supera una
+ * hora completa. El piso no relaja los estimados de una hora o más.
+ */
+export const PISO_APROBACION_EXCESO_HORAS = 1;
+
+/**
  * Fracción del estimado a partir de la cual se ofrece corregir la hora real.
  * Antes de ese punto el cierre normal ya registra el tiempo correcto y el
  * enlace solo distrae al operador.
@@ -76,13 +84,20 @@ export function esCorreccionHoraReal(
   return declarada.getTime() < referencia.getTime();
 }
 
-/** `true` cuando el tiempo declarado supera el doble del estimado. */
+/**
+ * `true` cuando el tiempo declarado exige aprobación de supervisor: supera el
+ * doble del estimado y, además, el exceso real supera una hora completa salvo
+ * que el estimado ya sea de una hora o más. Misma regla que
+ * `privado.requiere_aprobacion_exceso_estimado`.
+ */
 export function requiereAprobacionExcesoEstimado(
   horasEstimadas: number,
   horasDeclaradas: number,
 ): boolean {
   if (!Number.isFinite(horasEstimadas) || horasEstimadas <= 0) return false;
-  return horasDeclaradas > horasEstimadas * FACTOR_APROBACION_EXCESO_ESTIMADO;
+  if (horasDeclaradas <= horasEstimadas * FACTOR_APROBACION_EXCESO_ESTIMADO) return false;
+  return horasEstimadas >= 1
+    || horasDeclaradas > horasEstimadas + PISO_APROBACION_EXCESO_HORAS;
 }
 
 /** Hora de conclusión propuesta: inicio + estimado. */

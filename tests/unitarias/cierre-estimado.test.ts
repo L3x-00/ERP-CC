@@ -35,8 +35,20 @@ describe('cierre por estimado', () => {
   it('exige supervisor solo por encima del doble del estimado', () => {
     expect(requiereAprobacionExcesoEstimado(2, 4)).toBe(false);
     expect(requiereAprobacionExcesoEstimado(2, 4.01)).toBe(true);
-    expect(requiereAprobacionExcesoEstimado(0.25, 0.5)).toBe(false);
-    expect(requiereAprobacionExcesoEstimado(0.25, 0.51)).toBe(true);
+    expect(requiereAprobacionExcesoEstimado(1, 2)).toBe(false);
+    expect(requiereAprobacionExcesoEstimado(1, 2.01)).toBe(true);
+  });
+
+  it('aplica el piso de una hora de exceso a los estimados cortos', () => {
+    // 0.25 h: el doble son 0.5 h, pero no basta para pedir supervisor.
+    expect(requiereAprobacionExcesoEstimado(0.25, 0.51)).toBe(false);
+    expect(requiereAprobacionExcesoEstimado(0.25, 1.25)).toBe(false);
+    expect(requiereAprobacionExcesoEstimado(0.25, 1.26)).toBe(true);
+    // 0.99 h: el piso es 1.99 h y el doble 1.98 h; manda el piso.
+    expect(requiereAprobacionExcesoEstimado(0.99, 1.99)).toBe(false);
+    expect(requiereAprobacionExcesoEstimado(0.99, 1.991)).toBe(true);
+    // Desde 1 h el piso no relaja la regla del doble.
+    expect(requiereAprobacionExcesoEstimado(1.5, 3.01)).toBe(true);
   });
 
   it('sugiere el fin como inicio más el estimado', () => {
