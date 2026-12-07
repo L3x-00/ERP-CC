@@ -278,6 +278,11 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
     notas?: string;
     /** C27: hora real de conclusión cuando el operador olvidó cerrar. */
     horaFin?: string;
+    /** Sin captura manual, el servidor sella su propia hora de cierre. */
+    usarHoraServidor?: boolean;
+    /** Motivo del exceso sobre el estimado, capturado en el modal o el cierre. */
+    motivoExceso?: 'OLVIDE_CERRAR' | 'OTRO';
+    detalleExceso?: string;
     consumo?: {
       materialId: string;
       cantidadUsada: number;

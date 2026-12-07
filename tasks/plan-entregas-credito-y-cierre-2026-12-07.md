@@ -133,8 +133,13 @@ tiene `ACTIVE_TASKS.md`; el registro del corte vive en este plan.
 ## Estado de ejecución (2026-12-07)
 
 - Implementado y verificado en local: migraciones aplicadas en el Supabase
-  local; pgTAP completo 145 archivos / 2933 pruebas; unitarias completas 409
-  archivos / 3454 pruebas; `tsc --noEmit` y ESLint sin hallazgos.
+  local; pgTAP completo 145 archivos / 2933 pruebas; unitarias completas 410
+  archivos / 3456 pruebas; `tsc --noEmit` y ESLint sin hallazgos.
+- Incidencia del primer CI: el modal de motivo se confirmaba pero el payload se
+  perdía en la lista blanca de `espacio-operador.tsx`. Se reenvía completo con
+  `datosCierreParaAccion` y se cubre con `datos-cierre-operador.test.ts`. El E2E
+  ahora comprueba que el servidor sella `fecha_fin_declarada` al cerrar sin hora
+  manual, en vez de exigir que quede vacía.
 - E2E: los specs focales se validan en CI (el worktree no puede ejecutar
   Playwright porque `node_modules` es una unión del checkout principal).
 - Pendiente: commit, PR, CI, fusión, migraciones en Supabase remoto y despliegue

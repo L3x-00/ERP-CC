@@ -373,8 +373,12 @@ test.describe.serial('C20: pausa, actualización de avance y hora real de conclu
     const sesionFinal = (sesionesFinales ?? []).find((sesion) => Number(sesion.piezas_producidas) === 2);
     expect(sesionFinal, 'Debe existir la sesión cerrada con 2 piezas').toBeTruthy();
     expect(sesionFinal?.fecha_fin).not.toBeNull();
-    // Sin captura manual de hora, la sesión no declara un fin distinto al real.
-    expect(sesionFinal?.fecha_fin_declarada).toBeNull();
+    // Sin captura manual de hora, el servidor sella su propio now() para que el
+    // motivo y la aprobación midan el mismo fin; no se inventa una hora.
+    expect(sesionFinal?.fecha_fin_declarada).not.toBeNull();
+    const fin = new Date(String(sesionFinal?.fecha_fin)).getTime();
+    const declarada = new Date(String(sesionFinal?.fecha_fin_declarada)).getTime();
+    expect(Math.abs(fin - declarada)).toBeLessThan(5_000);
     // El motivo elegido en el modal queda persistido con el cierre.
     expect(sesionFinal?.motivo_exceso).toBe('OLVIDE_CERRAR');
 
