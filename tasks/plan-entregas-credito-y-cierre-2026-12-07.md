@@ -138,8 +138,8 @@ tiene `ACTIVE_TASKS.md`; el registro del corte vive en este plan.
 - Incidencia del primer CI: el modal de motivo se confirmaba pero el payload se
   perdía en la lista blanca de `espacio-operador.tsx`. Se reenvía completo con
   `datosCierreParaAccion` y se cubre con `datos-cierre-operador.test.ts`. El E2E
-  ahora comprueba que el servidor sella `fecha_fin_declarada` al cerrar sin hora
-  manual, en vez de exigir que quede vacía.
+  comprueba que el motivo persiste y que el cierre normal no inventa una fecha
+  declarada.
 - E2E: los specs focales se validan en CI (el worktree no puede ejecutar
   Playwright porque `node_modules` es una unión del checkout principal).
 - Pendiente: commit, PR, CI, fusión, migraciones en Supabase remoto y despliegue
