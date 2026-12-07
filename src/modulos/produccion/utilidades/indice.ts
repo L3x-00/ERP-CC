@@ -39,6 +39,7 @@ export {
   FACTOR_APROBACION_EXCESO_ESTIMADO,
   FRACCION_MINIMA_CORRECCION_HORA,
   MARGEN_CIERRE_ESTIMADO_HORAS,
+  PISO_APROBACION_EXCESO_HORAS,
   ameritaCorreccionHoraReal,
   esCorreccionHoraReal,
   excedeUmbralCierreEstimado,

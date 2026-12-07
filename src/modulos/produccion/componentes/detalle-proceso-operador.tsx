@@ -40,6 +40,7 @@ import {
   horasTranscurridasSesion,
   maximoPiezasProceso,
   requiereAprobacionExcesoEstimado,
+  resolverHoraFinSesion,
   textoDesgloseJornada,
   validarCantidadPiezas,
   valorDatetimeLocalPlanta,
@@ -57,6 +58,7 @@ import {
   validarConsumoPiezasCierre,
 } from '@/modulos/produccion/utilidades/consumo-piezas';
 import { DialogoErrorCierre, type DatosErrorCierre } from '@/modulos/produccion/componentes/dialogo-error-cierre';
+import { DialogoMotivoExceso } from '@/modulos/produccion/componentes/dialogo-motivo-exceso';
 import { ContadorSesionVivo } from '@/modulos/produccion/componentes/contador-sesion-vivo';
 import { registrarInspeccionAccion } from '@/modulos/produccion/acciones/registrar-inspeccion';
 import { registrarRetrabajoAccion } from '@/modulos/produccion/acciones/registrar-retrabajo';
@@ -329,14 +331,19 @@ export function DetalleProcesoOperador({
   const [horaFinVisible, setHoraFinVisible] = useState(false);
   const [horaFinValor, setHoraFinValor] = useState('');
   const [horaFinTocada, setHoraFinTocada] = useState(false);
-  // C32: la fecha del fin se captura aparte para cerrar sesiones que
-  // terminaron en un día anterior sin inflar el tiempo hasta hoy.
+  // La fecha del fin se infiere de la hora: el día de inicio o el siguiente.
+  // El operador solo teclea la hora; el sistema resuelve el cruce de medianoche.
+  // Para sesiones iniciadas antes de ayer la hora sola sería ambigua, así que
+  // ahí sí se muestra un campo de fecha.
   const [fechaFinValor, setFechaFinValor] = useState('');
   // `horaFinEditada` distingue «abrió el campo» de «cambió la hora». Abrir y
   // dejar la hora actual es un cierre normal, no un olvido de cierre.
   const [horaFinEditada, setHoraFinEditada] = useState(false);
   const [opcionDemora, setOpcionDemora] = useState<'OLVIDE_CERRAR' | 'OTRO'>('OLVIDE_CERRAR');
   const [detalleDemora, setDetalleDemora] = useState('');
+  const [motivoModalAbierto, setMotivoModalAbierto] = useState(false);
+  const [motivoExcesoConfirmado, setMotivoExcesoConfirmado] = useState(false);
+  const enviandoRef = useRef(false);
   const [errorCierreEstimado, setErrorCierreEstimado] = useState<string | null>(null);
   const materialElegido = materiales.find((material) => material.id === materialId) ?? null;
   const [cantidadUsada, setCantidadUsada] = useState('0');
@@ -601,8 +608,22 @@ export function DetalleProcesoOperador({
     ))
     : '';
   const horaFinEfectiva = horaFinTocada ? horaFinValor : ahoraHoraInputNegocio(ahoraAviso);
-  const fechaFinEfectiva = fechaFinValor || valorDatetimeLocalPlanta(ahoraAviso).slice(0, 10);
-  const analisisFin = proceso.sesionActiva && horaFinEfectiva && fechaFinEfectiva
+  const fechaHoyTaller = valorDatetimeLocalPlanta(ahoraAviso).slice(0, 10);
+  const fechaAyerTaller = fechaLocalEnZona(
+    new Date(ahoraAviso.getTime() - 24 * 3_600_000),
+    ZONA_HORARIA_PLANTA,
+  );
+  const fechaInicioTaller = proceso.sesionActiva
+    ? fechaLocalEnZona(new Date(proceso.sesionActiva.fechaInicio), ZONA_HORARIA_PLANTA)
+    : null;
+  // La hora sola resuelve el día de inicio y el siguiente. Si la sesión empezó
+  // antes de ayer, el cierre necesita la fecha explícita para no registrar el
+  // fin en el día equivocado.
+  const requiereFechaFin = Boolean(
+    fechaInicioTaller && fechaInicioTaller !== fechaHoyTaller && fechaInicioTaller !== fechaAyerTaller,
+  );
+  const fechaFinEfectiva = fechaFinValor || fechaHoyTaller;
+  const analisisFin = requiereFechaFin && proceso.sesionActiva && horaFinEfectiva
     ? analizarFinSesionEnPlanta(
       fechaFinEfectiva,
       horaFinEfectiva,
@@ -610,8 +631,20 @@ export function DetalleProcesoOperador({
       ahoraAviso,
     )
     : null;
-  const horaFinResuelta = analisisFin && analisisFin.ok
-    ? { valor: analisisFin.valor, instante: analisisFin.instante }
+  const horaFinResuelta = proceso.sesionActiva && horaFinEfectiva
+    ? (requiereFechaFin
+      ? (analisisFin?.ok ? { valor: analisisFin.valor, instante: analisisFin.instante } : null)
+      : resolverHoraFinSesion(
+        horaFinEfectiva,
+        proceso.sesionActiva.fechaInicio,
+        ahoraAviso,
+      ))
+    : null;
+  // El día se deriva de la hora: se muestra para que el cruce de medianoche no
+  // sea silencioso.
+  const fechaFinResueltaTexto = horaFinResuelta
+    ? `${horaFinResuelta.valor.slice(8, 10)}/${horaFinResuelta.valor.slice(5, 7)} `
+      + horaFinResuelta.valor.slice(11, 16)
     : null;
   const campoHoraFinVisible = excedeEstimado || horaFinVisible;
   // El enlace de corrección solo se ofrece cuando el cierre ya lleva al menos
@@ -1050,7 +1083,6 @@ export function DetalleProcesoOperador({
     setHoraFinValor(horaActualTaller());
     setHoraFinTocada(true);
     setHoraFinEditada(false);
-    setFechaFinValor(valorDatetimeLocalPlanta(new Date()).slice(0, 10));
     setHoraFinVisible(true);
     setErrorCierreEstimado(null);
   }
@@ -1064,13 +1096,13 @@ export function DetalleProcesoOperador({
     setHoraFinValor('');
     setHoraFinTocada(false);
     setHoraFinEditada(false);
-    setFechaFinValor('');
     setHoraFinVisible(true);
     setErrorCierreEstimado(null);
   }
 
-  async function ejecutarCierre(): Promise<void> {
+  async function ejecutarCierre(confirmarMotivo = false): Promise<void> {
     if (!proceso?.sesionActiva) return;
+    if (enviandoRef.current) return;
     setErrorCierre(null);
     const piezasCapturadas = Number(piezas);
     if (!Number.isInteger(piezasCapturadas) || piezasCapturadas < 0) {
@@ -1092,11 +1124,24 @@ export function DetalleProcesoOperador({
     // otra vez en el clic; el render puede tener hasta 30 s de antigüedad.
     const ahoraCierre = new Date();
     const inicioSesionCierre = proceso.sesionActiva.fechaInicio;
-    const fechaFinCierre = fechaFinValor
-      || valorDatetimeLocalPlanta(ahoraCierre).slice(0, 10);
+    // La fecha del fin se resuelve desde la hora capturada: día de inicio o el
+    // siguiente (cruce de medianoche). Solo una sesión iniciada antes de ayer
+    // necesita fecha explícita. Sin edición manual no se manda hora: el servidor
+    // sella su now(). Abrir el campo y dejarlo en la hora actual no es una
+    // corrección.
+    const fechaHoyCierre = valorDatetimeLocalPlanta(ahoraCierre).slice(0, 10);
+    const fechaAyerCierre = fechaLocalEnZona(
+      new Date(ahoraCierre.getTime() - 24 * 3_600_000),
+      ZONA_HORARIA_PLANTA,
+    );
+    const fechaInicioCierre = fechaLocalEnZona(new Date(inicioSesionCierre), ZONA_HORARIA_PLANTA);
+    const requiereFechaCierre = fechaInicioCierre !== fechaHoyCierre
+      && fechaInicioCierre !== fechaAyerCierre;
+    const fechaFinCierre = fechaFinValor || fechaHoyCierre;
     const analisisCierre = estadoDestino === 'finalizada'
       && campoHoraFinVisible
       && horaFinEditada
+      && requiereFechaCierre
       ? analizarFinSesionEnPlanta(
         fechaFinCierre,
         horaFinEfectiva,
@@ -1104,43 +1149,46 @@ export function DetalleProcesoOperador({
         ahoraCierre,
       )
       : null;
-    const horaResueltaCierre = analisisCierre && analisisCierre.ok
-      ? { valor: analisisCierre.valor, instante: analisisCierre.instante }
+    const horaResueltaCierre = estadoDestino === 'finalizada'
+      && campoHoraFinVisible
+      && horaFinEditada
+      ? (requiereFechaCierre
+        ? (analisisCierre?.ok
+          ? { valor: analisisCierre.valor, instante: analisisCierre.instante }
+          : null)
+        : resolverHoraFinSesion(horaFinEfectiva, inicioSesionCierre, ahoraCierre))
       : null;
-    // Sin edición manual no se manda hora: el servidor sella su now() al
-    // recibir el cierre. Abrir el campo y dejar la hora actual es un cierre
-    // normal, no una corrección.
     const usarHoraServidor = estadoDestino === 'finalizada'
       && campoHoraFinVisible
       && !horaFinEditada;
-    const horasDeclaradasCierre = estadoDestino === 'finalizada' && campoHoraFinVisible
+    const horasDeclaradasCierre = estadoDestino === 'finalizada'
       ? horasNetasEntre(inicioSesionCierre, horaResueltaCierre?.instante ?? ahoraCierre)
       : 0;
     const motivoRequeridoCierre = estadoDestino === 'finalizada'
-      && campoHoraFinVisible
       && excedeUmbralCierreEstimado(proceso.horasEstimadas, horasDeclaradasCierre);
     const incluirHoraFin = estadoDestino === 'finalizada'
       && campoHoraFinVisible
       && horaFinEditada
       && horaResueltaCierre !== null;
 
-    if (estadoDestino === 'finalizada' && campoHoraFinVisible
-      && horaFinEditada && !horaResueltaCierre) {
+    if (estadoDestino === 'finalizada' && horaFinEditada && !horaResueltaCierre) {
       const finTexto = `${fechaFinCierre} ${horaFinEfectiva}`;
-      const mensajeHora = analisisCierre && !analisisCierre.ok
+      const mensajeHora = requiereFechaCierre && analisisCierre && !analisisCierre.ok
         && analisisCierre.motivo === 'anterior_inicio'
         ? `El fin declarado (${finTexto}) es anterior al inicio de la sesión. La fecha y hora reales deben estar entre el inicio de la sesión y la hora actual del taller.`
-        : analisisCierre && !analisisCierre.ok && analisisCierre.motivo === 'futuro'
+        : requiereFechaCierre && analisisCierre && !analisisCierre.ok
+          && analisisCierre.motivo === 'futuro'
           ? `El fin declarado (${finTexto}) está en el futuro. La fecha y hora reales deben estar entre el inicio de la sesión y la hora actual del taller.`
-          : 'La fecha y hora reales deben estar entre el inicio de la sesión y la hora actual del taller.';
+          : `La hora real (${horaFinEfectiva}) debe estar entre el inicio de la sesión `
+            + 'y la hora actual del taller. Si la operación terminó ayer, escribe la hora en que terminó.';
       setErrorCierreEstimado(mensajeHora);
       fallarCierre({
         exito: false,
-        titulo: 'Revisa la fecha y la hora reales de conclusión',
+        titulo: 'Revisa la hora real de conclusión',
         error: mensajeHora,
         etiquetaCerrar: 'Volver a revisar',
         accion: {
-          etiqueta: 'Corregir fecha y hora',
+          etiqueta: 'Corregir hora',
           alElegir: () => {
             window.requestAnimationFrame(() => {
               document.getElementById('hora-fin-cierre')?.focus();
@@ -1150,7 +1198,21 @@ export function DetalleProcesoOperador({
       });
       return;
     }
-    if (motivoRequeridoCierre
+    // La razón se pide en cuanto el tiempo declarado supera el estimado, sin
+    // esperar al margen de 1 h que gobierna el campo de hora. Si el servidor ya
+    // la exige (más de estimado + 1 h) el motivo vive en el formulario; si no,
+    // se abre un modal para no saturar el cierre normal.
+    const incluyeMotivoExceso = estadoDestino === 'finalizada'
+      && (motivoRequeridoCierre || motivoExcesoConfirmado || confirmarMotivo);
+    if (estadoDestino === 'finalizada'
+      && !motivoRequeridoCierre
+      && !motivoExcesoConfirmado
+      && !confirmarMotivo
+      && horasDeclaradasCierre > proceso.horasEstimadas) {
+      setMotivoModalAbierto(true);
+      return;
+    }
+    if (incluyeMotivoExceso
       && opcionDemora === 'OTRO'
       && detalleDemora.trim().length < 10) {
       setErrorCierreEstimado('Escribe al menos 10 caracteres para explicar la demora.');
@@ -1302,42 +1364,47 @@ export function DetalleProcesoOperador({
       && horaFinEditada
       && horaResueltaCierre !== null
       && esCorreccionHoraReal(horaResueltaCierre.instante, ahoraCierre);
-    const excesoPayload = estadoDestino === 'finalizada' && campoHoraFinVisible
-      ? (motivoRequeridoCierre
+    const excesoPayload = incluyeMotivoExceso
+      ? {
+          motivoExceso: opcionDemora,
+          detalleExceso: opcionDemora === 'OTRO'
+            ? detalleDemora.trim()
+            : `Hora real declarada: ${horaTextoDeclarada}`,
+        }
+      : corrigeHoraReal
         ? {
-            motivoExceso: opcionDemora,
-            detalleExceso: opcionDemora === 'OTRO'
-              ? detalleDemora.trim()
-              : `Hora real declarada: ${horaTextoDeclarada}`,
+            motivoExceso: 'OLVIDE_CERRAR' as const,
+            detalleExceso: `Hora real corregida: ${horaTextoDeclarada}`,
           }
-        : corrigeHoraReal
-          ? {
-              motivoExceso: 'OLVIDE_CERRAR' as const,
-              detalleExceso: `Hora real corregida: ${horaTextoDeclarada}`,
-            }
-          : null)
-      : null;
+        : null;
 
-    const resultado = await acciones.cerrar(proceso, {
-      sesionId: proceso.sesionActiva.id,
-      piezasProducidas: piezasPrincipal,
-      estadoDestino,
-      ...(estadoDestino === 'pausada' && motivoSeleccionado ? { motivoPausa: motivoSeleccionado.codigo } : {}),
-      ...(notas.trim() ? { notas: notas.trim() } : {}),
-      ...(incluirHoraFin && horaResueltaCierre ? { horaFin: horaResueltaCierre.valor } : {}),
-      ...(usarHoraServidor ? { usarHoraServidor: true } : {}),
-      ...(excesoPayload ?? {}),
-      ...(incluirConsumo
-        ? {
-            consumo: {
-              materialId,
-              cantidadUsada: usada,
-              cantidadScrap: merma,
-              motivo: motivoConsumo.trim(),
-            },
-          }
-        : {}),
-    });
+    enviandoRef.current = true;
+    let resultado: Awaited<ReturnType<typeof acciones.cerrar>>;
+    try {
+      resultado = await acciones.cerrar(proceso, {
+        sesionId: proceso.sesionActiva.id,
+        piezasProducidas: piezasPrincipal,
+        estadoDestino,
+        ...(estadoDestino === 'pausada' && motivoSeleccionado ? { motivoPausa: motivoSeleccionado.codigo } : {}),
+        ...(notas.trim() ? { notas: notas.trim() } : {}),
+        ...(incluirHoraFin && horaResueltaCierre ? { horaFin: horaResueltaCierre.valor } : {}),
+        ...(usarHoraServidor ? { usarHoraServidor: true } : {}),
+        ...(excesoPayload ?? {}),
+        ...(incluirConsumo
+          ? {
+              consumo: {
+                materialId,
+                cantidadUsada: usada,
+                cantidadScrap: merma,
+                motivo: motivoConsumo.trim(),
+              },
+            }
+          : {}),
+      });
+    } finally {
+      enviandoRef.current = false;
+    }
+    setMotivoModalAbierto(false);
     setMensaje(resultado);
     if (!resultado.exito) {
       // C15: el exceso de jornada ya no crea una solicitud a ciegas. El panel
@@ -1379,16 +1446,20 @@ export function DetalleProcesoOperador({
             },
           }],
         });
+      } else if (resultado.codigo === 'motivo_exceso_requerido') {
+        // El servidor calcula las horas netas con su propio reloj; si discrepa
+        // del cliente, el motivo no está en el formulario. Se reabre el modal
+        // para que el operador pueda capturarlo y reenviar.
+        setHoraFinVisible(true);
+        setErrorCierreEstimado(resultado.error);
+        setMotivoExcesoConfirmado(false);
+        setMotivoModalAbierto(true);
       } else if (
         resultado.codigo === 'hora_fin_requerida'
-        || resultado.codigo === 'motivo_exceso_requerido'
         || resultado.codigo === 'aprobacion_supervisor_requerida'
       ) {
         setHoraFinVisible(true);
         setErrorCierreEstimado(resultado.error);
-        const campo = resultado.codigo === 'motivo_exceso_requerido'
-          ? 'motivo-exceso-cierre'
-          : 'hora-fin-cierre';
         setErrorCierre({
           titulo: resultado.codigo === 'aprobacion_supervisor_requerida'
             ? 'Cierre pendiente de aprobación'
@@ -1400,7 +1471,7 @@ export function DetalleProcesoOperador({
             alElegir: () => {
               setMensaje(null);
               window.requestAnimationFrame(() => {
-                document.querySelector<HTMLElement>(`[data-testid="${campo}"]`)?.focus();
+                document.getElementById('hora-fin-cierre')?.focus();
               });
             },
           }],
@@ -1432,7 +1503,10 @@ export function DetalleProcesoOperador({
       setHoraFinValor('');
       setHoraFinTocada(false);
       setHoraFinEditada(false);
+      setFechaFinValor('');
       setDetalleDemora('');
+      setMotivoExcesoConfirmado(false);
+      setMotivoModalAbierto(false);
       setErrorCierreEstimado(null);
       setNotas('');
       setMotivoConsumo('');
@@ -2504,26 +2578,25 @@ export function DetalleProcesoOperador({
                       {campoHoraFinVisible ? (
                         <div className="grid gap-3">
                         <div className="grid gap-3 sm:grid-cols-2">
-                          <label className={CLASE_ETIQUETA}>
-                            Fecha real de conclusión (hora del taller)
-                            <Input
-                              id="fecha-fin-cierre"
-                              type="date"
-                              value={fechaFinEfectiva}
-                              min={fechaLocalEnZona(
-                                new Date(proceso.sesionActiva.fechaInicio),
-                                ZONA_HORARIA_PLANTA,
-                              )}
-                              max={valorDatetimeLocalPlanta(new Date()).slice(0, 10)}
-                              required
-                              onChange={(evento) => {
-                                setFechaFinValor(evento.target.value);
-                                setHoraFinEditada(true);
-                                setErrorCierreEstimado(null);
-                              }}
-                              data-testid="fecha-fin-cierre"
-                            />
-                          </label>
+                          {requiereFechaFin ? (
+                            <label className={CLASE_ETIQUETA}>
+                              Fecha real de conclusión (hora del taller)
+                              <Input
+                                id="fecha-fin-cierre"
+                                type="date"
+                                value={fechaFinEfectiva}
+                                min={fechaInicioTaller ?? undefined}
+                                max={fechaHoyTaller}
+                                required
+                                onChange={(evento) => {
+                                  setFechaFinValor(evento.target.value);
+                                  setHoraFinEditada(true);
+                                  setErrorCierreEstimado(null);
+                                }}
+                                data-testid="fecha-fin-cierre"
+                              />
+                            </label>
+                          ) : null}
                           <label className={CLASE_ETIQUETA}>
                             Hora real de conclusión (hora del taller)
                             <Input
@@ -2541,11 +2614,21 @@ export function DetalleProcesoOperador({
                             />
                           </label>
                         </div>
+                        <span
+                          className="text-xs font-normal text-texto-secundario"
+                          data-testid="fecha-fin-inferida"
+                        >
+                          {fechaFinResueltaTexto
+                            ? `Se registrará el ${fechaFinResueltaTexto} (hora del taller).`
+                            : 'La hora no cae dentro de la sesión: revisa la hora o usa «Usar ahora».'}
+                        </span>
                         <span className="text-xs font-normal text-texto-tenue">
                           Inicio {ahoraHoraInputNegocio(new Date(proceso.sesionActiva.fechaInicio))}
                           {' → '}Estimado {horaFinSugeridaTexto}
-                          {' → '}Ahora {horaActualTaller()}. Si la operación terminó en un día
-                          anterior, corrige también la fecha.
+                          {' → '}Ahora {horaActualTaller()}.{' '}
+                          {requiereFechaFin
+                            ? 'La sesión inició antes de ayer: ajusta la fecha y la hora reales de conclusión.'
+                            : 'Si la operación terminó en un día anterior, escribe la hora real: el sistema ajusta el día.'}
                         </span>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-xs text-texto-secundario">
@@ -2607,9 +2690,9 @@ export function DetalleProcesoOperador({
                           )}
                           {aprobacionExcesoRequerida ? (
                             <p className="text-xs font-semibold text-advertencia-texto">
-                              El tiempo declarado supera el doble del estimado. Al cerrar se enviará
-                              una solicitud de aprobación y la sesión seguirá abierta hasta que un
-                              supervisor la apruebe.
+                              El tiempo declarado supera el umbral de aprobación (más del doble
+                              del estimado y más de una hora de exceso). Al cerrar se enviará una
+                              solicitud y la sesión seguirá abierta hasta que un supervisor la apruebe.
                             </p>
                           ) : null}
                           {errorCierreEstimado ? (
@@ -3753,6 +3836,30 @@ export function DetalleProcesoOperador({
     />
   );
 
+  const dialogoMotivoExceso = (
+    <DialogoMotivoExceso
+      abierto={motivoModalAbierto}
+      horasDeclaradas={horasDeclaradas}
+      horasEstimadas={proceso.horasEstimadas}
+      opcion={opcionDemora}
+      detalle={detalleDemora}
+      onOpcion={(opcion) => {
+        setOpcionDemora(opcion);
+        setErrorCierreEstimado(null);
+      }}
+      onDetalle={(detalle) => {
+        setDetalleDemora(detalle);
+        setErrorCierreEstimado(null);
+      }}
+      onCancelar={() => setMotivoModalAbierto(false)}
+      onConfirmar={() => {
+        setMotivoExcesoConfirmado(true);
+        setMotivoModalAbierto(false);
+        void ejecutarCierre(true);
+      }}
+    />
+  );
+
   const dialogoAvanceFallido = (
     <DialogoErrorCierre
       error={errorAvance}
@@ -3807,6 +3914,7 @@ export function DetalleProcesoOperador({
         {dialogoErrorPrimeraPieza}
         {dialogoCierreFallido}
         {dialogoAvanceFallido}
+        {dialogoMotivoExceso}
         {dialogoSesionAnterior}
       </section>
     );
@@ -3829,6 +3937,7 @@ export function DetalleProcesoOperador({
       {dialogoErrorPrimeraPieza}
       {dialogoCierreFallido}
       {dialogoAvanceFallido}
+      {dialogoMotivoExceso}
       {dialogoSesionAnterior}
     </>
   );

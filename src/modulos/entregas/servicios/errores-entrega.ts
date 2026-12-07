@@ -70,6 +70,13 @@ export function traducirErrorEntrega(mensaje: string, detalle?: string): string 
   if (mensaje.includes('solicitud_anulacion_conflicto')) {
     return 'La solicitud de anulación ya se usó para otra nota';
   }
+  // El cliente está marcado con pago a crédito, pero no tiene días configurados.
+  // La entrega total activa la cuenta por cobrar y el trigger la rechaza entera.
+  if (mensaje.includes('cliente_credito_sin_dias')) {
+    return 'No se puede completar la entrega: el cliente está marcado con pago a crédito, '
+      + 'pero no tiene días de crédito configurados. Corrígelo en Clientes o pide a un '
+      + 'administrador que lo configure.';
+  }
   console.error('[ENTREGAS] Error no traducido:', mensaje);
   return 'No se pudo completar la operación de entrega';
 }

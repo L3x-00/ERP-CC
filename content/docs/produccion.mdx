@@ -80,9 +80,11 @@ Aparece el resumen **Sesión finalizada** con tiempo neto, resultado, estado de 
 
 ### Cierre guiado por el estimado
 
-El formulario de cierre muestra siempre la **hora de inicio del taller** y el **tiempo estimado** de la operación; el inicio no se edita. Si el tiempo transcurrido supera el estimado en más de una hora, aparece el campo **Hora real de conclusión** con la guía **Inicio → Estimado → Ahora** y se pide un **motivo** (`OLVIDE_CERRAR` u `OTRO` con detalle). Al corregir la hora dentro del margen, el motivo se registra como `OLVIDE_CERRAR` sin pedirlo.
+El formulario de cierre muestra siempre la **hora de inicio del taller** y el **tiempo estimado** de la operación; el inicio no se edita. Si el tiempo real supera el estimado, el cierre pide un **motivo** (`OLVIDE_CERRAR` u `OTRO` con detalle) en una ventana aparte. El campo **Hora real de conclusión** aparece cuando el tiempo transcurrido supera el estimado en más de una hora, con la guía **Inicio → Estimado → Ahora**. Al corregir la hora, si el tiempo queda dentro del margen, el motivo se registra como `OLVIDE_CERRAR` sin volver a pedirlo.
 
-Si el tiempo declarado supera el **doble del estimado**, el cierre queda **pendiente de aprobación de supervisor**; el operador puede solicitar la aprobación desde el mismo aviso y el supervisor la autoriza desde su panel, que reintenta el cierre. La regla se valida también en el servidor, así que ninguna ruta de cierre puede saltarla. Cerrar una pausa sin producir no pide hora ni aprobación porque no agrega tiempo nuevo.
+La fecha de conclusión no se captura: el sistema la deduce del día de inicio o del siguiente, así que una sesión que cruza medianoche se registra con su hora real. Solo cuando la sesión inició antes de ayer se muestra también la **Fecha real de conclusión**, porque la hora sola ya no alcanza para ubicar el día.
+
+Si el tiempo declarado supera el **doble del estimado** y, en operaciones de menos de una hora, además supera **una hora completa de exceso**, el cierre queda **pendiente de aprobación de supervisor**; el operador puede solicitar la aprobación desde el mismo aviso y el supervisor la autoriza desde su panel, que reintenta el cierre. La regla se valida también en el servidor, así que ninguna ruta de cierre puede saltarla. Cerrar una pausa sin producir no pide hora ni aprobación porque no agrega tiempo nuevo.
 
 En un **lote**, el campo **Hora real de fin del lote** es siempre visible y único. El sistema reparte el tiempo entre los ítems en proporción a su estimado (o a las piezas pendientes si falta el estimado) y muestra el tiempo asignado en solo lectura; no hay horas editables por ítem.
 

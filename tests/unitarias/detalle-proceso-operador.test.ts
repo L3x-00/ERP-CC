@@ -8,6 +8,7 @@ import {
   fechaLocalNegocio,
 } from '@/compartido/utilidades/fecha-negocio';
 import { ahoraHoraInputNegocio } from '@/modulos/produccion/utilidades/horas-extra';
+import { horasNetasEntre } from '@/modulos/produccion/utilidades/cierre-estimado';
 import type { SugerenciaCorrida } from '@/modulos/produccion/utilidades/agrupacion-corridas';
 
 declare global {
@@ -1532,9 +1533,6 @@ describe('DetalleProcesoOperador', () => {
     const fin = new Date(inicio.getTime() + 30 * 60_000);
     fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
     fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
-    fireEvent.change(screen.getByTestId('fecha-fin-cierre'), {
-      target: { value: fechaLocalNegocio(fin) },
-    });
     fireEvent.change(screen.getByTestId('hora-fin-cierre'), {
       target: { value: ahoraHoraInputNegocio(fin) },
     });
@@ -1724,9 +1722,22 @@ describe('DetalleProcesoOperador', () => {
     vi.useRealTimers();
   });
 
-  it('CRIT-1: el cierre bajo el umbral envía el olvido de cierre sin pedir motivo', async () => {
+  it('el cierre bajo el margen de 1 h pide el motivo en un modal', async () => {
     const cerrar = vi.fn().mockResolvedValue({ exito: true, datos: { id: 'sesion-1', actualizadoEn: new Date().toISOString() } });
-    const inicioHaceTresHoras = new Date(Date.now() - 3 * 3_600_000);
+    // El tramo declarado son 30 min netos: se elige un inicio de 3 a 8 h atrás
+    // cuyo intervalo no caiga en la comida que el sistema descuenta (12:00–13:00
+    // del taller), para que el exceso sea 0.5 h sin depender de la hora de la
+    // corrida. El inicio queda lo bastante atrás para que la hora real ya se
+    // solicite.
+    const inicioHaceTresHoras = [3, 4, 5, 6, 7, 8]
+      .map((horas) => new Date(Date.now() - horas * 3_600_000))
+      .find((inicio) => horasNetasEntre(
+        inicio,
+        new Date(inicio.getTime() + 30 * 60_000),
+      ) > 0.25);
+    if (!inicioHaceTresHoras) {
+      throw new Error('No se encontró un inicio con 30 min netos de exceso');
+    }
     const conDemora = {
       ...proceso,
       horasEstimadas: 0.25,
@@ -1754,7 +1765,8 @@ describe('DetalleProcesoOperador', () => {
 
     fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
     // El campo ya aparece porque el reloj actual superó el umbral. El operador
-    // corrige a una hora dentro del umbral y el cierre no pide motivo.
+    // corrige a una hora dentro del margen de 1 h: no hay motivo en el formulario
+    // pero el exceso sobre el estimado ya exige explicarlo.
     expect(screen.getByTestId('hora-fin-cierre')).toBeTruthy();
     const inicioDeclarado = inicioHaceTresHoras;
     fireEvent.change(screen.getByTestId('hora-fin-cierre'), {
@@ -1770,9 +1782,15 @@ describe('DetalleProcesoOperador', () => {
     fireEvent.change(screen.getByTestId('motivo-consumo'), { target: { value: 'Consumo de producción' } });
     fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
 
+    expect(await screen.findByTestId('dialogo-motivo-exceso')).toBeTruthy();
+    expect(cerrar).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('confirmar-motivo-exceso'));
+
     await waitFor(() => expect(cerrar).toHaveBeenCalledOnce());
     expect(cerrar.mock.calls[0]?.[1]).toMatchObject({
       motivoExceso: 'OLVIDE_CERRAR',
+      detalleExceso: expect.stringContaining('Hora real declarada'),
     });
   });
 
@@ -1826,6 +1844,152 @@ describe('DetalleProcesoOperador', () => {
       motivoExceso: 'OTRO',
       detalleExceso: 'Se atascó el láser y hubo que recalibrar el equipo',
     });
+  });
+
+  it('infiere el día anterior cuando el cierre cruza medianoche', async () => {
+    vi.useFakeTimers();
+    // 06:01 en Tijuana del 8 de diciembre; la sesión empezó a las 22:00 del 7.
+    vi.setSystemTime(new Date('2026-12-08T14:01:00.000Z'));
+    try {
+      const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+      const sesionNocturna = {
+        ...proceso,
+        horasEstimadas: 8,
+        sesionActiva: {
+          ...proceso.sesionActiva,
+          fechaInicio: '2026-12-08T06:00:00.000Z',
+        },
+      } as typeof proceso;
+
+      render(createElement(DetalleProcesoOperador, {
+        proceso: sesionNocturna,
+        hoy: '2026-12-08',
+        soloLectura: false,
+        procesando: false,
+        motivosPausa: [],
+        materiales: [],
+        consumos: [],
+        acciones: {
+          reclamar: vi.fn(), mover: vi.fn(), liberar: vi.fn(), iniciar: vi.fn(),
+          reanudar: vi.fn(), cerrarPausa: vi.fn(), actualizarAvance: vi.fn(), cerrar,
+        },
+        onCerrar: vi.fn(),
+        presentacion: 'integrado',
+      }));
+
+      fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+      fireEvent.click(screen.getByTestId('corregir-hora-real'));
+      fireEvent.change(screen.getByTestId('hora-fin-cierre'), { target: { value: '06:00' } });
+      fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
+
+      expect(screen.getByTestId('fecha-fin-inferida').textContent).toContain('08/12 06:00');
+      expect(screen.queryByTestId('fecha-fin-cierre')).toBeNull();
+
+      fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(cerrar).toHaveBeenCalledOnce();
+      expect(cerrar.mock.calls[0]?.[1]).toMatchObject({ horaFin: '2026-12-08T06:00' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('muestra la fecha cuando la sesión inició antes de ayer', async () => {
+    vi.useFakeTimers();
+    // 12:00 en Tijuana del 8 de diciembre; la sesión empezó el 5 a las 09:00.
+    vi.setSystemTime(new Date('2026-12-08T20:00:00.000Z'));
+    try {
+      const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+      const sesionAntigua = {
+        ...proceso,
+        horasEstimadas: 2,
+        sesionActiva: {
+          ...proceso.sesionActiva,
+          fechaInicio: '2026-12-05T17:00:00.000Z',
+        },
+      } as typeof proceso;
+
+      render(createElement(DetalleProcesoOperador, {
+        proceso: sesionAntigua,
+        hoy: '2026-12-08',
+        soloLectura: false,
+        procesando: false,
+        motivosPausa: [],
+        materiales: [],
+        consumos: [],
+        acciones: {
+          reclamar: vi.fn(), mover: vi.fn(), liberar: vi.fn(), iniciar: vi.fn(),
+          reanudar: vi.fn(), cerrarPausa: vi.fn(), actualizarAvance: vi.fn(), cerrar,
+        },
+        onCerrar: vi.fn(),
+        presentacion: 'integrado',
+      }));
+
+      fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+      const fecha = screen.getByTestId('fecha-fin-cierre') as HTMLInputElement;
+      expect(fecha.value).toBe('2026-12-08');
+
+      fireEvent.change(screen.getByTestId('hora-fin-cierre'), { target: { value: '11:00' } });
+      fireEvent.change(fecha, { target: { value: '2026-12-05' } });
+      fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
+
+      expect(screen.getByTestId('fecha-fin-inferida').textContent).toContain('05/12 11:00');
+
+      fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(cerrar).toHaveBeenCalledOnce();
+      expect(cerrar.mock.calls[0]?.[1]).toMatchObject({ horaFin: '2026-12-05T11:00' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('exige 10 caracteres para el motivo «Otro» antes de confirmar el modal', async () => {
+    const cerrar = vi.fn().mockResolvedValue({ exito: true } satisfies ResultadoOperacion);
+    const conDemora = {
+      ...proceso,
+      horasEstimadas: 0.25,
+      sesionActiva: {
+        ...proceso.sesionActiva,
+        // 40 min con estimado de 15 min: supera el estimado pero no el margen
+        // de 1 h, así que el motivo se pide en el modal.
+        fechaInicio: new Date(Date.now() - 40 * 60_000).toISOString(),
+      },
+    } as typeof proceso;
+
+    render(createElement(DetalleProcesoOperador, {
+      proceso: conDemora,
+      hoy: '2026-11-21',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(), mover: vi.fn(), liberar: vi.fn(), iniciar: vi.fn(),
+        reanudar: vi.fn(), cerrarPausa: vi.fn(), actualizarAvance: vi.fn(), cerrar,
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    fireEvent.click(screen.getByTestId('alternar-cierre-sesion'));
+    fireEvent.change(screen.getByTestId('piezas-cierre'), { target: { value: '1' } });
+    fireEvent.click(screen.getByTestId('cerrar-sesion-detalle'));
+
+    await screen.findByTestId('dialogo-motivo-exceso');
+    fireEvent.change(screen.getByTestId('motivo-exceso-modal'), { target: { value: 'OTRO' } });
+    const confirmar = screen.getByTestId('confirmar-motivo-exceso') as HTMLButtonElement;
+    expect(confirmar.disabled).toBe(true);
+
+    fireEvent.change(screen.getByTestId('detalle-demora-modal'), { target: { value: '123456789' } });
+    expect(confirmar.disabled).toBe(true);
+
+    fireEvent.change(screen.getByTestId('detalle-demora-modal'), { target: { value: '1234567890' } });
+    expect(confirmar.disabled).toBe(false);
+    expect(cerrar).not.toHaveBeenCalled();
   });
 
   it('bloquea el cierre y ofrece liberar la primera pieza cuando la corrida la exige', () => {

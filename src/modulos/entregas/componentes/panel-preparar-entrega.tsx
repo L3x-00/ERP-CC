@@ -23,8 +23,26 @@ import {
   registrarEntregaAccion,
   type ResultadoRegistrarEntrega,
 } from '@/modulos/entregas/acciones/registrar-entrega';
+import { clienteCreditoSinDias } from '@/modulos/entregas/servicios/credito-entrega';
 
 const CLAVE_PREPARACION = ['entregas', 'preparacion'] as const;
+
+/**
+ * Piezas que la RPC permite entregar: nunca más de lo solicitado, aunque la
+ * producción conforme haya superado el pedido.
+ */
+function disponibleParaEntregar(partida: {
+  cantidadProducida: number;
+  cantidadConforme?: number;
+  cantidadSolicitada: number;
+  cantidadEntregada: number;
+}): number {
+  return Math.max(
+    Math.min(partida.cantidadConforme ?? partida.cantidadProducida, partida.cantidadSolicitada)
+      - partida.cantidadEntregada,
+    0,
+  );
+}
 
 /**
  * SII-B7.3: captura de una entrega parcial/total desde la cola de Logística.
@@ -77,11 +95,24 @@ export function PanelPrepararEntrega({
 
   const partidasDisponibles = useMemo(
     () =>
-      (datos?.partidas ?? []).filter(
-        (partida) => Math.max((partida.cantidadConforme ?? partida.cantidadProducida) - partida.cantidadEntregada, 0) > 0,
-      ),
+      (datos?.partidas ?? []).filter((partida) => disponibleParaEntregar(partida) > 0),
     [datos],
   );
+
+  // Crédito sin días: el trigger rechaza la entrega que completa la orden al
+  // activar la cuenta por cobrar. Se avisa antes y se bloquea solo ese caso;
+  // una entrega parcial no activa la CxC y sigue funcionando.
+  const creditoSinDias = datos ? clienteCreditoSinDias(datos.orden) : false;
+  const completariaOrden = useMemo(() => {
+    const partidas = datos?.partidas ?? [];
+    if (partidas.length === 0) return false;
+    return partidas.every((partida) => {
+      const valor = Number(cantidades[partida.id] ?? 0);
+      const capturada = Number.isFinite(valor) && valor > 0 ? valor : 0;
+      return partida.cantidadEntregada + capturada >= partida.cantidadSolicitada;
+    });
+  }, [cantidades, datos]);
+  const bloqueoCredito = creditoSinDias && completariaOrden;
 
   const grupos = useMemo(() => {
     const mapa = new Map<string, { codigo: string; descripcion: string; partidas: typeof partidasDisponibles }>();
@@ -113,13 +144,21 @@ export function PanelPrepararEntrega({
   function entregarTodo(): void {
     const siguiente: Record<string, string> = {};
     for (const partida of partidasDisponibles) {
-      siguiente[partida.id] = String(Math.max((partida.cantidadConforme ?? partida.cantidadProducida) - partida.cantidadEntregada, 0));
+      siguiente[partida.id] = String(disponibleParaEntregar(partida));
     }
     setCantidades(siguiente);
   }
 
   async function registrar(): Promise<void> {
     if (!datos) return;
+    if (bloqueoCredito) {
+      setErrorAccion(
+        'No se puede completar la entrega: el cliente está marcado con pago a crédito, '
+        + 'pero no tiene días de crédito configurados. Corrígelo en Clientes o pide a un '
+        + 'administrador que lo configure.',
+      );
+      return;
+    }
     const renglones = partidasDisponibles.flatMap((partida) => {
       const cantidad = Number(cantidades[partida.id] ?? 0);
       return Number.isFinite(cantidad) && cantidad > 0
@@ -236,6 +275,31 @@ export function PanelPrepararEntrega({
               {datos.orden.clienteRazonSocial ?? 'Cliente sin nombre'} · {etiquetaEstado(datos.orden.estadoSii)}
             </p>
 
+            {creditoSinDias ? (
+              <div
+                role="alert"
+                className="rounded-md border border-advertencia/50 bg-advertencia-suave p-3 text-sm text-advertencia-texto"
+                data-testid="entrega-aviso-credito"
+              >
+                <p className="font-semibold">
+                  {bloqueoCredito
+                    ? 'Esta entrega completaría la orden y no se puede registrar'
+                    : 'Entrega a crédito sin días configurados'}
+                </p>
+                <p className="mt-1">
+                  El cliente está marcado con pago a crédito, pero no tiene días de crédito
+                  configurados. La entrega que completa la orden activa la cuenta por cobrar y
+                  será rechazada. Las entregas parciales sí se registran.
+                </p>
+                <p className="mt-1">
+                  Corrige los días en Clientes o pide a un administrador que los configure.
+                </p>
+                <Link href="/clientes" className="mt-1 inline-block text-acento underline">
+                  Ir a Clientes
+                </Link>
+              </div>
+            ) : null}
+
             {partidasDisponibles.length === 0 ? (
               <p className="text-sm text-texto-secundario">No hay cantidades producidas pendientes de entrega.</p>
             ) : (
@@ -254,7 +318,7 @@ export function PanelPrepararEntrega({
                     ) : null}
                     <div className="grid gap-2">
                       {grupo.partidas.map((partida, indice) => {
-                        const disponible = Math.max((partida.cantidadConforme ?? partida.cantidadProducida) - partida.cantidadEntregada, 0);
+                        const disponible = disponibleParaEntregar(partida);
                         return (
                           <label key={partida.id} className="grid grid-cols-[1fr_7rem] items-center gap-2 text-sm">
                             <span>
@@ -326,7 +390,7 @@ export function PanelPrepararEntrega({
             <Button
               type="button"
               data-testid="confirmar-registrar-entrega"
-              disabled={ocupado || preparacion.isPending || totalCapturado <= 0 || recibidoEfectivo.trim().length < 3}
+              disabled={ocupado || preparacion.isPending || totalCapturado <= 0 || recibidoEfectivo.trim().length < 3 || bloqueoCredito}
               onClick={() => void registrar()}
             >
               {ocupado ? 'Registrando…' : 'Registrar entrega'}
