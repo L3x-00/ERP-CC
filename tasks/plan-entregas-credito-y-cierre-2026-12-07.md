@@ -142,5 +142,19 @@ tiene `ACTIVE_TASKS.md`; el registro del corte vive en este plan.
   declarada.
 - E2E: los specs focales se validan en CI (el worktree no puede ejecutar
   Playwright porque `node_modules` es una unión del checkout principal).
-- Pendiente: commit, PR, CI, fusión, migraciones en Supabase remoto y despliegue
-  en Cloudflare Workers.
+- Integrado: PR #423 fusionado en `main` como `6c7a2739` con las 8 capas de CI en
+  verde (Plan de pruebas, Tipos/lint/unitarias, pgTAP/integración/concurrencia,
+  E2E 1/4–4/4 y Resultado de pruebas).
+- Migraciones aplicadas en Supabase remoto en orden, verificando la huella:
+  `20261207120000_cli0042_credito_a_contado` (CLI-0042 queda `contado`, crédito
+  apagado y `dias_credito = 0`) y `20261207121000_aprobacion_exceso_piso_absoluto`
+  (helper presente y usado por trigger, solicitud y resolución; 0.25 h exige
+  aprobación a partir de 1.25 h, no a las 0.5 h). Ledger remoto 311 versiones,
+  última `20261207121000`.
+- Desplegado en Cloudflare Workers: versión
+  `b6a706c4-d4c0-45ce-8c72-456db1ce662d` (2026-12-08T00:07Z, 100 % del tráfico),
+  `https://erp-cc.cc-manufacturing.workers.dev`; `/` y `/iniciar-sesion`
+  responden 200 y el bundle desplegado contiene el aviso de crédito sin días y
+  las opciones del motivo (`Olvidé cerrar`).
+- Pendiente: nada. Riesgo asumido: el modal de motivo aparecerá en casi todos
+  los cierres con estimados de 0.25 h (decisión del PO).
