@@ -30,7 +30,6 @@ import {
   zonasEquivalentes,
 } from '@/modulos/produccion/utilidades/horas-extra';
 import {
-  excedeUmbralCierreEstimado,
   horaFinSugerida,
   requiereAprobacionExcesoEstimado,
 } from '@/modulos/produccion/utilidades/cierre-estimado';
@@ -267,7 +266,11 @@ export function DialogoCierreLote({
   // desplazado hacia arriba se trae a la vista en lugar de quedar oculto.
   useEffect(() => {
     if (!motivoAbierto) return;
-    panelMotivoRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const panel = panelMotivoRef.current;
+    // jsdom no implementa `scrollIntoView`; la guarda evita romper las pruebas.
+    if (panel && typeof panel.scrollIntoView === 'function') {
+      panel.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }, [motivoAbierto]);
 
   if (!lote) {
@@ -302,7 +305,7 @@ export function DialogoCierreLote({
     ? minutosNetosSesion(inicioSesion, techoTranscurrido)
     : 0;
   const valorFinSugerido = sesion
-    ? valorFinPrellenadoSesion(sesion.fechaInicio, new Date(ahora), limiteHoras, finJornada)
+    ? valorFinPrellenadoSesion(sesion.fechaInicio, new Date(ahora), finJornada)
     : '';
   const fechaFinSugerida = valorFinSugerido.slice(0, 10);
   const horaFinSugeridaValor = valorFinSugerido.slice(11, 16);
@@ -316,6 +319,9 @@ export function DialogoCierreLote({
   const horaFinLoteEfectiva = horaFinLoteTocada ? horaFinLoteValor : horaFinSugeridaValor;
   const fechaInicioPlanta = sesion ? fechaLocalEnZona(new Date(sesion.fechaInicio), ZONA_HORARIA_PLANTA) : '';
   const fechaHoyPlanta = fechaLocalEnZona(new Date(ahora), ZONA_HORARIA_PLANTA);
+  // La fecha solo se captura cuando el fin sugerido cae en otro día (pausa por
+  // jornada o sesión que cruzó la medianoche). En un cierre normal es hoy.
+  const mostrarFechaFin = Boolean(sesion && fechaFinSugerida !== fechaHoyPlanta);
   const analisisFinLote = sesion && fechaFinLoteEfectiva && horaFinLoteEfectiva
     ? analizarFinSesionEnPlanta(
       fechaFinLoteEfectiva,
@@ -330,10 +336,7 @@ export function DialogoCierreLote({
   const minutosDeclarados = inicioSesion && horaFinLoteResuelta
     ? minutosNetosSesion(inicioSesion, horaFinLoteResuelta.instante)
     : 0;
-  const motivoDeclaradoRequerido = excedeUmbralCierreEstimado(
-    limiteHoras,
-    minutosDeclarados / 60,
-  );
+  const motivoDeclaradoRequerido = limiteHoras > 0 && minutosDeclarados / 60 > limiteHoras;
   const aprobacionDeclaradaRequerida = requiereAprobacionExcesoEstimado(
     limiteHoras,
     minutosDeclarados / 60,
@@ -416,7 +419,6 @@ export function DialogoCierreLote({
     const valorSugeridoCierre = valorFinPrellenadoSesion(
       sesion.fechaInicio,
       ahoraCierre,
-      limiteHoras,
       finJornada,
     );
     const fechaFinLoteCierre = finOverride?.fecha
@@ -653,15 +655,23 @@ export function DialogoCierreLote({
     // Declarar un fin anterior al corte reduce las horas del día. No se bloquea:
     // la nota en vivo de la cabecera lo explica y el cierre sigue adelante.
     const estimadoMinutos = limiteHoras * 60;
-    const excedeEstimado = estimadoMinutos > 0 && totalMinutos > estimadoMinutos + 60;
+    const excedeEstimado = estimadoMinutos > 0 && totalMinutos > estimadoMinutos;
     const motivoRequerido = sesionPausadaPorJornada
       ? excedeEstimado || finDespuesDelCorte
       : excedeEstimado;
 
     // En la pausa por jornada el motivo va en el formulario y se envía en el
-    // mismo clic. En un cierre normal que supera el estimado se conserva el
-    // panel para que el operador elija el motivo.
+    // mismo clic. En un cierre normal que supera el estimado se abre el panel
+    // para declarar la hora real de fin y el motivo: el lote no se cierra con
+    // el tiempo del estimado a espaldas del operador.
     if (!sesionPausadaPorJornada && motivoRequerido && !motivoExceso) {
+      // Congela lo que el operador ve en el panel: si no lo corrige, el cierre
+      // usa exactamente esa hora real y no una lectura posterior del reloj.
+      setFechaFinLoteValor(fechaFinLoteCierre);
+      setFechaFinLoteTocada(true);
+      setHoraFinLoteValor(horaFinLoteCierre);
+      setHoraFinLoteTocada(true);
+      setAvisoHora(null);
       setErrorMotivo(null);
       setMotivoAbierto(true);
       return;
@@ -798,43 +808,49 @@ export function DialogoCierreLote({
             className="grid gap-3 rounded-lg border border-borde p-3"
             data-testid="cierre-estimado-lote"
           >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className={CLASE_ETIQUETA}>
-                Fecha real de fin (Tijuana)
-                <Input
-                  id="fecha-fin-lote"
-                  type="date"
-                  value={fechaFinLoteEfectiva}
-                  min={fechaInicioPlanta || undefined}
-                  max={fechaHoyPlanta || undefined}
-                  onChange={(evento) => cambiarFechaFinLote(evento.target.value)}
-                  data-testid="fecha-fin-lote"
-                />
-              </label>
-              <label className={CLASE_ETIQUETA}>
-                Hora real de fin del lote
-                <Input
-                  id="hora-fin-lote"
-                  type="time"
-                  value={horaFinLoteEfectiva}
-                  onChange={(evento) => cambiarHoraFinLote(evento.target.value)}
-                  data-testid="hora-fin-lote"
-                />
-              </label>
-            </div>
+            {sesionPausadaPorJornada ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {mostrarFechaFin ? (
+                  <label className={CLASE_ETIQUETA}>
+                    Fecha real de fin (Tijuana)
+                    <Input
+                      id="fecha-fin-lote"
+                      type="date"
+                      value={fechaFinLoteEfectiva}
+                      min={fechaInicioPlanta || undefined}
+                      max={fechaHoyPlanta || undefined}
+                      onChange={(evento) => cambiarFechaFinLote(evento.target.value)}
+                      data-testid="fecha-fin-lote"
+                    />
+                  </label>
+                ) : null}
+                <label className={CLASE_ETIQUETA}>
+                  Hora real de fin del lote
+                  <Input
+                    id="hora-fin-lote"
+                    type="time"
+                    value={horaFinLoteEfectiva}
+                    onChange={(evento) => cambiarHoraFinLote(evento.target.value)}
+                    data-testid="hora-fin-lote"
+                  />
+                </label>
+              </div>
+            ) : null}
             <span className="text-xs font-normal text-texto-tenue">
-              {horaFinLoteResuelta
+              {(sesionPausadaPorJornada || horaFinLoteTocada) && horaFinLoteResuelta
                 ? `Fin declarado: ${etiquetaFechaHoraNegocio(horaFinLoteResuelta.instante.toISOString())}. `
                 : ''}
               Inicio {etiquetaFechaHoraNegocio(sesion.fechaInicio)}
               {' → '}Estimado {horaFinEstimada}
-              {' → '}Ahora {horaActualTaller}. Corrige la fecha y la hora si la sesión terminó
-              en un día anterior o después del corte de jornada.
+              {' → '}Ahora {horaActualTaller}.
+              {sesionPausadaPorJornada
+                ? ' Corrige la hora si el lote terminó antes o después del corte de jornada.'
+                : ' El cierre registra la hora actual del taller.'}
             </span>
             {motivoDeclaradoRequerido && !sesionPausadaPorJornada ? (
               <p className="text-xs text-texto-secundario">
-                El tiempo declarado supera el estimado en más de 1 h: al finalizar se pedirá
-                el motivo del exceso.
+                El tiempo transcurrido supera el estimado del lote: al finalizar se pedirá la
+                hora real de fin y el motivo del exceso.
               </p>
             ) : null}
             {aprobacionDeclaradaRequerida
@@ -1107,9 +1123,35 @@ export function DialogoCierreLote({
                 El tiempo real supera el estimado del lote
               </p>
               <p className="text-xs text-texto-secundario">
-                Indica por qué la sesión siguió abierta más allá del tiempo previsto. El motivo
-                queda en la trazabilidad del lote.
+                Indica la hora real en que terminó el lote y por qué la sesión siguió abierta
+                más allá del tiempo previsto. Queda en la trazabilidad del lote.
               </p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {mostrarFechaFin ? (
+                <label className={CLASE_ETIQUETA}>
+                  Fecha real de fin (Tijuana)
+                  <Input
+                    id="fecha-fin-lote"
+                    type="date"
+                    value={fechaFinLoteEfectiva}
+                    min={fechaInicioPlanta || undefined}
+                    max={fechaHoyPlanta || undefined}
+                    onChange={(evento) => cambiarFechaFinLote(evento.target.value)}
+                    data-testid="fecha-fin-lote"
+                  />
+                </label>
+              ) : null}
+              <label className={CLASE_ETIQUETA}>
+                Hora real de fin del lote
+                <Input
+                  id="hora-fin-lote"
+                  type="time"
+                  value={horaFinLoteEfectiva}
+                  onChange={(evento) => cambiarHoraFinLote(evento.target.value)}
+                  data-testid="hora-fin-lote"
+                />
+              </label>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={CLASE_ETIQUETA}>

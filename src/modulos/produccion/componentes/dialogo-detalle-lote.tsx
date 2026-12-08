@@ -14,6 +14,7 @@ import {
 } from '@/compartido/componentes/ui/dialog';
 import { hoyIso } from '@/modulos/planeacion/utilidades/fechas-planeacion';
 import { turnosDelDia } from '@/modulos/planeacion/utilidades/horario-laboral';
+import { SeccionDesplegable } from '@/compartido/componentes/ui/seccion-desplegable';
 import type { LoteTablero } from '@/modulos/produccion/tipos/indice';
 import { MOTIVOS_PAUSA_CATALOGO } from '@/modulos/produccion/tipos/indice';
 import type { MotivoPausaCatalogo } from '@/modulos/produccion/servicios/consultas-b6-servicio';
@@ -123,67 +124,76 @@ export function DialogoDetalleLote({
             sesion && (puedeOperarSesion || cierreAdminDisponible) ? (
               <div className="grid gap-2 border-t border-borde pt-2">
                 {puedeOperarSesion && lote.estado === 'EN_PROCESO' ? (
-                  <>
-                    <label className="grid gap-1 text-xs font-medium text-texto-secundario">
-                      Motivo de pausa
-                      <Select value={motivoPausa} onChange={(evento) => setMotivoPausa(evento.target.value)}>
-                        {motivosPausa && motivosPausa.length > 0
-                          ? motivosPausa.map((motivo) => (
-                            <option key={motivo.codigo} value={motivo.codigo}>{motivo.nombre}</option>
-                          ))
-                          : MOTIVOS_PAUSA_CATALOGO.map((motivo) => (
-                            <option key={motivo} value={motivo}>{motivo}</option>
-                          ))}
-                      </Select>
-                    </label>
-                    <label className="grid gap-1 text-xs font-medium text-texto-secundario">
-                      Piezas producidas en esta sesión
+                  <SeccionDesplegable
+                    titulo="Pausar sesión"
+                    descripcion="Registra el motivo y las piezas si vas a interrumpir el lote."
+                    dataTestId="pausa-lote"
+                    dataTestIdBoton="abrir-pausa-lote"
+                  >
+                    <div className="grid gap-2">
+                      <label className="grid gap-1 text-xs font-medium text-texto-secundario">
+                        Motivo de pausa
+                        <Select value={motivoPausa} onChange={(evento) => setMotivoPausa(evento.target.value)}>
+                          {motivosPausa && motivosPausa.length > 0
+                            ? motivosPausa.map((motivo) => (
+                              <option key={motivo.codigo} value={motivo.codigo}>{motivo.nombre}</option>
+                            ))
+                            : MOTIVOS_PAUSA_CATALOGO.map((motivo) => (
+                              <option key={motivo} value={motivo}>{motivo}</option>
+                            ))}
+                        </Select>
+                      </label>
+                      <label className="grid gap-1 text-xs font-medium text-texto-secundario">
+                        Piezas producidas en esta sesión
+                        <Input
+                          type="number"
+                          min={0}
+                          max={itemSesion?.pendientePiezas ?? undefined}
+                          step={1}
+                          value={piezasPausa}
+                          onChange={(evento) => setPiezasPausa(evento.target.value)}
+                          aria-invalid={!piezasValidas}
+                          data-testid="piezas-pausa-lote"
+                        />
+                      </label>
+                      {!piezasValidas ? (
+                        <p className="text-xs text-advertencia-texto">
+                          Indica un número entero de piezas que no supere el pendiente del ítem.
+                        </p>
+                      ) : null}
                       <Input
-                        type="number"
-                        min={0}
-                        max={itemSesion?.pendientePiezas ?? undefined}
-                        step={1}
-                        value={piezasPausa}
-                        onChange={(evento) => setPiezasPausa(evento.target.value)}
-                        aria-invalid={!piezasValidas}
-                        data-testid="piezas-pausa-lote"
+                        aria-label="Notas de la pausa"
+                        value={notasPausa}
+                        onChange={(evento) => setNotasPausa(evento.target.value)}
+                        placeholder={requiereNota ? 'Notas obligatorias para este motivo' : 'Notas (opcional)'}
+                        data-testid="notas-pausa-lote"
                       />
-                    </label>
-                    {!piezasValidas ? (
-                      <p className="text-xs text-advertencia-texto">
-                        Indica un número entero de piezas que no supere el pendiente del ítem.
-                      </p>
-                    ) : null}
-                    <Input
-                      aria-label="Notas de la pausa"
-                      value={notasPausa}
-                      onChange={(evento) => setNotasPausa(evento.target.value)}
-                      placeholder={requiereNota ? 'Notas obligatorias para este motivo' : 'Notas (opcional)'}
-                      data-testid="notas-pausa-lote"
-                    />
-                    {requiereNota && !notasPausa.trim() ? (
-                      <p className="text-xs text-advertencia-texto">
-                        Este motivo exige una nota para pausar.
-                      </p>
-                    ) : null}
-                  </>
+                      {requiereNota && !notasPausa.trim() ? (
+                        <p className="text-xs text-advertencia-texto">
+                          Este motivo exige una nota para pausar.
+                        </p>
+                      ) : null}
+                      {onPausar ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variante="contorno"
+                            disabled={procesando || !piezasValidas || (requiereNota && !notasPausa.trim())}
+                            onClick={() => onPausar(lote, {
+                              motivoPausa,
+                              piezasProducidas: piezasDeclaradas,
+                              ...(notasPausa.trim() ? { notas: notasPausa.trim() } : {}),
+                            })}
+                            data-testid="pausar-lote"
+                          >
+                            {procesando ? 'Pausando…' : 'Pausar sesión'}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </SeccionDesplegable>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  {onPausar && puedeOperarSesion && lote.estado === 'EN_PROCESO' ? (
-                    <Button
-                      type="button"
-                      variante="contorno"
-                      disabled={procesando || !piezasValidas || (requiereNota && !notasPausa.trim())}
-                      onClick={() => onPausar(lote, {
-                        motivoPausa,
-                        piezasProducidas: piezasDeclaradas,
-                        ...(notasPausa.trim() ? { notas: notasPausa.trim() } : {}),
-                      })}
-                      data-testid="pausar-lote"
-                    >
-                      {procesando ? 'Pausando…' : 'Pausar sesión'}
-                    </Button>
-                  ) : null}
                   {onFinalizar && (puedeOperarSesion || cierreAdminDisponible) ? (
                     <Button
                       type="button"

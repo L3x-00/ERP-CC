@@ -1954,8 +1954,9 @@ describe('DetalleProcesoOperador', () => {
       sesionActiva: {
         ...proceso.sesionActiva,
         // 40 min con estimado de 15 min: supera el estimado pero no el margen
-        // de 1 h, así que el motivo se pide en el modal.
-        fechaInicio: new Date(Date.now() - 40 * 60_000).toISOString(),
+        // de 1 h, así que el motivo se pide en el modal. El reloj se fija a
+        // media mañana para que la comida del taller no altere el tiempo neto.
+        fechaInicio: relojDeMediaManana(),
       },
     } as typeof proceso;
 

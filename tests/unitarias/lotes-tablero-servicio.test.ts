@@ -186,6 +186,31 @@ describe('lotes visibles en los tableros', () => {
     expect(referencias.size).toBe(0);
   });
 
+  it('estima el ítem sin programación con el reparto de su tiempo estimado', async () => {
+    const datos = {
+      ...DATOS,
+      partidas_orden_produccion: [
+        { id: ITEM1, area_trabajo_codigo: 'LASER', tiempo_estimado_minutos: '12.00' },
+        { id: ITEM2, area_trabajo_codigo: 'LASER', tiempo_estimado_minutos: '10.20' },
+      ],
+      programacion_areas: [{
+        id: 'prog-1', partida_id: ITEM1, horas_estimadas: '0.25',
+        es_continuacion: false, actualizado_en: '2026-11-26T10:00:00.000Z',
+      }],
+      metas_proceso_partida: [
+        { id: 'meta-1', partida_id: ITEM2 },
+        { id: 'meta-2', partida_id: ITEM2 },
+      ],
+    };
+
+    const [lote] = await obtenerLotesTableroServicio(admin(datos), [ORDEN]);
+
+    // IT01 conserva su AR (0.25 h); IT02 reparte 10.2 min entre 2 metas y cae
+    // en el piso de 0.25 h. El lote suma 0.50 h, no 0.25 h.
+    expect(lote?.items.map((item) => item.horasEstimadas)).toEqual([0.25, 0.25]);
+    expect(lote?.limiteHoras).toBeCloseTo(0.5, 2);
+  });
+
   it('proyecta descripción, material, sesión y primera pieza pendiente de la ficha del lote', async () => {
     const datos = {
       corridas: [{
