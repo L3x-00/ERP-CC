@@ -49,6 +49,7 @@ import {
   type SesionProceso,
 } from '@/modulos/produccion/tipos/espacio-operador';
 import { MOTIVO_BLOQUEO_TEXTO } from '@/modulos/produccion/tipos/acciones-proceso';
+import { estimarHorasProceso } from '@/modulos/produccion/utilidades/estimado-proceso';
 import { obtenerMotivosPausaServicio, type MotivoPausaCatalogo } from '@/modulos/produccion/servicios/consultas-b6-servicio';
 import {
   claveLotePartida,
@@ -92,19 +93,7 @@ function fechaIsoLocal(ahora: Date = new Date()): string {
 }
 
 /** Horas de una operación: programación vigente o reparto del tiempo estimado. */
-export function estimarHorasProceso(
-  partida: Pick<FilaPartidaOperativa, 'tiempo_estimado_minutos'>,
-  programacion: Pick<ProgramacionArea, 'horasEstimadas'> | null,
-  totalMetas: number,
-  tieneMeta: boolean,
-): number {
-  if (programacion && programacion.horasEstimadas > 0) {
-    return Math.round(programacion.horasEstimadas * 100) / 100;
-  }
-  const horasPartida = Number(partida.tiempo_estimado_minutos) / 60;
-  const horas = tieneMeta ? horasPartida / Math.max(totalMetas, 1) : horasPartida;
-  return Math.max(Math.round(horas * 100) / 100, 0.25);
-}
+export { estimarHorasProceso };
 
 async function obtenerFilasEnLotes<T>(
   ids: readonly string[],

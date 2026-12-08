@@ -89,24 +89,40 @@ quedan dentro de `SeccionDesplegable` (cerrada por defecto, testids
 `abrir-pausa-lote` / `pausa-lote`). **Finalizar** y **Reanudar** siguen visibles.
 Solo cambia la presentación; el envío es el mismo.
 
-## Punto 5 — Horas estimadas del lote (bloqueado)
+## Punto 5 — Horas estimadas del lote (resuelto)
 
-Hoy `lotes-tablero-servicio.ts` calcula `horasEstimadas` por ítem sumando
-`programacion_areas.horas_estimadas` (sin continuaciones) y `limiteHoras` es la
-suma de los ítems. Para LAS21 (O-1226_06):
+La regla ya estaba documentada en `privado.horas_estimadas_sesion`
+(`20261204090000_cierre_por_estimado.sql`): para un lote se suma el estimado de
+cada ítem de la corrida, igual que `lote.limiteHoras`. Cuando un ítem no tiene
+AR, el cierre individual reparte `tiempo_estimado_minutos` entre sus metas con
+piso de 0.25 h (`estimarHorasProceso`, con pruebas en `espacio-operador`). El
+error era que el lote no aplicaba ese respaldo: IT02 no tenía AR y aportaba 0 h.
+
+Implementación 2026-12-08:
+
+- `lotes-tablero-servicio.ts`: si un ítem no tiene AR vigente, usa
+  `estimarHorasProceso` con el número de metas de la partida. `horasEstimadas`
+  por ítem y `limiteHoras` quedan consistentes.
+- Migración `20261208120000`: misma precedencia en
+  `privado.horas_estimadas_sesion`, para que el motivo y la aprobación del
+  cierre partan del mismo número que la UI.
+- `estimarHorasProceso` se movió a `utilidades/estimado-proceso.ts` y se
+  reexporta desde `espacio-operador-servicio` (evita el ciclo de imports).
+- LAS21 pasa de 0.25 h a **0.50 h** (0.25 de IT01 + 0.25 de IT02).
+- Pruebas: unitaria del tablero y pgTAP `estimado_lote_respaldo.test.sql`.
+
+Números del caso, para referencia:
 
 | Fuente | IT01 | IT02 | Total |
 | --- | --- | --- | --- |
-| `programacion_areas` (hoy) | 0.25 h | sin AR | **0.25 h** |
+| `programacion_areas` sin respaldo | 0.25 h | sin AR | **0.25 h** |
 | Ruteo completo del snapshot | 0.20 h (0.15 LASER + 0.05 DOB) | 0.17 h (0.13 + 0.04) | **0.37 h** |
 | Solo el proceso del lote (LASER) | 0.15 h | 0.13 h | **0.28 h** |
-| `tiempo_estimado_minutos` de partida | 12.0 min | 10.2 min | **0.37 h** |
-| Expectativa del PO | — | — | **0.50 h** |
+| Regla documentada con respaldo | 0.25 h (AR) | 0.25 h (10.2 min / 2 metas, piso) | **0.50 h** |
 
-Ninguna regla produce 0.50 h; 0.50 = 2 × 0.25 h (la AR de IT01 repetida en ambos
-ítems). Hay que definir la fuente antes de codificar. La opción natural para el
-cliente es ruteo por ítem con respaldo a `tiempo_estimado_minutos` (funciona
-también en copias, que no tienen snapshot), pero da 0.37 h, no 0.50 h.
+La expectativa del PO (0.50 h) coincide con la regla documentada una vez que el
+ítem sin AR deja de aportar 0 h. El ruteo no se usa como fuente: se usa el
+tiempo estimado de la partida, que ya es la suma de su ruteo.
 
 ## Punto 6 — Fin real y motivo en el cierre (implementado)
 
@@ -160,9 +176,11 @@ conserva. Es irreversible, por eso requiere autorización explícita.
 - Tras la reparación: consultas de control de sesión, corrida, AR, avances y
   consumo; cierre de prueba con el modal nuevo.
 
-## Decisiones pendientes del PO
+## Decisiones del PO
 
-1. Fuente de las horas estimadas del lote (ruteo 0.37 h / solo proceso 0.28 h /
-   AR actual 0.25 h / otra regla que dé 0.50 h).
-2. Autorización de la reparación de O-1226_06 y si se implementa como migración
-   con guardas o como SQL puntual revisado.
+1. Horas estimadas del lote: la regla documentada (suma por ítem, con respaldo
+   en `tiempo_estimado_minutos` y piso de 0.25 h) da 0.50 h para LAS21.
+   Implementada.
+2. Reparación de O-1226_06: autorizada como migración con guardas. Se hará en
+   un PR posterior al despliegue de este cambio, para que el operador cierre con
+   el modal nuevo.

@@ -904,3 +904,9 @@ Desde el 2026-12-02 la guardia de autorización (`obtenerUsuarioServidor`) usa l
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | El E2E del cierre veía el modal de motivo y lo confirmaba, pero `sesiones_trabajo.motivo_exceso` quedaba nulo; la misma prueba pasaba por otra ruta que reenviaba el objeto completo | `espacio-operador.tsx` reconstruía el payload del cierre campo por campo: `usarHoraServidor`, `motivoExceso` y `detalleExceso` no estaban en la lista y se descartaban sin error | Un proveedor que envuelve una Server Action reenvía el payload completo (`datosCierreParaAccion`) y agrega solo su contexto. Cubrir el adaptador con una prueba que compare el objeto recibido, además del E2E que valida el efecto persistido |
+
+## 120. El estimado del lote se quedaba a la mitad cuando un ítem no tenía AR
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| LAS21 (O-1226_06) mostraba 0.25 h de estimado con dos ítems en la corrida; IT02 no tenía programación y no aportaba horas | `lotes-tablero-servicio` y `privado.horas_estimadas_sesion` sumaban solo `programacion_areas.horas_estimadas`; el respaldo por `tiempo_estimado_minutos` existía únicamente para sesiones individuales | El estimado de un lote suma el de cada ítem de la corrida. Si un ítem no tiene AR vigente, se reparte su `tiempo_estimado_minutos` entre sus metas con piso de 0.25 h (misma precedencia de `estimarHorasProceso`). Cubrir con pgTAP `estimado_lote_respaldo.test.sql` y unitaria del tablero. Estado 2026-12-08: migración `20261208120000` |

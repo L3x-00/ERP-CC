@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/compartido/tipos/supabase';
 import { dividirEnLotes } from '@/modulos/ordenes/utilidades/lotes';
+import { estimarHorasProceso } from '@/modulos/produccion/utilidades/estimado-proceso';
 import { obtenerCorridasConPrimeraPiezaPendiente } from '@/modulos/produccion/servicios/primera-pieza-corrida';
 import type {
   CorridaItem,
@@ -49,6 +50,31 @@ async function enLotes<T>(
     filas.push(...(data ?? []));
   }
   return filas;
+}
+
+/** Cuenta las metas de cada partida para repartir el estimado sin programación. */
+async function contarMetasPorPartida(
+  cliente: Admin,
+  partidaIds: readonly string[],
+): Promise<Map<string, number>> {
+  const conteo = new Map<string, number>();
+  for (const lote of dividirEnLotes(partidaIds)) {
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await cliente
+        .from('metas_proceso_partida')
+        .select('partida_id')
+        .in('partida_id', lote)
+        .order('partida_id')
+        .order('id')
+        .range(desde, desde + 999);
+      if (error) throw new Error(error.message);
+      for (const fila of data ?? []) {
+        conteo.set(fila.partida_id, (conteo.get(fila.partida_id) ?? 0) + 1);
+      }
+      if (!data || data.length < 1000) break;
+    }
+  }
+  return conteo;
 }
 
 /**
@@ -139,9 +165,10 @@ export async function obtenerLotesTableroServicio(
       material_id: string | null;
       catalogo_material_id: string | null;
       area_trabajo_codigo: string | null;
+      tiempo_estimado_minutos: string | number | null;
     }>(partidaIds, (lote) => cliente
       .from('partidas_orden_produccion')
-      .select('id, orden_id, codigo_item, codigo_pieza, descripcion, cantidad_solicitada, cantidad_producida, material_id, catalogo_material_id, area_trabajo_codigo')
+      .select('id, orden_id, codigo_item, codigo_pieza, descripcion, cantidad_solicitada, cantidad_producida, material_id, catalogo_material_id, area_trabajo_codigo, tiempo_estimado_minutos')
       .in('id', lote)
       .range(0, 999)),
     enLotes<{
@@ -235,6 +262,26 @@ export async function obtenerLotesTableroServicio(
       programacion.partida_id,
       (horasPorPartida.get(programacion.partida_id) ?? 0) + (Number.isFinite(horas) ? horas : 0),
     );
+  }
+
+  // Una partida sin programación vigente no debe aportar 0 h al lote: se
+  // reparte su tiempo estimado entre sus metas con el mismo piso de 0.25 h que
+  // usa el cierre individual (`estimarHorasProceso`). Así un lote de ítems con
+  // el mismo proceso suma el estimado de cada ítem aunque falte una AR.
+  const partidasSinEstimado = partidaIds.filter(
+    (partidaId) => (horasPorPartida.get(partidaId) ?? 0) <= 0,
+  );
+  if (partidasSinEstimado.length > 0) {
+    const metasPorPartida = await contarMetasPorPartida(cliente, partidasSinEstimado);
+    for (const partidaId of partidasSinEstimado) {
+      const partida = partidasPorId.get(partidaId);
+      if (!partida) continue;
+      const totalMetas = metasPorPartida.get(partidaId) ?? 0;
+      horasPorPartida.set(
+        partidaId,
+        estimarHorasProceso(partida, null, totalMetas, totalMetas > 0),
+      );
+    }
   }
   const sesionPorCorrida = new Map<string, SesionLote>();
   const sesionesOrdenadas = [...sesiones].sort((primera, segunda) => {
