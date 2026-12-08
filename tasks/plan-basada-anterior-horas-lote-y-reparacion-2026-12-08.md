@@ -136,7 +136,7 @@ tiempo estimado de la partida, que ya es la suma de su ruteo.
 - El aviso de aprobación se conserva; el servidor mantiene su piso
   (`horas > 2 * estimado` y `estimado >= 1` o `horas > estimado + 1`).
 
-## Reparación de O-1226_06 / LAS21 (requiere autorización)
+## Reparación de O-1226_06 / LAS21 (implementada como migración)
 
 Firma del error (verificada en remoto):
 
@@ -167,6 +167,19 @@ tiempo hasta ese cierre.
 
 Riesgo: la reparación borra avance y tiempos del cierre errado; el consumo se
 conserva. Es irreversible, por eso requiere autorización explícita.
+
+Implementación (`20261208130000_reparar_lote_las21.sql`):
+
+- Un solo bloque `DO` con guardas por sesión (estado, inicio, fin, piezas),
+  corrida (`LAS21`, `COMPLETADA`), orden (`O-1226_06`, `en_proceso`), AR
+  (`completada`), 2 avances exactos de 60/50 pz creados en el cierre y 2 tiempos
+  de la sesión. Cualquier desviación aborta con excepción.
+- Si la sesión no existe (bases nuevas o de CI) no hace nada: la migración es un
+  no-op y no rompe el pipeline.
+- Elimina avances y tiempos, reabre sesión/corrida/AR y registra el evento
+  `reparacion_reapertura_lote` con el antes/después. Conserva `fecha_inicio` y el
+  consumo de material.
+- No toca otras órdenes, operadores ni configuraciones.
 
 ## Verificación
 
