@@ -120,9 +120,16 @@ describe('fecha de conclusión del cierre', () => {
     expect(valorFinPrellenadoSesion(
       '2026-12-04T07:10:32.000Z',
       ahora,
-      0.25,
       new Date('2026-12-04T12:40:14.000Z'),
     )).toBe('2026-12-04T04:40');
+  });
+
+  it('prellena con el reloj actual y nunca con el fin estimado', () => {
+    expect(valorFinPrellenadoSesion(
+      '2026-12-04T07:10:32.000Z',
+      ahora,
+      null,
+    )).toBe('2026-12-05T10:00');
   });
 });
 

@@ -116,6 +116,7 @@ describe('DialogoDetalleLote', () => {
     expect(screen.getByTestId('material-lote-partida-1').textContent).toContain('LAM-CR-14');
     expect(screen.getByTestId('item-lote-partida-2').textContent).toContain('Primera pieza pendiente');
 
+    fireEvent.click(screen.getByTestId('abrir-pausa-lote'));
     fireEvent.click(screen.getByTestId('pausar-lote'));
     expect(onPausar).toHaveBeenCalledWith(LOTE_EN_CURSO, { motivoPausa: 'DUDA', piezasProducidas: 0 });
 
@@ -124,6 +125,21 @@ describe('DialogoDetalleLote', () => {
 
     fireEvent.click(screen.getByTestId('ver-item-lote-partida-1'));
     expect(onAbrirItem).toHaveBeenCalledWith('partida-1');
+  });
+
+  it('mantiene la pausa plegada hasta que el operador la abre', () => {
+    render(createElement(DialogoDetalleLote, {
+      lote: LOTE_EN_CURSO,
+      puedeOperar: true,
+      onPausar: vi.fn(),
+      onCerrar: vi.fn(),
+    }));
+
+    const seccion = screen.getByTestId('pausa-lote');
+    expect(seccion.getAttribute('data-estado')).toBe('cerrado');
+    fireEvent.click(screen.getByTestId('abrir-pausa-lote'));
+    expect(seccion.getAttribute('data-estado')).toBe('abierto');
+    expect(screen.getByTestId('piezas-pausa-lote')).toBeTruthy();
   });
 
   it('oculta pausar y finalizar cuando la sesión la lleva otro operador', () => {

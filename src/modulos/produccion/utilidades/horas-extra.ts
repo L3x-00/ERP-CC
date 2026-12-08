@@ -151,15 +151,16 @@ export function valorDatetimeLocalPlanta(fecha: Date): string {
 }
 
 /**
- * Fin que se precarga en el cierre: el corte de jornada si la sesión está
- * pausada, el inicio más el estimado si ese momento ya pasó, o el reloj actual.
+ * Fin que se precarga en el cierre: el corte de jornada si la sesión quedó
+ * pausada por jornada, o el reloj actual. Nunca se precarga el fin estimado:
+ * cuando ese momento ya había pasado, el lote se cerraba solo, con las horas
+ * del estimado, sin declarar la hora real ni el motivo del exceso.
  * Devuelve fecha y hora juntas para no perder el día cuando la sesión cruzó la
  * medianoche o quedó abierta de un día anterior.
  */
 export function valorFinPrellenadoSesion(
   fechaInicioSesion: string,
   ahora: Date,
-  limiteHoras: number,
   finJornada: Date | null,
 ): string {
   const inicio = new Date(fechaInicioSesion);
@@ -167,13 +168,7 @@ export function valorFinPrellenadoSesion(
     && (Number.isNaN(inicio.getTime()) || finJornada.getTime() >= inicio.getTime())) {
     return valorDatetimeLocalPlanta(finJornada);
   }
-  if (Number.isNaN(inicio.getTime())) return '';
-  const horas = Number.isFinite(limiteHoras) ? Math.max(limiteHoras, 0) : 0;
-  const finEstimado = new Date(inicio.getTime() + horas * 3_600_000);
-  const referencia = horas > 0 && finEstimado.getTime() <= ahora.getTime()
-    ? finEstimado
-    : ahora;
-  return valorDatetimeLocalPlanta(referencia);
+  return valorDatetimeLocalPlanta(ahora);
 }
 
 /**
