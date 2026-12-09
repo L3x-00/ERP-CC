@@ -100,6 +100,57 @@ export function maximoHorasVisiblesBloque(horas: number | null): number | undefi
 }
 
 /**
+ * Tiempo real de un bloque en un solo texto `h:mm`.
+ *
+ * Se trunca a minutos completos, igual que `horasBloquePausa`: ofrecer un
+ * minuto de más vuelve a chocar con el tope real de la pausa.
+ */
+export function textoTiempoAvance(horas: number): string {
+  const totalMinutos = Number.isFinite(horas) ? Math.max(0, Math.floor(horas * 60)) : 0;
+  return `${Math.floor(totalMinutos / 60)}:${String(totalMinutos % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Máscara `h:mm` tolerante al teclado numérico de la tablet: solo dígitos y
+ * dos puntos. Sin dos puntos, los últimos dos dígitos son minutos
+ * (`130` → `1:30`); con dos puntos se respeta lo que escribió el operador.
+ */
+export function mascaraTiempoAvance(texto: string): string {
+  const dosPuntos = texto.indexOf(':');
+  if (dosPuntos >= 0) {
+    const horas = texto.slice(0, dosPuntos).replace(/\D/g, '').slice(0, 2);
+    const minutos = texto.slice(dosPuntos + 1).replace(/\D/g, '').slice(0, 2);
+    return `${horas === '' ? '0' : horas}:${minutos}`;
+  }
+  const digitos = texto.replace(/\D/g, '').slice(0, 4);
+  if (digitos.length <= 2) return digitos;
+  return `${digitos.slice(0, -2)}:${digitos.slice(-2)}`;
+}
+
+/**
+ * Interpreta lo escrito en el campo único. Un texto vacío equivale a 0:00;
+ * cualquier minuto fuera de 0–59 es inválido.
+ */
+export function interpretarTiempoAvance(
+  texto: string,
+): { horas: number; minutos: number } | null {
+  const enmascarado = mascaraTiempoAvance(texto.trim());
+  if (enmascarado === '') return { horas: 0, minutos: 0 };
+  const [horasTexto, minutosTexto] = enmascarado.split(':');
+  const horas = Number(horasTexto || 0);
+  const minutos = Number(minutosTexto || 0);
+  if (!Number.isInteger(horas) || !Number.isInteger(minutos) || minutos > 59) return null;
+  return { horas, minutos };
+}
+
+/** Completa la captura a `h:mm` al salir del campo, sin inventar minutos. */
+export function normalizarTiempoAvance(texto: string): string {
+  const partes = interpretarTiempoAvance(texto);
+  if (!partes) return texto;
+  return textoTiempoAvance(partes.horas + partes.minutos / 60);
+}
+
+/**
  * C31/A15: tiempo acumulado en lenguaje de reloj, sin decimales que se puedan
  * leer como «0 horas con 91 minutos».
  */
