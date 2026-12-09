@@ -93,7 +93,11 @@ import {
   etiquetaFechaHoraNegocio,
   horasBloquePausa,
   horasLegibles,
+  interpretarTiempoAvance,
+  mascaraTiempoAvance,
+  normalizarTiempoAvance,
   tamanoLegible,
+  textoTiempoAvance,
   textoCompromiso,
   tiempoAcumuladoLegible,
   turnoLegible,
@@ -111,16 +115,9 @@ export type ResultadoOperacion =
   | { exito: false; error: string; codigo?: string };
 
 /**
- * El tiempo real del bloque se captura en horas y minutos enteros. Se trunca a
+ * El tiempo real del bloque se captura en un solo campo `h:mm`. Se trunca a
  * minutos completos para no ofrecer un valor mayor a la duración del bloque.
  */
-function partesHorasAvance(horas: number): { horas: string; minutos: string } {
-  const totalMinutos = Number.isFinite(horas) ? Math.max(0, Math.floor(horas * 60)) : 0;
-  return {
-    horas: String(Math.floor(totalMinutos / 60)),
-    minutos: String(totalMinutos % 60),
-  };
-}
 
 interface ResumenCierreSesion {
   material: MaterialPiso;
@@ -388,11 +385,8 @@ export function DetalleProcesoOperador({
   const [avancePiezas, setAvancePiezas] = useState(
     () => (sesionAvanceInicial ? String(sesionAvanceInicial.piezasProducidas) : '0'),
   );
-  const [avanceHoras, setAvanceHoras] = useState(
-    () => (sesionAvanceInicial ? partesHorasAvance(sesionAvanceInicial.horasNetas).horas : '0'),
-  );
-  const [avanceMinutos, setAvanceMinutos] = useState(
-    () => (sesionAvanceInicial ? partesHorasAvance(sesionAvanceInicial.horasNetas).minutos : '0'),
+  const [avanceTiempo, setAvanceTiempo] = useState(
+    () => (sesionAvanceInicial ? textoTiempoAvance(sesionAvanceInicial.horasNetas) : '0:00'),
   );
   const [avanceNotas, setAvanceNotas] = useState('');
   // C21: corrección de cualquier sesión pausada y consumo opcional.
@@ -811,11 +805,9 @@ export function DetalleProcesoOperador({
     setMensaje(resultado);
   }
 
-  /** Mantiene el par horas/minutos sincronizado al ajustar o cambiar de bloque. */
+  /** Mantiene el campo único sincronizado al ajustar o cambiar de bloque. */
   function fijarHorasAvance(horas: number): void {
-    const partes = partesHorasAvance(horas);
-    setAvanceHoras(partes.horas);
-    setAvanceMinutos(partes.minutos);
+    setAvanceTiempo(textoTiempoAvance(horas));
   }
 
   /** C21: declara piezas y tiempo real de cualquier sesión pausada. */
@@ -827,24 +819,16 @@ export function DetalleProcesoOperador({
     // El tiempo real es del bloque pausado, no del proceso completo. Se valida
     // aquí con el mismo límite del servidor para no gastar el viaje ni caer en
     // un bucle de «ajustar y volver a fallar».
-    const horasEnteras = Number(avanceHoras) || 0;
-    const minutosDeclarados = Number(avanceMinutos) || 0;
-    const horasDeclaradas = horasEnteras + minutosDeclarados / 60;
-    const maximoBloque = sesionActual ? horasBloquePausa(sesionActual) : null;
-    if (
-      !Number.isFinite(horasDeclaradas)
-      || horasDeclaradas < 0
-      || !Number.isInteger(horasEnteras)
-      || !Number.isInteger(minutosDeclarados)
-      || minutosDeclarados < 0
-      || minutosDeclarados > 59
-    ) {
+    const tiempoDeclarado = interpretarTiempoAvance(avanceTiempo);
+    if (!tiempoDeclarado) {
       setErrorAvance({
         titulo: 'Tiempo real inválido',
-        mensaje: 'Indica las horas y los minutos reales de este bloque (los minutos van de 0 a 59).',
+        mensaje: 'Escribe el tiempo real de este bloque como horas:minutos (por ejemplo, 1:30).',
       });
       return;
     }
+    const horasDeclaradas = tiempoDeclarado.horas + tiempoDeclarado.minutos / 60;
+    const maximoBloque = sesionActual ? horasBloquePausa(sesionActual) : null;
     if (maximoBloque !== null && horasDeclaradas > maximoBloque) {
       mostrarErrorAvance({
         error: 'El tiempo real no puede ser mayor al que duró el bloque de pausa',
@@ -967,7 +951,10 @@ export function DetalleProcesoOperador({
     // Se trunca a minutos completos: un máximo redondeado hacia arriba supera
     // la duración real y el reintento vuelve a fallar (bucle de O-1126_09).
     const maximo = sesion ? horasBloquePausa(sesion) : null;
-    const horasDeclaradas = (Number(avanceHoras) || 0) + (Number(avanceMinutos) || 0) / 60;
+    const tiempoDeclarado = interpretarTiempoAvance(avanceTiempo);
+    const horasDeclaradas = tiempoDeclarado
+      ? tiempoDeclarado.horas + tiempoDeclarado.minutos / 60
+      : 0;
     const acciones: DatosErrorCierre['acciones'] = [];
     let mensaje = resultado.error;
     if (resultado.codigo === 'horas_reales_exceden_sesion') {
@@ -1803,7 +1790,6 @@ export function DetalleProcesoOperador({
               {proceso.prioridad !== 'normal' ? (
                 <Badge variante="alerta">Prioridad {proceso.prioridad}</Badge>
               ) : null}
-              {proceso.columna === 'lista' ? <Badge variante="exito">Proceso completado</Badge> : null}
             </DialogTitle>
             <DialogDescription>
               {proceso.clienteNombre} · {proceso.descripcion ?? 'Sin descripción de pieza'}
@@ -1820,7 +1806,6 @@ export function DetalleProcesoOperador({
               {proceso.prioridad !== 'normal' ? (
                 <Badge variante="alerta">Prioridad {proceso.prioridad}</Badge>
               ) : null}
-              {proceso.columna === 'lista' ? <Badge variante="exito">Proceso completado</Badge> : null}
             </h2>
             <p className="text-sm text-texto-secundario">
               {proceso.clienteNombre} · {proceso.descripcion ?? 'Sin descripción de pieza'}
@@ -1837,89 +1822,176 @@ export function DetalleProcesoOperador({
       ) : null}
 
       <section
-        aria-label="Resumen de la orden"
+        aria-label="Datos de la operación"
         className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-2/60 p-3"
         data-testid="resumen-orden-operador"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wide text-texto-tenue">Ruta de fabricación</p>
-            <p className="mt-1 flex flex-wrap items-center gap-1 text-sm font-medium text-texto-primario">
-              {(proceso.procesosRuteo.length > 0
-                ? proceso.procesosRuteo
-                : [{
-                  id: proceso.metaProcesoId ?? `${proceso.partidaId}:sin-proceso`,
-                  secuencia: proceso.secuencia,
-                  nombre: proceso.procesoNombre,
-                  hechoPiezas: proceso.hechoPiezas,
-                  metaPiezas: proceso.metaPiezas,
-                }]
-              ).map((paso, indice) => {
-                const actual = paso.id === proceso.metaProcesoId
-                  || (proceso.metaProcesoId === null && paso.id === `${proceso.partidaId}:sin-proceso`);
-                return (
-                  <span key={paso.id}>
-                    {indice > 0 ? <span className="mx-1 text-texto-tenue">→</span> : null}
-                    <span className={actual ? 'font-semibold text-acento-texto' : undefined}>
-                      {indice + 1}. {paso.nombre}
-                    </span>
-                  </span>
-                );
-              })}
-            </p>
+            <h3 className="text-sm font-semibold text-texto-primario">
+              Esta operación: {proceso.secuencia}. {proceso.procesoNombre}
+            </h3>
+            <p className="text-xs text-texto-secundario">{proceso.areaNombre}</p>
           </div>
           <Badge variante={proceso.columna === 'lista' ? 'exito' : proceso.columna === 'pausada' ? 'alerta' : 'info'}>
             {ETIQUETAS_COLUMNA[proceso.columna]}
           </Badge>
         </div>
+
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-texto-tenue">Ruta de fabricación</p>
+          <p className="mt-1 flex flex-wrap items-center gap-1 text-sm font-medium text-texto-primario">
+            {(proceso.procesosRuteo.length > 0
+              ? proceso.procesosRuteo
+              : [{
+                id: proceso.metaProcesoId ?? `${proceso.partidaId}:sin-proceso`,
+                secuencia: proceso.secuencia,
+                nombre: proceso.procesoNombre,
+                hechoPiezas: proceso.hechoPiezas,
+                metaPiezas: proceso.metaPiezas,
+              }]
+            ).map((paso, indice) => {
+              const actual = paso.id === proceso.metaProcesoId
+                || (proceso.metaProcesoId === null && paso.id === `${proceso.partidaId}:sin-proceso`);
+              return (
+                <span key={paso.id}>
+                  {indice > 0 ? <span className="mx-1 text-texto-tenue">→</span> : null}
+                  <span className={actual ? 'font-semibold text-acento-texto' : undefined}>
+                    {indice + 1}. {paso.nombre}
+                  </span>
+                </span>
+              );
+            })}
+          </p>
+        </div>
+
+        {proceso.corridaReferencia ? (
+          <p
+            className="rounded-md bg-superficie px-3 py-2 text-xs text-texto-secundario"
+            data-testid={`corrida-operacion-${proceso.id}`}
+          >
+            {proceso.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en' : 'En'}
+            {' '}
+            {referenciaEsLote(proceso.corridaReferencia) ? 'lote' : 'corrida'}
+            {' '}
+            <strong className="font-mono text-texto-primario">{proceso.corridaReferencia.codigo}</strong>
+            {' · '}la pieza conserva su avance y su flujo normal.
+          </p>
+        ) : null}
+        {proceso.piezasDisponibles !== null && proceso.piezasDisponibles > 0 ? (
+          <p
+            className="rounded-md bg-acento-suave px-3 py-2 text-sm text-acento-texto"
+            data-testid="aviso-piezas-disponibles"
+          >
+            <strong className="tabular-nums">{formatearNumero(proceso.piezasDisponibles, 0)}</strong>
+            {' disponibles para '}{verboProceso(proceso.procesoNombre, proceso.areaMacro)}
+            {proceso.procesoPrevioNombre ? `, listas desde ${proceso.procesoPrevioNombre}` : ''}.
+          </p>
+        ) : null}
+        {sugerenciaLote && onCrearLote && !soloDetalle ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-acento/40 bg-acento-suave p-2"
+            data-testid={`sugerencia-lote-detalle-${sugerenciaLote.clave}`}
+          >
+            <p className="min-w-0 flex-1 text-xs text-texto-primario">{sugerenciaLote.mensaje}</p>
+            <Button
+              type="button"
+              tamano="sm"
+              disabled={creandoLote || procesando}
+              onClick={() => void onCrearLote(sugerenciaLote)}
+              data-testid={`crear-lote-detalle-${sugerenciaLote.clave}`}
+            >
+              {creandoLote ? 'Creando…' : 'Crear Lote'}
+            </Button>
+          </div>
+        ) : null}
+        {motivoSinLote && !soloDetalle && !sugerenciaLote ? (
+          <p
+            className="rounded-md bg-superficie px-3 py-2 text-xs text-texto-secundario"
+            data-testid="motivo-sin-lote"
+          >
+            {motivoSinLote}
+          </p>
+        ) : null}
         <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
           <Dato etiqueta="Estado" valor={etiquetaEstadoOrden(proceso.estadoOrden)} />
           <Dato etiqueta="Fecha entrega" valor={etiquetaDiaLargo(proceso.fechaCompromiso)} />
-          <Dato etiqueta="Planeado" valor={proceso.programacion ? etiquetaDiaLargo(proceso.programacion.fecha) : 'Sin programar'} />
           <Dato
-            etiqueta="Sesiones"
-            valor={`${proceso.sesiones.length} registrada${proceso.sesiones.length === 1 ? '' : 's'}`}
+            etiqueta="Planeado"
+            valor={proceso.programacion ? etiquetaDiaLargo(proceso.programacion.fecha) : 'Sin programar'}
           />
+          <Dato etiqueta="Horas estimadas" valor={horasLegibles(proceso.horasEstimadas)} />
+          <Dato
+            etiqueta="Meta"
+            valor={`${formatearNumero(proceso.hechoPiezas, 0)}/${formatearNumero(proceso.metaPiezas, 0)} ${proceso.unidadMedida}`}
+          />
+          <Dato etiqueta="Pendiente" valor={`${formatearNumero(proceso.pendientePiezas, 0)} ${proceso.unidadMedida}`} />
+          <Dato
+            etiqueta="Programación"
+            valor={proceso.programacion
+              ? `${turnoLegible(proceso.programacion.turno)} · ${
+                [proceso.programacion.recursoCodigo, proceso.programacion.recursoNombre]
+                  .filter(Boolean)
+                  .join(' · ') || 'recurso'
+              }`
+              : 'Sin programar'}
+          />
+          <Dato
+            etiqueta="Material"
+            valor={proceso.material
+              ? `${proceso.material.codigo} · ${proceso.material.nombre}`
+              : 'Sin material registrado'}
+          />
+          <Dato
+            etiqueta="Medidas"
+            valor={proceso.material?.anchoMm && proceso.material.largoMm
+              ? `${formatearNumero(proceso.material.anchoMm, 0)} × ${formatearNumero(proceso.material.largoMm, 0)} mm`
+              : '—'}
+          />
+          <Dato
+            etiqueta="Cantidad"
+            valor={`${formatearNumero(proceso.cantidadSolicitada, 0)} ${proceso.unidadMedida}`}
+          />
+          {proceso.piezasDisponibles !== null && proceso.piezasDisponibles <= 0 ? (
+            <Dato
+              etiqueta="Piezas disponibles"
+              valor={`0 ${proceso.unidadMedida}${proceso.procesoPrevioNombre ? ` · de ${proceso.procesoPrevioNombre}` : ''}`}
+            />
+          ) : null}
+          {proceso.esExterno ? <Dato etiqueta="Externo" valor={proceso.proveedorExterno ?? 'Sí'} /> : null}
         </dl>
+        {proceso.sesionActiva ? (
+          <div
+            className="flex flex-wrap items-center gap-2 rounded-md border border-borde bg-superficie px-3 py-2 text-sm"
+            data-testid="sesion-en-curso-detalle"
+          >
+            <span
+              className="font-medium text-texto-primario"
+              data-testid="tiempo-acumulado-detalle"
+            >
+              Tiempo del proceso: {tiempoAcumuladoLegible(proceso.horasAcumuladas ?? 0)}
+            </span>
+            <span className="text-texto-tenue">Bloque actual</span>
+            <ContadorSesionVivo
+              fechaInicio={proceso.sesionActiva.fechaInicio}
+              limiteHoras={proceso.horasEstimadas}
+              testId="contador-sesion-detalle"
+            />
+            <span className="text-texto-secundario">
+              Sesión iniciada {etiquetaFechaHoraNegocio(proceso.sesionActiva.fechaInicio)} (hora del taller)
+            </span>
+            <span className="text-xs text-texto-tenue">
+              Si ya se superó el estimado, cierra la sesión igual: se registra el tiempo real.
+            </span>
+          </div>
+        ) : null}
+        <div className="grid gap-1">
+          <p className="text-xs uppercase tracking-wide text-texto-tenue">Avance del proceso</p>
+          <BarraProgreso valor={proceso.porcentaje} tono={proceso.columna === 'lista' ? 'exito' : 'acento'} mostrarPorcentaje etiqueta="Avance del proceso" />
+        </div>
       </section>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <section aria-label="Qué fabricar" className="rounded-lg border border-borde p-3">
-          <h3 className="mb-2 text-sm font-semibold text-texto-primario">Qué fabricar</h3>
-          <dl className="grid gap-2 text-sm">
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-texto-tenue">Descripción</dt>
-              <dd className="break-words font-medium text-texto-primario">
-                {proceso.descripcion ?? 'Sin descripción de pieza'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-texto-tenue">Material</dt>
-              <dd className="break-words">
-                {proceso.material
-                  ? `${proceso.material.codigo} · ${proceso.material.nombre}`
-                  : 'Sin material registrado'}
-              </dd>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-texto-tenue">Medidas</dt>
-                <dd>
-                  {proceso.material?.anchoMm && proceso.material.largoMm
-                    ? `${formatearNumero(proceso.material.anchoMm, 0)} × ${formatearNumero(proceso.material.largoMm, 0)} mm`
-                    : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-texto-tenue">Cantidad</dt>
-                <dd className="tabular-nums">
-                  {formatearNumero(proceso.cantidadSolicitada, 0)} {proceso.unidadMedida}
-                </dd>
-              </div>
-            </div>
-          </dl>
-        </section>
-
         <section aria-label="Archivos de la orden" className="rounded-lg border border-borde p-3">
           <h3 className="mb-2 text-sm font-semibold text-texto-primario">
             Planos y archivos ({proceso.archivos.length})
@@ -1977,118 +2049,6 @@ export function DetalleProcesoOperador({
           </section>
         ) : null}
       </div>
-
-      <section aria-label="Datos de la operación" className="rounded-lg border border-borde p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-texto-primario">
-            Esta operación: {proceso.secuencia}. {proceso.procesoNombre}
-          </h3>
-          <span className="text-xs text-texto-secundario">{proceso.areaNombre}</span>
-        </div>
-        {proceso.corridaReferencia ? (
-          <p
-            className="mb-3 rounded-md bg-superficie-2 px-3 py-2 text-xs text-texto-secundario"
-            data-testid={`corrida-operacion-${proceso.id}`}
-          >
-            {proceso.corridaReferencia.estado === 'COMPLETADA' ? 'Trabajado en' : 'En'}
-            {' '}
-            {referenciaEsLote(proceso.corridaReferencia) ? 'lote' : 'corrida'}
-            {' '}
-            <strong className="font-mono text-texto-primario">{proceso.corridaReferencia.codigo}</strong>
-            {' · '}la pieza conserva su avance y su flujo normal.
-          </p>
-        ) : null}
-        {proceso.piezasDisponibles !== null && proceso.piezasDisponibles > 0 ? (
-          <p
-            className="mb-3 rounded-md bg-acento-suave px-3 py-2 text-sm text-acento-texto"
-            data-testid="aviso-piezas-disponibles"
-          >
-            <strong className="tabular-nums">{formatearNumero(proceso.piezasDisponibles, 0)}</strong>
-            {' disponibles para '}{verboProceso(proceso.procesoNombre, proceso.areaMacro)}
-            {proceso.procesoPrevioNombre ? `, listas desde ${proceso.procesoPrevioNombre}` : ''}.
-          </p>
-        ) : null}
-        {sugerenciaLote && onCrearLote && !soloDetalle ? (
-          <div
-            className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-acento/40 bg-acento-suave p-2"
-            data-testid={`sugerencia-lote-detalle-${sugerenciaLote.clave}`}
-          >
-            <p className="min-w-0 flex-1 text-xs text-texto-primario">{sugerenciaLote.mensaje}</p>
-            <Button
-              type="button"
-              tamano="sm"
-              disabled={creandoLote || procesando}
-              onClick={() => void onCrearLote(sugerenciaLote)}
-              data-testid={`crear-lote-detalle-${sugerenciaLote.clave}`}
-            >
-              {creandoLote ? 'Creando…' : 'Crear Lote'}
-            </Button>
-          </div>
-        ) : null}
-        {motivoSinLote && !soloDetalle && !sugerenciaLote ? (
-          <p
-            className="mb-3 rounded-md bg-superficie-2 px-3 py-2 text-xs text-texto-secundario"
-            data-testid="motivo-sin-lote"
-          >
-            {motivoSinLote}
-          </p>
-        ) : null}
-        <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          <Dato
-            etiqueta="Meta"
-            valor={`${formatearNumero(proceso.hechoPiezas, 0)}/${formatearNumero(proceso.metaPiezas, 0)} ${proceso.unidadMedida}`}
-          />
-          <Dato etiqueta="Pendiente" valor={`${formatearNumero(proceso.pendientePiezas, 0)} ${proceso.unidadMedida}`} />
-          <Dato etiqueta="Horas estimadas" valor={horasLegibles(proceso.horasEstimadas)} />
-          <Dato
-            etiqueta="Programación"
-            valor={proceso.programacion
-              ? `${proceso.procesoNombre} · ${turnoLegible(proceso.programacion.turno)} · ${
-                [proceso.programacion.recursoCodigo, proceso.programacion.recursoNombre]
-                  .filter(Boolean)
-                  .join(' · ') || 'recurso'
-              }`
-              : 'Sin programar'}
-          />
-          {proceso.piezasDisponibles !== null ? (
-            <Dato
-              etiqueta="Piezas disponibles"
-              valor={`${formatearNumero(proceso.piezasDisponibles, 0)} ${proceso.unidadMedida}${proceso.procesoPrevioNombre ? ` · de ${proceso.procesoPrevioNombre}` : ''}`}
-            />
-          ) : null}
-          {proceso.esExterno ? <Dato etiqueta="Externo" valor={proceso.proveedorExterno ?? 'Sí'} /> : null}
-        </dl>
-        {proceso.sesionActiva ? (
-          <div
-            className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-borde bg-superficie-2/60 px-3 py-2 text-sm"
-            data-testid="sesion-en-curso-detalle"
-          >
-            <span
-              className="font-medium text-texto-primario"
-              data-testid="tiempo-acumulado-detalle"
-            >
-              Tiempo del proceso: {tiempoAcumuladoLegible(proceso.horasAcumuladas ?? 0)}
-            </span>
-            <span className="text-texto-tenue">Bloque actual</span>
-            <ContadorSesionVivo
-              fechaInicio={proceso.sesionActiva.fechaInicio}
-              limiteHoras={proceso.horasEstimadas}
-              testId="contador-sesion-detalle"
-            />
-            <span className="text-texto-secundario">
-              Sesión iniciada {etiquetaFechaHoraNegocio(proceso.sesionActiva.fechaInicio)} (hora del taller)
-            </span>
-            <span className="text-xs text-texto-tenue">
-              Estimado de la orden: {horasLegibles(proceso.horasEstimadas)}. Si ya se superó,
-              cierra la sesión igual: se registra el tiempo real.
-            </span>
-          </div>
-        ) : null}
-        <div className="mt-3 grid gap-1">
-          <p className="text-xs uppercase tracking-wide text-texto-tenue">Avance del proceso</p>
-          <BarraProgreso valor={proceso.porcentaje} tono={proceso.columna === 'lista' ? 'exito' : 'acento'} mostrarPorcentaje etiqueta="Avance del proceso" />
-        </div>
-      </section>
 
         <section aria-label="Historial de sesiones" className="rounded-lg border border-borde p-3">
           <details>
@@ -3438,34 +3398,28 @@ export function DetalleProcesoOperador({
                     />
                   </label>
                   <div className={CLASE_ETIQUETA}>
-                    <span>Tiempo real de este bloque</span>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="flex flex-col gap-1 text-xs font-normal text-texto-tenue">
-                        Horas
-                        <CampoEntero
-                          valor={avanceHoras}
-                          onValorCambiar={setAvanceHoras}
-                          max={maximoHorasBloque !== null ? Math.floor(maximoHorasBloque) : 24}
-                          data-testid="avance-horas"
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1 text-xs font-normal text-texto-tenue">
-                        Minutos
-                        <CampoEntero
-                          valor={avanceMinutos}
-                          onValorCambiar={setAvanceMinutos}
-                          max={59}
-                          data-testid="avance-minutos"
-                        />
-                      </label>
-                    </div>
+                    <label htmlFor="avance-tiempo">Tiempo real de este bloque</label>
+                    <Input
+                      id="avance-tiempo"
+                      value={avanceTiempo}
+                      onChange={(evento) => setAvanceTiempo(mascaraTiempoAvance(evento.target.value))}
+                      onBlur={() => setAvanceTiempo((valor) => normalizarTiempoAvance(valor))}
+                      inputMode="numeric"
+                      pattern="[0-9:]*"
+                      maxLength={5}
+                      placeholder="h:mm"
+                      autoComplete="off"
+                      aria-describedby="avance-tiempo-ayuda"
+                      data-testid="avance-tiempo"
+                    />
                     <span
+                      id="avance-tiempo-ayuda"
                       className="text-xs font-normal text-texto-tenue"
                       data-testid="avance-horas-ayuda"
                     >
                       {maximoHorasBloque !== null
-                        ? `Este bloque duró ${duracionLegible(maximoHorasBloque)}. Declara como máximo ese tiempo.`
-                        : 'Tiempo que tardó este bloque de trabajo.'}
+                        ? `Este bloque duró ${duracionLegible(maximoHorasBloque)}. Escríbelo como horas:minutos (30 min = 0:30); el máximo es ese tiempo.`
+                        : 'Tiempo que tardó este bloque. Escríbelo como horas:minutos; 30 min se escribe 0:30.'}
                     </span>
                   </div>
                 </div>

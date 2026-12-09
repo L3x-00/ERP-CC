@@ -3,7 +3,11 @@ import {
   avisoHorasComida,
   duracionLegible,
   horasBloquePausa,
+  interpretarTiempoAvance,
+  mascaraTiempoAvance,
   maximoHorasVisiblesBloque,
+  normalizarTiempoAvance,
+  textoTiempoAvance,
   tiempoAcumuladoLegible,
 } from '@/modulos/produccion/utilidades/formato-operador';
 
@@ -73,6 +77,40 @@ describe('tiempoAcumuladoLegible', () => {
     expect(tiempoAcumuladoLegible(2.25)).toBe('2 h 15 min');
     expect(tiempoAcumuladoLegible(0.91)).toBe('55 min');
     expect(tiempoAcumuladoLegible(0)).toBe('0 min');
+  });
+});
+
+describe('tiempo real de un bloque en un solo campo', () => {
+  it('formatea horas decimales como h:mm truncando a minutos completos', () => {
+    expect(textoTiempoAvance(1.5)).toBe('1:30');
+    expect(textoTiempoAvance(2)).toBe('2:00');
+    expect(textoTiempoAvance(0.075)).toBe('0:04');
+    expect(textoTiempoAvance(0)).toBe('0:00');
+  });
+
+  it('enmascara solo dígitos y dos puntos', () => {
+    expect(mascaraTiempoAvance('1a')).toBe('1');
+    expect(mascaraTiempoAvance('130')).toBe('1:30');
+    expect(mascaraTiempoAvance('1230')).toBe('12:30');
+    expect(mascaraTiempoAvance('1:5')).toBe('1:5');
+    expect(mascaraTiempoAvance('12:345')).toBe('12:34');
+    expect(mascaraTiempoAvance('')).toBe('');
+  });
+
+  it('interpreta el texto como horas y minutos', () => {
+    expect(interpretarTiempoAvance('1:30')).toEqual({ horas: 1, minutos: 30 });
+    expect(interpretarTiempoAvance('130')).toEqual({ horas: 1, minutos: 30 });
+    expect(interpretarTiempoAvance('12')).toEqual({ horas: 12, minutos: 0 });
+    expect(interpretarTiempoAvance('1:5')).toEqual({ horas: 1, minutos: 5 });
+    expect(interpretarTiempoAvance('')).toEqual({ horas: 0, minutos: 0 });
+    expect(interpretarTiempoAvance('1:60')).toBeNull();
+  });
+
+  it('normaliza al salir del campo sin cambiar el tiempo declarado', () => {
+    expect(normalizarTiempoAvance('5')).toBe('5:00');
+    expect(normalizarTiempoAvance('130')).toBe('1:30');
+    expect(normalizarTiempoAvance('1:5')).toBe('1:05');
+    expect(normalizarTiempoAvance('1:60')).toBe('1:60');
   });
 });
 

@@ -2121,7 +2121,7 @@ describe('actualizar avance: cierre visual sin PIN', () => {
 
     expect(screen.getByTestId('formulario-actualizar-avance')).toBeDefined();
     fireEvent.change(screen.getByTestId('avance-piezas'), { target: { value: '40' } });
-    fireEvent.change(screen.getByTestId('avance-horas'), { target: { value: '2' } });
+    fireEvent.change(screen.getByTestId('avance-tiempo'), { target: { value: '2:00' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     await waitFor(() =>
@@ -2142,7 +2142,7 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     montar(actualizar);
 
     fireEvent.change(screen.getByTestId('avance-piezas'), { target: { value: '10' } });
-    fireEvent.change(screen.getByTestId('avance-horas'), { target: { value: '1' } });
+    fireEvent.change(screen.getByTestId('avance-tiempo'), { target: { value: '1:00' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
@@ -2326,7 +2326,7 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     const formulario = screen.getByTestId('formulario-actualizar-avance');
     expect(formulario.textContent).toContain('falta el consumo de material');
     expect(screen.queryByTestId('avance-piezas')).toBeNull();
-    expect(screen.queryByTestId('avance-horas')).toBeNull();
+    expect(screen.queryByTestId('avance-tiempo')).toBeNull();
     expect(screen.getByTestId('actualizar-avance-detalle').textContent).toContain(
       'Registrar consumo',
     );
@@ -2336,11 +2336,11 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     const actualizar = vi.fn().mockResolvedValue({ exito: true });
     montar(actualizar);
 
-    expect((screen.getByTestId('avance-horas') as HTMLInputElement).max).toBe('2');
+    expect((screen.getByTestId('avance-tiempo') as HTMLInputElement).type).toBe('text');
     expect(screen.getByTestId('avance-horas-ayuda').textContent).toContain('duró 2 h');
     expect(screen.getByTestId('duracion-bloque-pausa').textContent).toContain('duró 2 h');
 
-    fireEvent.change(screen.getByTestId('avance-horas'), { target: { value: '3' } });
+    fireEvent.change(screen.getByTestId('avance-tiempo'), { target: { value: '3:00' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     const dialogo = await screen.findByTestId('error-avance-dialogo');
@@ -2351,17 +2351,15 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     expect(screen.getByTestId('error-cierre-accion').textContent).toBe('Ajustar a 2 h');
   });
 
-  it('captura el tiempo real en horas y minutos enteros', async () => {
+  it('captura el tiempo real en un solo campo de horas y minutos', async () => {
     const actualizar = vi.fn().mockResolvedValue({ exito: true });
     montar(actualizar);
 
-    const horas = screen.getByTestId('avance-horas') as HTMLInputElement;
-    const minutos = screen.getByTestId('avance-minutos') as HTMLInputElement;
-    expect(horas.type).toBe('text');
-    expect(minutos.type).toBe('text');
+    const tiempo = screen.getByTestId('avance-tiempo') as HTMLInputElement;
+    expect(tiempo.type).toBe('text');
+    expect(tiempo.value).toBe('2:00');
 
-    fireEvent.change(horas, { target: { value: '1' } });
-    fireEvent.change(minutos, { target: { value: '30' } });
+    fireEvent.change(tiempo, { target: { value: '1:30' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     await waitFor(() => expect(actualizar).toHaveBeenCalledWith(
@@ -2390,13 +2388,11 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     const actualizar = vi.fn().mockResolvedValue({ exito: true });
     montar(actualizar, pausadoCorto);
 
-    const campoHoras = screen.getByTestId('avance-horas') as HTMLInputElement;
-    const campoMinutos = screen.getByTestId('avance-minutos') as HTMLInputElement;
-    expect(campoHoras.type).toBe('text');
-    expect(campoMinutos.type).toBe('text');
+    const campoTiempo = screen.getByTestId('avance-tiempo') as HTMLInputElement;
+    expect(campoTiempo.type).toBe('text');
+    expect(campoTiempo.value).toBe('0:04');
 
-    fireEvent.change(campoHoras, { target: { value: '0' } });
-    fireEvent.change(campoMinutos, { target: { value: '5' } });
+    fireEvent.change(campoTiempo, { target: { value: '0:05' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     await screen.findByTestId('error-avance-dialogo');
@@ -2405,8 +2401,7 @@ describe('actualizar avance: cierre visual sin PIN', () => {
 
     fireEvent.click(screen.getByTestId('error-cierre-accion'));
     await waitFor(() => expect(screen.queryByTestId('error-avance-dialogo')).toBeNull());
-    expect((screen.getByTestId('avance-horas') as HTMLInputElement).value).toBe('0');
-    expect((screen.getByTestId('avance-minutos') as HTMLInputElement).value).toBe('4');
+    expect((screen.getByTestId('avance-tiempo') as HTMLInputElement).value).toBe('0:04');
 
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
     await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
@@ -2441,10 +2436,9 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     const actualizar = vi.fn().mockResolvedValue({ exito: true });
     montar(actualizar, pausadoDoble);
 
-    fireEvent.change(screen.getByTestId('avance-horas'), { target: { value: '3' } });
-    // El bloque reciente dejó 4 min en el campo de minutos: se limpian para
+    fireEvent.change(screen.getByTestId('avance-tiempo'), { target: { value: '3:00' } });
+    // El bloque reciente dejó 5 min en el campo único: se reescribe para
     // declarar exactamente 3 h, que sí caben en el bloque antiguo.
-    fireEvent.change(screen.getByTestId('avance-minutos'), { target: { value: '0' } });
     fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
 
     await screen.findByTestId('error-avance-dialogo');
