@@ -84,7 +84,7 @@ export function PanelCompra({
           <DialogDescription>
             {modo === 'pagar'
               ? 'El pago se registra en la moneda de la compra y reduce el saldo; al saldarse queda PAGADA.'
-              : 'Folio CG-MMYY_#### de la serie compartida compras/gastos. Con Orden, la compra se clasifica por rubro de costo; sin Orden es gasto indirecto.'}
+              : 'Vincula una orden para asignarle el costo. Si dejas la orden en blanco, se registrará como gasto indirecto.'}
           </DialogDescription>
         </DialogHeader>
 
