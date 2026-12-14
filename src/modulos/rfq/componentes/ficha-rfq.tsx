@@ -216,6 +216,9 @@ export function FichaRfq({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {rfq.estadoRfq === 'READY_FOR_PROPOSAL' && pestanaActiva !== 'propuestas' && (
+            <Button tamano="sm" onClick={() => setPestana('propuestas')}>Ir a propuestas</Button>
+          )}
           <Button variante="contorno" tamano="sm" onClick={() => setHistorialAbierto(true)}>
             Historial
           </Button>
