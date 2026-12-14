@@ -145,7 +145,7 @@ type FilaProgramacion = Pick<
 >;
 type FilaMeta = Pick<
   Database['public']['Tables']['metas_proceso_partida']['Row'],
-  'id' | 'partida_id' | 'secuencia' | 'nombre'
+  'id' | 'partida_id' | 'secuencia' | 'nombre' | 'meta_piezas'
 >;
 type FilaRuteo = Pick<
   Database['public']['Tables']['propuesta_item_ruteo']['Row'],
@@ -163,7 +163,7 @@ function normalizarCatalogo(texto: string): string {
  * estación anotada en la partida. `null` = sin dato (no filtra).
  */
 export function resolverGrupoRequeridoBolsa(entrada: {
-  fila: FilaMeta | null;
+  fila: Omit<FilaMeta, 'meta_piezas'> | null;
   partida: Pick<FilaPartida, 'propuesta_item_id' | 'procesos' | 'maquina_asignada'>;
   ruteoPorClave: ReadonlyMap<string, string | null>;
   grupoPorProceso: ReadonlyMap<string, string | null>;
@@ -261,7 +261,7 @@ export async function obtenerBolsaPlaneacionServicio(
   const { data: metas, error: errorMetas } = partidasFilas.length === 0
     ? { data: [], error: null }
     : await cliente.from('metas_proceso_partida')
-        .select('id, partida_id, secuencia, nombre')
+        .select('id, partida_id, secuencia, nombre, meta_piezas')
         .in('partida_id', partidasFilas.map((partida) => partida.id))
         .order('secuencia', { ascending: true });
   if (errorMetas) {
@@ -275,7 +275,7 @@ export async function obtenerBolsaPlaneacionServicio(
   const itemIds = [...new Set(
     partidasFilas.map((partida) => partida.propuesta_item_id).filter((id): id is string => Boolean(id)),
   )];
-  const [ruteoRespuesta, procesosRespuesta, gruposRespuesta] = await Promise.all([
+  const [ruteoRespuesta, procesosRespuesta, gruposRespuesta, avances] = await Promise.all([
     itemIds.length === 0
       ? Promise.resolve({ data: [] as FilaRuteo[], error: null })
       : cliente.from('propuesta_item_ruteo')
@@ -283,6 +283,11 @@ export async function obtenerBolsaPlaneacionServicio(
           .in('item_id', itemIds),
     obtenerCatalogoProcesosPlaneacionServicio(cliente),
     obtenerGruposEquipoPlaneacionServicio(cliente),
+    metasFilas.length
+      ? admin.from('registros_avance_partida')
+          .select('meta_proceso_id, cantidad_producida')
+          .in('meta_proceso_id', metasFilas.map((meta) => meta.id))
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (ruteoRespuesta.error || procesosRespuesta.error || gruposRespuesta.error) {
     console.error('Planeación: grupos de equipo no disponibles para la bolsa');
@@ -335,9 +340,19 @@ export async function obtenerBolsaPlaneacionServicio(
   // C9.0: una operación está cubierta si alguna fila viva la referencia; las
   // filas heredadas (meta NULL) cubren la partida completa y conservan la
   // exclusión histórica de la bolsa (no se sugiere trabajo ya planeado).
+  if (avances.error) throw new Error('No se pudo comprobar el avance de las partidas. Vuelve a cargar Planeación.');
+  const hecho = new Map<string, number>();
+  for (const fila of avances.data ?? []) {
+    const id = fila.meta_proceso_id;
+    if (id) hecho.set(id, (hecho.get(id) ?? 0) + Number(fila.cantidad_producida));
+  }
   const metasCubiertas = new Set<string>();
   const partidasConFilaHeredada = new Set<string>();
   for (const meta of metasFilas) {
+    // Una operación terminada en piso puede no tener programación histórica.
+    if (Number(meta.meta_piezas) > 0 && (hecho.get(meta.id) ?? 0) >= Number(meta.meta_piezas)) {
+      metasCubiertas.add(meta.id);
+    }
     const lista = metasPorPartida.get(meta.partida_id) ?? [];
     lista.push(meta);
     metasPorPartida.set(meta.partida_id, lista);
