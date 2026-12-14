@@ -120,7 +120,7 @@ export function DialogoReprogramacionPlaneacion({
         <DialogHeader>
           <DialogTitle>Reprogramar por arrastre</DialogTitle>
           <DialogDescription>
-            Revisa el resumen y confirma. Capacidad y candados se validan de nuevo en PostgreSQL.
+            Al confirmar se revisará si todavía hay horas disponibles y si la operación se puede mover.
           </DialogDescription>
         </DialogHeader>
 
