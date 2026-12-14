@@ -253,9 +253,21 @@ export function PanelOperadorProduccion({
     enabled: primeraPiezaAbierta && corridaId !== null,
   });
   const sesionesEnPiso = useMemo(
-    () => [...(orden?.sesiones ?? [])]
-      .filter((sesion) => sesion.estadoSesion === 'activa' || sesion.estadoSesion === 'pausada')
-      .sort((primera, segunda) => segunda.fechaInicio.localeCompare(primera.fechaInicio)),
+    () => {
+      // Una reanudación abre otra sesión. La pausa anterior conserva su tiempo
+      // en el historial, pero ya no acepta operaciones de supervisión.
+      const vistas = new Set<string>();
+      return [...(orden?.sesiones ?? [])]
+        .filter((sesion) => !sesion.sesionInvalida)
+        .sort((a, b) => (b.creadoEn ?? b.fechaInicio).localeCompare(a.creadoEn ?? a.fechaInicio)
+          || b.id.localeCompare(a.id))
+        .filter((sesion) => {
+          const posterior = vistas.has(sesion.programacionId);
+          vistas.add(sesion.programacionId);
+          return !sesion.recursoLiberado && (sesion.estadoSesion === 'activa'
+            || (sesion.estadoSesion === 'pausada' && !posterior));
+        });
+    },
     [orden?.sesiones],
   );
   // Realtime: la franja «En piso ahora» queda siempre visible; el panel de
@@ -329,13 +341,7 @@ export function PanelOperadorProduccion({
   }
   const ultimaPausa = (() => {
     if (!orden || orden.estadoKanban !== 'pausada') return null;
-    const sesiones = [...orden.sesiones]
-      .sort((primera, segunda) => segunda.creadoEn.localeCompare(primera.creadoEn)
-        || segunda.id.localeCompare(primera.id));
-    const programacionesVistas = new Set<string>();
-    for (const sesion of sesiones) {
-      if (programacionesVistas.has(sesion.programacionId)) continue;
-      programacionesVistas.add(sesion.programacionId);
+    for (const sesion of sesionesEnPiso) {
       if (sesion.estadoSesion !== 'pausada') continue;
       const partida = orden.partidas.find((item) => item.id === sesion.partidaId);
       const programacion = partida?.programaciones.find((item) =>
@@ -369,9 +375,29 @@ export function PanelOperadorProduccion({
   const nombreOperadorAsignado = partidaAsignada?.operadorAsignadoId
     ? responsables[partidaAsignada.operadorAsignadoId]
     : null;
-  const sesionAdministrativa = orden?.sesiones.find((item) => (
+  const sesionAdministrativa = sesionesEnPiso.find((item) => (
     item.partidaId === partidaAsignada?.id && item.estadoSesion === 'activa'
   )) ?? null;
+
+  const [aprobando, setAprobando] = useState(false);
+  const bloqueoRelevo = sesionesEnPiso.find((sesion) => sesion.partidaId === partidaReasignar);
+  async function aprobarReanudacion(programacionId: string): Promise<void> {
+    if (aprobando) return;
+    setAprobando(true);
+    setMensaje(null);
+    try {
+      const { aprobarPausaAdministrativaAccion } = await import('@/modulos/planeacion/acciones/pausa-administrativa');
+      const resultado = await aprobarPausaAdministrativaAccion({ programacionId });
+      setMensaje(resultado.exito
+        ? { tipo: 'estado', texto: 'Reanudación aprobada. El operador ya puede continuar en su panel.' }
+        : { tipo: 'error', texto: resultado.error });
+      await clienteConsultas.invalidateQueries({ queryKey: ['produccion'] });
+    } catch {
+      setMensaje({ tipo: 'error', texto: 'No se pudo confirmar la aprobación. Actualiza la orden antes de repetirla.' });
+    } finally {
+      setAprobando(false);
+    }
+  }
 
   async function reasignar(): Promise<void> {
     if (!partidaReasignar || !operadorReasignar) return;
@@ -620,7 +646,7 @@ export function PanelOperadorProduccion({
       } : {}),
     });
     if (resultado.exito) {
-      setMensaje({ texto: 'Sesión registrada y recurso liberado', tipo: 'estado' });
+      setMensaje({ texto: estadoDestino === 'pausada' ? 'Pausa registrada. Se conserva el avance.' : 'Sesión finalizada', tipo: 'estado' });
       if (incluirConsumoPiezas && usadaConsumoPiezas + merma > 0) {
         const consumoPiezas = await registrarConsumoPiezasAccion({
           sesionId: sesionActiva.id,
@@ -828,7 +854,7 @@ export function PanelOperadorProduccion({
       </div>
       <p className="mt-1 text-sm text-texto-secundario">
         {operadorDisponible
-          ? 'La identidad de piso está confirmada por sesión HMAC.'
+          ? 'Sesión de piso activa.'
           : esAdmin
             ? 'Vista de administrador (sin PIN): consulta quién trabaja y finaliza su sesión sólo si es necesario.'
             : 'Ingresa por /operador con tu PIN antes de iniciar o cerrar una sesión.'}
@@ -858,7 +884,7 @@ export function PanelOperadorProduccion({
                 </span>
                 <span className="text-xs text-texto-secundario">
                   {sesion.estadoSesion === 'activa' ? 'Trabajando' : 'En pausa'} ·{' '}
-                  {formatearHora(sesion.fechaInicio)}
+                  {formatearHora(sesion.fechaFin ?? sesion.fechaInicio)}
                 </span>
               </li>
             ))}
@@ -912,14 +938,14 @@ export function PanelOperadorProduccion({
             </p>
           ) : null}
 
-      {orden && nombreOperadorAsignado && preparaciones.length === 0 && !ultimaPausa ? (
+      {orden && !ordenSoloConsultaEnProduccion(orden) && nombreOperadorAsignado && preparaciones.length === 0 && !ultimaPausa ? (
             <div className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-2/40 p-3">
               <p className="text-sm text-texto-primario" data-testid="orden-asignada-operador">
                 Orden asignada al operador {nombreOperadorAsignado}
               </p>
               <p className="text-xs text-texto-secundario" data-testid="detalle-asignacion-operador">
-                {orden.folio} · {partidaAsignada?.codigoPieza} · {preparaciones.length > 0
-                  ? 'en preparación'
+                {orden.folio} · {partidaAsignada?.codigoPieza} · {sesionAdministrativa
+                  ? 'sesión en marcha'
                   : 'sin sesión activa'}
               </p>
               <Button
@@ -950,6 +976,85 @@ export function PanelOperadorProduccion({
               ) : null}
             </div>
           ) : null}
+          {esAdmin && sesionesEnPiso.filter((sesion) => sesion.estadoSesion === 'pausada').map((sesion) => (
+            <div key={sesion.id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <strong>{contextoDeSesion(sesion)}</strong>
+              {sesion.motivoPausaCodigo === 'PAUSA_ADMIN' ? (
+                <>
+                  <span>Pausa administrativa. Autoriza la continuación cuando se resuelva el motivo.</span>
+                  <Button type="button" tamano="sm" disabled={aprobando || procesando}
+                    onClick={() => void aprobarReanudacion(sesion.programacionId)}>
+                    {aprobando ? 'Aprobando…' : 'Aprobar reanudación'}
+                  </Button>
+                </>
+              ) : (
+                <span>{sesion.pendienteActualizacionAvance
+                  ? 'Fin de jornada. El operador debe registrar las piezas y el tiempo en «Actualizar avance».'
+                  : 'El operador puede continuar o cerrar la pausa en su panel. Para un relevo, primero debe cerrar la pausa.'}</span>
+              )}
+            </div>
+          ))}
+          {puedeReasignar
+            && orden
+            && orden.partidas.length > 0
+            && !ordenSoloConsultaEnProduccion(orden) ? (
+            <div className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-2/40 p-3">
+              <p className="text-sm font-medium text-texto-primario">Reasignar responsable de partida</p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs text-texto-secundario">
+                  Partida
+                  <Select
+                    className="min-h-11"
+                    value={partidaReasignar}
+                    onChange={(evento) => setPartidaReasignar(evento.target.value)}
+                    data-testid="reasignar-partida-select"
+                  >
+                    <option value="">Selecciona una partida</option>
+                    {orden.partidas.map((partida) => (
+                      <option key={partida.id} value={partida.id}>{partida.codigoPieza}</option>
+                    ))}
+                  </Select>
+                </label>
+                <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs text-texto-secundario">
+                  Operador
+                  <Select
+                    className="min-h-11"
+                    value={operadorReasignar}
+                    onChange={(evento) => setOperadorReasignar(evento.target.value)}
+                    data-testid="reasignar-operador-select"
+                  >
+                    <option value="">Selecciona un operador</option>
+                    {Object.entries(responsables).map(([id, nombre]) => (
+                      <option key={id} value={id}>{nombre}</option>
+                    ))}
+                  </Select>
+                </label>
+                <Button
+                  type="button"
+                  tamano="sm"
+                  disabled={reasignando || !!bloqueoRelevo || !partidaReasignar || !operadorReasignar}
+                  data-testid="reasignar-partida-boton"
+                  onClick={() => void reasignar()}
+                >
+                  {reasignando ? 'Reasignando…' : 'Reasignar'}
+                </Button>
+              </div>
+              {bloqueoRelevo ? (
+                <p role="status" className="text-sm text-texto-secundario">
+                  Antes del relevo, {responsables[bloqueoRelevo.operadorId] ?? 'el operador'} debe
+                  registrar el avance y cerrar {bloqueoRelevo.estadoSesion === 'activa' ? 'la sesión' : 'la pausa'}.
+                  Se conservan las piezas y horas registradas.
+                </p>
+              ) : mensajeReasignacion ? (
+                <p
+                  role={mensajeReasignacion.tipo === 'error' ? 'alert' : 'status'}
+                  className={mensajeReasignacion.tipo === 'error' ? 'text-sm text-peligro-texto' : 'text-sm text-exito-texto'}
+                >
+                  {mensajeReasignacion.texto}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
       {esAdmin && !operadorDisponible ? (
         <div className="mt-4 flex flex-col gap-3" data-testid="admin-panel-operador">
           <p className="text-sm text-texto-secundario">
@@ -973,10 +1078,10 @@ export function PanelOperadorProduccion({
                     <span className="text-texto-secundario"> · {contextoDeSesion(sesion)}</span>
                     <span className="block text-xs text-texto-secundario">
                       {sesion.estadoSesion === 'activa' ? 'Trabajando' : 'En pausa'} desde{' '}
-                      {formatearFecha(sesion.fechaInicio)} {formatearHora(sesion.fechaInicio)}
+                      {formatearFecha(sesion.fechaFin ?? sesion.fechaInicio)} {formatearHora(sesion.fechaFin ?? sesion.fechaInicio)}
                     </span>
                   </span>
-                  {onCerrarComoSupervisor ? (
+                  {sesion.estadoSesion === 'activa' && onCerrarComoSupervisor ? (
                     <span className="flex flex-wrap gap-2">
                       <Button
                         type="button"
@@ -1340,7 +1445,7 @@ export function PanelOperadorProduccion({
       ) : (
         <div className="mt-4 flex flex-col gap-3">
           {!orden ? <p className="text-sm text-texto-secundario">Selecciona una orden del Kanban.</p> : null}
-          {orden && preparaciones.length === 0 && !ultimaPausa ? (
+          {orden && !ordenSoloConsultaEnProduccion(orden) && !sesionAdministrativa && preparaciones.length === 0 && !ultimaPausa ? (
             <div className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-2/40 p-3">
               <p className="text-sm text-texto-secundario">
                 Para operar {orden.folio}: primero programa su partida y usa «Iniciar preparación»
@@ -1388,61 +1493,6 @@ export function PanelOperadorProduccion({
               ) : null}
             </div>
           ) : null}
-          {puedeReasignar
-            && orden
-            && orden.partidas.length > 0
-            && !ordenSoloConsultaEnProduccion(orden) ? (
-            <div className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-2/40 p-3">
-              <p className="text-sm font-medium text-texto-primario">Reasignar responsable de partida</p>
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs text-texto-secundario">
-                  Partida
-                  <Select
-                    className="min-h-11"
-                    value={partidaReasignar}
-                    onChange={(evento) => setPartidaReasignar(evento.target.value)}
-                    data-testid="reasignar-partida-select"
-                  >
-                    <option value="">Selecciona una partida</option>
-                    {orden.partidas.map((partida) => (
-                      <option key={partida.id} value={partida.id}>{partida.codigoPieza}</option>
-                    ))}
-                  </Select>
-                </label>
-                <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs text-texto-secundario">
-                  Operador
-                  <Select
-                    className="min-h-11"
-                    value={operadorReasignar}
-                    onChange={(evento) => setOperadorReasignar(evento.target.value)}
-                    data-testid="reasignar-operador-select"
-                  >
-                    <option value="">Selecciona un operador</option>
-                    {Object.entries(responsables).map(([id, nombre]) => (
-                      <option key={id} value={id}>{nombre}</option>
-                    ))}
-                  </Select>
-                </label>
-                <Button
-                  type="button"
-                  tamano="sm"
-                  disabled={reasignando || !partidaReasignar || !operadorReasignar}
-                  data-testid="reasignar-partida-boton"
-                  onClick={() => void reasignar()}
-                >
-                  {reasignando ? 'Reasignando…' : 'Reasignar'}
-                </Button>
-              </div>
-              {mensajeReasignacion ? (
-                <p
-                  role={mensajeReasignacion.tipo === 'error' ? 'alert' : 'status'}
-                  className={mensajeReasignacion.tipo === 'error' ? 'text-sm text-peligro-texto' : 'text-sm text-exito-texto'}
-                >
-                  {mensajeReasignacion.texto}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
           {preparaciones.length > 0 ? (
             <>
               <label className={CLASE_ETIQUETA}>
@@ -1466,7 +1516,7 @@ export function PanelOperadorProduccion({
               </Button>
             </>
           ) : null}
-          {ultimaPausa && !ultimaPausa.completa && !ultimaPausa.sinPiezas && operadorDisponible ? (
+          {ultimaPausa && ultimaPausa.sesion.motivoPausaCodigo !== 'PAUSA_ADMIN' && !ultimaPausa.sesion.pendienteActualizacionAvance && !ultimaPausa.completa && !ultimaPausa.sinPiezas && operadorDisponible ? (
             <Button type="button" tamano="lg" variante="secundario"
               disabled={procesando} onClick={() => { setErrorReanudacion(null); setConfirmarReanudacion(true); }}>
               Continuar sesión pausada
@@ -1648,7 +1698,9 @@ export function PanelOperadorProduccion({
               setMensaje({
                 texto: datos.estadoDestino === 'finalizada'
                   ? 'Sesión del operador finalizada sin declarar producción'
-                  : 'Sesión del operador pausada y recurso liberado',
+                  : datos.motivoPausa === 'PAUSA_ADMIN'
+                    ? 'Pausa administrativa registrada. Aprueba la reanudación cuando se resuelva el motivo.'
+                    : 'Sesión del operador pausada. Se conserva el avance registrado.',
                 tipo: 'estado',
               });
             }
@@ -1753,7 +1805,7 @@ function DialogoCerrarSesionSupervisor({
         <form className="flex flex-col gap-3" onSubmit={(evento) => void confirmar(evento)}>
           <p className="rounded-md bg-superficie-2 p-3 text-sm text-texto-secundario">
             {esPausa
-              ? 'La captura de piezas, material y merma corresponde al operador. Si su sesión quedó abierta, esta pausa libera la máquina sin declarar producción.'
+              ? 'La captura de piezas, material y merma corresponde al operador. Esta pausa detiene el reloj sin agregar piezas. Una pausa administrativa requiere aprobación para continuar.'
               : 'La sesión se cerrará como finalizada con 0 piezas: no se declara producción ni consumo. Úsalo solo si el operador olvidó cerrar y no hay piezas que registrar.'}
             {' '}Cuando la orden usa material de la empresa, el operador debe registrar consumo y
             merma al cerrar; si el material lo aportó el cliente, ese registro es opcional.

@@ -313,7 +313,7 @@ function TarjetaOrdenOperadorCompleta({
                       && !representante.puedeReanudar
                       && !representante.pendienteActualizacionAvance ? (
                       <p className="text-[10px] text-texto-secundario">
-                        Periodo cerrado: conserva sus horas y no requiere cierre.
+                        {representante.motivoNoInicia ?? 'Periodo cerrado. Se conservan las horas registradas.'}
                       </p>
                     ) : null}
                   </div>

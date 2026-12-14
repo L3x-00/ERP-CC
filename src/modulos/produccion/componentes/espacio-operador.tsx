@@ -463,6 +463,10 @@ export function EspacioOperador({
     if (soloLectura) return { exito: false, error: 'Vista de solo lectura' };
     return ejecutar(proceso, async () => {
       const respuesta = await cerrarPausaOperadorAccion({ sesionId: sesion.id });
+      if (!respuesta.exito && respuesta.codigo === 'consumo_material_requerido') {
+        setDetalle(proceso);
+        return { exito: false, codigo: respuesta.codigo, error: 'Abre «Corregir avance de esta pausa», registra el material usado y guarda antes de cerrar.' };
+      }
       return respuesta.exito ? { exito: true } : { exito: false, error: respuesta.error };
     }, 'Pausa cerrada sin producir. Las horas quedan registradas y la operación vuelve a estar disponible.');
   }
@@ -528,7 +532,7 @@ export function EspacioOperador({
         return { exito: false, error: 'El cierre no devolvió una confirmación' };
       }
       return { exito: true, datos: respuesta.datos };
-    }, 'Sesión registrada y recurso liberado');
+    }, datos.estadoDestino === 'pausada' ? 'Pausa registrada. Se conserva el avance.' : 'Sesión finalizada');
   }
 
   async function confirmarInicio(

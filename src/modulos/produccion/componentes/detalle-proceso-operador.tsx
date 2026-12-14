@@ -394,6 +394,7 @@ export function DetalleProcesoOperador({
     () => sesionAvanceInicial?.id ?? null,
   );
   const [avanceMaterialId, setAvanceMaterialId] = useState('');
+  const [registrarMaterial, setRegistrarMaterial] = useState(false);
   const [avanceUsada, setAvanceUsada] = useState('0');
   const [avanceScrap, setAvanceScrap] = useState('0');
   const [avanceMotivoConsumo, setAvanceMotivoConsumo] = useState('');
@@ -720,19 +721,21 @@ export function DetalleProcesoOperador({
     : null;
   // C29: la pausa se puede cerrar aunque no haya piezas para reanudar; de otro
   // modo la operación quedaría atrapada esperando al proceso anterior.
+  const esperaPlaneacion = sesionPausada?.motivoPausa === 'PAUSA_ADMIN';
   const puedeCerrarPausa = sesionPausada !== null
+    && !esperaPlaneacion
     && !proceso.pendienteActualizacionAvance
     && !proceso.procesoCompleto;
   // C31/A16: se explica junto a las horas registradas, no solo dentro del
   // formulario, porque una pausa manual declarada ya no abre ese formulario.
   const avisoComidaPausa = sesionPausada ? avisoHorasComida(sesionPausada) : null;
   const sinPiezasParaReanudar = sesionPausada !== null
+    && !esperaPlaneacion
     && !proceso.pendienteActualizacionAvance
     && !proceso.procesoCompleto
     && proceso.piezasDisponibles === 0;
-  const haySesionPausada = proceso.sesiones.some(
-    (sesion) => sesion.estadoSesion === 'pausada' && !sesion.sesionInvalida && !sesion.recursoLiberado,
-  );
+  const haySesionPausada = proceso.ultimaSesion?.estadoSesion === 'pausada'
+    && !proceso.ultimaSesion.sesionInvalida && !proceso.ultimaSesion.recursoLiberado;
   // C30: una operación que queda completa en este mismo avance ya no puede
   // "dejar el consumo para el cierre": el cierre requiere el consumo y la
   // sesión quedaría pausada. En la primera operación se pide aquí mismo.
@@ -749,24 +752,24 @@ export function DetalleProcesoOperador({
     && proceso.hechoPiezas
       + ((Number(avancePiezas) || 0) - (sesionAvanceActual?.piezasProducidas ?? 0))
       >= proceso.metaPiezas;
-  const requiereConsumoEnAvance = !esProcesoPosterior
-    && materiales.length > 0
-    // Si la partida ya registró consumo, el servidor no lo vuelve a exigir.
-    && consumosDePartida.length === 0
-    && (proceso.procesoCompleto || avanceCompletaOperacion);
-  // Si el consumo es obligatorio para cerrar, se usa el material del ítem sin
-  // obligar al operador a elegirlo otra vez.
-  const materialConsumoAvanceId = avanceMaterialId !== ''
-    ? avanceMaterialId
-    : requiereConsumoEnAvance
-      ? (materiales[0]?.id ?? '')
-      : '';
   const materialClientePartida = materialCliente.filter(
     (material) => material.partidaId === proceso.partidaId,
   );
   // Empresa pone el material → consumo y merma obligatorios; material del
   // cliente → opcional (se descuenta de su saldo, no del inventario propio).
   const materialEsDelCliente = materialClientePartida.length > 0;
+  const requiereConsumoEnAvance = !esProcesoPosterior
+    && !materialEsDelCliente
+    && !!proceso.material
+    && materiales.length > 0
+    // Si la partida ya registró consumo, el servidor no lo vuelve a exigir.
+    && consumosDePartida.length === 0
+    && (proceso.procesoCompleto || avanceCompletaOperacion);
+  // Si el consumo es obligatorio para cerrar, se usa el material del ítem sin
+  // obligar al operador a elegirlo otra vez.
+  const materialConsumoAvanceId = registrarMaterial || requiereConsumoEnAvance || consumoPendienteAvance
+    ? avanceMaterialId || materialId
+    : '';
   const consumoMaterialObligatorio = !materialEsDelCliente
     && !esProcesoPosterior
     && materialId !== '';
@@ -801,6 +804,16 @@ export function DetalleProcesoOperador({
   }
 
   async function cerrarPausa(): Promise<void> {
+    if (sesionPausada && sesionPausada.piezasProducidas > 0 && consumoMaterialObligatorio && consumosDePartida.length === 0) {
+      setSesionCorreccionId(sesionPausada.id);
+      setAvancePiezas(String(sesionPausada.piezasProducidas));
+      fijarHorasAvance(sesionPausada.horasNetas);
+      setCorregirAvanceManual(true);
+      setRegistrarMaterial(true);
+      setAvanceGuardado(false);
+      setMensaje({ exito: false, error: 'Registra el material usado y guarda el avance. Después podrás cerrar la pausa sin agregar piezas.' });
+      return;
+    }
     const resultado = await acciones.cerrarPausa(proceso!);
     setMensaje(resultado);
   }
@@ -815,6 +828,16 @@ export function DetalleProcesoOperador({
     const sesionId = sesionCorreccionId ?? pausaCorregible(proceso)?.id;
     if (!proceso || !sesionId) return;
     const sesionActual = proceso.sesiones.find((item) => item.id === sesionId);
+    if (avanceCompletaOperacion && (proceso.sesionActiva || esperaPlaneacion)) {
+      setErrorAvance(esperaPlaneacion ? {
+        titulo: 'Falta la aprobación de Planeación',
+        mensaje: 'Puedes guardar un avance parcial. Para terminar la operación, solicita la aprobación de la pausa.',
+      } : {
+        titulo: 'Todavía hay una sesión en curso',
+        mensaje: 'Cierra la sesión en curso antes de completar la operación desde una pausa anterior.',
+      });
+      return;
+    }
     const piezasDeclaradas = Number(avancePiezas) || 0;
     // El tiempo real es del bloque pausado, no del proceso completo. Se valida
     // aquí con el mismo límite del servidor para no gastar el viaje ni caer en
@@ -850,6 +873,14 @@ export function DetalleProcesoOperador({
     const registrarConsumo = materialConsumo !== ''
       && !esProcesoPosterior
       && usadaConsumo + scrapConsumo > 0;
+    if ((registrarMaterial || requiereConsumoEnAvance) && !esProcesoPosterior && !materialConsumo) {
+      setErrorAvance({ titulo: 'Falta el material', mensaje: 'Selecciona el material que usaste en esta partida.' });
+      return;
+    }
+    if (registrarMaterial && !registrarConsumo && !requiereConsumoEnAvance && !esProcesoPosterior) {
+      setErrorAvance({ titulo: 'Falta la cantidad', mensaje: 'Indica cuánto material usaste o la merma. Si vas a registrarlo después, elige «No, dejarlo para el cierre».' });
+      return;
+    }
     if (requiereConsumoEnAvance && !registrarConsumo) {
       setErrorAvance({
         titulo: 'Falta el consumo de material',
@@ -885,18 +916,19 @@ export function DetalleProcesoOperador({
     setAvanceGuardado(!faltaConsumo);
     setCorregirAvanceManual(false);
     if (faltaConsumo) {
-      if (avanceMaterialId === '' && materiales[0]) setAvanceMaterialId(materiales[0].id);
+      setRegistrarMaterial(true);
       return;
     }
     setAvancePiezas('0');
     fijarHorasAvance(0);
     setAvanceMaterialId('');
+    setRegistrarMaterial(false);
   }
 
   /** C30: campos de consumo de materia prima, compartidos por el formulario
    *  de avance y por el bloque que cierra la pausa con consumo pendiente. */
   function camposConsumoAvance() {
-    const materialIdActual = materialConsumoAvanceId || (materiales[0]?.id ?? '');
+    const materialIdActual = materialConsumoAvanceId;
     return (
       <div className="grid gap-2 rounded-md border border-borde bg-superficie p-2">
         <label className={CLASE_ETIQUETA}>
@@ -906,6 +938,7 @@ export function DetalleProcesoOperador({
             onChange={(evento) => setAvanceMaterialId(evento.target.value)}
             data-testid="avance-material"
           >
+            {!materialIdActual && <option value="">Selecciona el material usado</option>}
             {materiales.map((material) => (
               <option key={material.id} value={material.id}>{material.nombre}</option>
             ))}
@@ -1011,11 +1044,11 @@ export function DetalleProcesoOperador({
     if (resultado.codigo === 'consumo_material_requerido') {
       acciones.push({
         etiqueta: 'Registrar consumo aquí',
-        alElegir: () => setAvanceMaterialId(materiales[0]?.id ?? ''),
+        alElegir: () => setRegistrarMaterial(true),
       });
       acciones.push({
         etiqueta: 'Dejarlo para el cierre',
-        alElegir: () => setAvanceMaterialId(''),
+        alElegir: () => setRegistrarMaterial(false),
       });
     }
     if (resultado.codigo === 'cantidad_excede_meta_proceso' || resultado.codigo === 'cantidad_producida_excede_solicitada') {
@@ -1109,7 +1142,13 @@ export function DetalleProcesoOperador({
       etiquetaPiezas.toLowerCase(),
     );
     if (errorLimitePiezas) {
-      fallarCierre({ exito: false, error: errorLimitePiezas });
+      fallarCierre({
+        error: errorLimitePiezas,
+        accion: {
+          etiqueta: 'Usar el máximo disponible (' + maximoPiezas + ')',
+          alElegir: () => { setPiezas(String(maximoPiezas)); setMensaje(null); },
+        },
+      });
       return;
     }
     // Cierre por estimado: el servidor es la autoridad final. La hora se lee
@@ -1432,9 +1471,10 @@ export function DetalleProcesoOperador({
           acciones: [{
             etiqueta: 'Registrar consumo aquí',
             alElegir: () => {
-              if (!materialId && materiales[0]) setMaterialId(materiales[0].id);
-              setCantidadUsada(String(Math.max(Number(piezas) || 0, 1)));
-              setMensaje(null);
+              setMensaje({ exito: false, error: 'Selecciona el material e indica la cantidad que usaste y la merma.' });
+              requestAnimationFrame(() => {
+                document.querySelector<HTMLElement>('[data-testid="material-cierre"]')?.focus();
+              });
             },
           }],
         });
@@ -2084,7 +2124,7 @@ export function DetalleProcesoOperador({
                       {sesion.notas ? (
                         <p className="whitespace-pre-wrap text-xs text-texto-secundario">{sesion.notas}</p>
                       ) : null}
-                      {sesion.estadoSesion === 'pausada' ? (
+                      {sesion.estadoSesion === 'pausada' && (sesion.sesionInvalida || sesion.pendienteActualizacionAvance || (haySesionPausada && proceso.ultimaSesion?.id === sesion.id)) ? (
                         sesion.sesionInvalida ? (
                           <Badge variante="neutro" data-testid={`sesion-invalida-${sesion.id}`}>No válida</Badge>
                         ) : (
@@ -2098,7 +2138,12 @@ export function DetalleProcesoOperador({
                               <button
                                 type="button"
                                 className="text-xs text-acento-texto underline underline-offset-2"
-                                onClick={() => setSesionCorreccionId(sesion.id)}
+                                onClick={() => {
+                                  setSesionCorreccionId(sesion.id);
+                                  setAvancePiezas(String(sesion.piezasProducidas));
+                                  fijarHorasAvance(sesion.horasNetas);
+                                  setCorregirAvanceManual(true);
+                                }}
                                 data-testid={`actualizar-estado-${sesion.id}`}
                               >
                                 Actualizar estado
@@ -2372,6 +2417,10 @@ export function DetalleProcesoOperador({
                 Todavía no hay piezas de {nombreProcesoPrevio}: espera a que libere más piezas para
                 reanudar. Mientras tanto puedes cerrar esta pausa sin producir.
               </p>
+            ) : esperaPlaneacion ? (
+              <p className="text-xs text-advertencia-texto">
+                Espera la aprobación de Planeación. Puedes registrar el avance mientras tanto.
+              </p>
             ) : proceso.puedeReanudar ? (
               <p className="text-xs text-advertencia-texto">
                 Puedes retomarla con «Continuar sesión pausada»; el avance y las horas
@@ -2511,7 +2560,7 @@ export function DetalleProcesoOperador({
                       {etiquetaPiezas}
                       <CampoEntero
                         valor={piezas}
-                        onValorCambiar={setPiezas}
+                        onValorCambiar={(valor) => { setPiezas(valor); setMensaje(null); }}
                         required
                         data-testid="piezas-cierre"
                       />
@@ -3259,7 +3308,7 @@ export function DetalleProcesoOperador({
               </div>
             ) : null}
 
-            {sesionesPausadasValidas.length > 0
+            {(haySesionPausada || (proceso.sesionActiva && sesionesPausadasValidas.some((s) => s.operadorId === proceso.sesionActiva?.operadorId))) && sesionesPausadasValidas.length > 0
               && sesionesParaAvance.length === 0
               && !soloDetalle ? (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-borde bg-superficie-2 p-3">
@@ -3267,7 +3316,11 @@ export function DetalleProcesoOperador({
                   className="text-sm text-texto-secundario"
                   data-testid="aviso-pausa-declarada"
                 >
-                  {proceso.procesoCompleto
+                  {proceso.sesionActiva
+                    ? 'El avance del bloque anterior está registrado. Puedes corregirlo sin cerrar la sesión actual.'
+                    : esperaPlaneacion
+                    ? 'El avance ya está declarado. Puedes corregirlo si es necesario.'
+                    : proceso.procesoCompleto
                     ? 'El avance de esta pausa ya está declarado y la operación está completa. Corrígelo solo si el dato es incorrecto.'
                     : 'El avance de esta pausa ya está declarado. Puedes continuar la sesión o cerrar la pausa sin producir; no hace falta volver a declararlo.'}
                 </p>
@@ -3276,7 +3329,16 @@ export function DetalleProcesoOperador({
                   variante="contorno"
                   tamano="sm"
                   disabled={procesando}
-                  onClick={() => setCorregirAvanceManual(true)}
+                  onClick={() => {
+                    const anterior = pausaCorregible(proceso);
+                    if (anterior) {
+                      setSesionCorreccionId(anterior.id);
+                      setAvancePiezas(String(anterior.piezasProducidas));
+                      fijarHorasAvance(anterior.horasNetas);
+                    }
+                    setAvanceGuardado(false);
+                    setCorregirAvanceManual(true);
+                  }}
                   data-testid="corregir-avance-pausa"
                 >
                   Corregir avance de esta pausa
@@ -3357,9 +3419,8 @@ export function DetalleProcesoOperador({
                   ) : null}
                 </div>
                 <p className="text-xs text-texto-secundario">
-                  Declara cuántas piezas produjiste y cuánto tardó realmente este bloque
-                  (no el proceso completo). Ese tiempo se suma al del resto de sesiones del
-                  proceso, aunque hayan sido en días distintos.
+                  Indica las piezas y el tiempo de esta sesión. Si corriges un dato, escribe el total del bloque.
+                  Las piezas y horas de las otras sesiones se conservan.
                 </p>
                 <label className={CLASE_ETIQUETA}>
                   Sesión a actualizar
@@ -3447,7 +3508,7 @@ export function DetalleProcesoOperador({
                       {camposConsumoAvance()}
                     </div>
                   ) : (
-                    <details className="rounded-md border border-borde p-2">
+                    <details open={registrarMaterial || undefined} className="rounded-md border border-borde p-2">
                       <summary className="cursor-pointer list-none text-sm text-texto-secundario marker:content-none">
                         Consumo de material (
                         {consumoMaterialObligatorio ? 'obligatorio al cerrar' : 'opcional'})
@@ -3456,15 +3517,15 @@ export function DetalleProcesoOperador({
                         <label className={CLASE_ETIQUETA}>
                           ¿Registrar consumo ahora?
                           <Select
-                            value={avanceMaterialId === '' ? 'despues' : 'aquí'}
-                            onChange={(evento) => setAvanceMaterialId(evento.target.value === 'aquí' ? (materiales[0]?.id ?? '') : '')}
+                            value={registrarMaterial ? 'aquí' : 'despues'}
+                            onChange={(evento) => setRegistrarMaterial(evento.target.value === 'aquí')}
                             data-testid="avance-opcion-consumo"
                           >
                             <option value="despues">No, dejarlo para el cierre</option>
                             <option value="aquí">Sí, registrarlo aquí</option>
                           </Select>
                         </label>
-                        {avanceMaterialId !== '' ? camposConsumoAvance() : null}
+                        {registrarMaterial ? camposConsumoAvance() : null}
                       </div>
                     </details>
                   )
@@ -3548,7 +3609,7 @@ export function DetalleProcesoOperador({
                   {proceso.equipoOcupadoPor ? 'Ocupado · Ver detalles' : 'Iniciar proceso'}
                 </Button>
               ) : null}
-              {proceso.puedeReanudar && !proceso.pendienteActualizacionAvance ? (
+              {proceso.puedeReanudar && !esperaPlaneacion && !proceso.pendienteActualizacionAvance ? (
                 <Button type="button" tamano="lg" variante="secundario" disabled={procesando} onClick={() => void reanudar()} data-testid="reanudar-detalle">
                   Continuar sesión pausada
                 </Button>
@@ -3568,6 +3629,7 @@ export function DetalleProcesoOperador({
             {/* El motivo de «no inicia» solo aporta cuando no lo explica ya el
                 aviso de avance pendiente o el bloque de operación completa. */}
             {proceso.motivoNoInicia
+              && !esperaPlaneacion
               && !proceso.sesionActiva
               && !proceso.pendienteActualizacionAvance
               && !(proceso.procesoCompleto && (haySesionPausada || !proceso.loteId)) ? (
