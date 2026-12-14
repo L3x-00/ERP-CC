@@ -28,7 +28,7 @@ export function calcularResumenEgresos(
   gastos: readonly Gasto[],
   compras: ColaCompras,
 ): ResumenEgresos {
-  const comprasVivas = compras.compras.filter((compra) => compra.estado !== 'CANCELADA');
+  const comprasVivas = compras.compras.filter((compra) => compra.estado !== 'CANCELADA' && compra.estado !== 'BORRADOR');
   const gastosVivos = gastos.filter((gasto) => gasto.estadoPago !== 'cancelado');
 
   const comprasTotalMxn = comprasVivas.reduce(
