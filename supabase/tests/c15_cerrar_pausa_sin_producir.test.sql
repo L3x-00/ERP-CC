@@ -5,7 +5,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(20);
+SELECT plan(21);
 
 INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-4000-8000-0000000c1601', 'c15b-operador@prueba.local');
@@ -94,6 +94,16 @@ SELECT is((
 ), 'activa', 'El proceso B conserva su sesión activa');
 
 -- 6-11. Cerrar la pausa sin producir.
+UPDATE public.sesiones_trabajo SET motivo_pausa_codigo = 'PAUSA_ADMIN', notas = 'Esperar revisión'
+WHERE programacion_id = '00000000-0000-4000-8000-0000000c1621';
+SELECT throws_ok($$SELECT * FROM public.cerrar_pausa_sin_producir(
+  (SELECT id FROM public.sesiones_trabajo
+    WHERE programacion_id = '00000000-0000-4000-8000-0000000c1621'),
+  '00000000-0000-4000-8000-0000000c1601'::uuid)$$,
+  '23514', 'pausa_administrativa_pendiente', 'Cerrar una pausa no permite saltar la aprobación');
+UPDATE public.sesiones_trabajo SET motivo_pausa_codigo = 'FIN_JORNADA', notas = NULL
+WHERE programacion_id = '00000000-0000-4000-8000-0000000c1621';
+
 SELECT lives_ok($$SELECT * FROM public.cerrar_pausa_sin_producir(
   (SELECT id FROM public.sesiones_trabajo
     WHERE programacion_id = '00000000-0000-4000-8000-0000000c1621'),
