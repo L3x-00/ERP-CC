@@ -1,5 +1,6 @@
 'use client';
 
+import { claveCategoria, etiquetaGasto } from '@/modulos/gastos/utilidades/etiquetas-gasto';
 import { useState } from 'react';
 import { Button } from '@/compartido/componentes/ui/button';
 import { Input } from '@/compartido/componentes/ui/input';
@@ -60,16 +61,20 @@ export function PestanaCatalogos({ configuracion, onGuardado }: PestanaCatalogos
       setTiers(respuesta.datos.tiers);
       onGuardado(respuesta.datos);
     } catch {
-      setMensaje('No se pudieron guardar los tiers');
+      setMensaje('No se pudieron guardar los niveles');
     } finally {
       setGuardando(false);
     }
   }
 
   function agregarCategoria(): void {
-    const valor = nuevaCategoria.trim();
-    if (!FORMATO_CATEGORIA.test(valor) || categorias.includes(valor)) {
-      setMensaje('Usa minúsculas, números y guion bajo (2 a 40 caracteres), sin repetir');
+    const valor = claveCategoria(nuevaCategoria);
+    if (!FORMATO_CATEGORIA.test(valor) || !/[a-z0-9]/.test(valor)) {
+      setMensaje('Escribe una categoría de 2 a 40 caracteres con letras, números o espacios.');
+      return;
+    }
+    if (categorias.some((item) => item === valor || claveCategoria(etiquetaGasto(item)) === valor)) {
+      setMensaje('Esta categoría ya existe. Puedes usarla al registrar un gasto.');
       return;
     }
     setCategorias([...categorias, valor]);
@@ -83,6 +88,10 @@ export function PestanaCatalogos({ configuracion, onGuardado }: PestanaCatalogos
 
   async function guardarCategorias(evento: React.FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
+    if (nuevaCategoria.trim()) {
+      setMensaje('Pulsa Agregar para incluir la nueva categoría o borra el texto antes de guardar.');
+      return;
+    }
     setGuardando(true);
     setMensaje(null);
     try {
@@ -105,17 +114,16 @@ export function PestanaCatalogos({ configuracion, onGuardado }: PestanaCatalogos
       <form
         className="grid content-start gap-3"
         onSubmit={(evento) => void guardarTiers(evento)}
-        aria-label="Catálogo de tiers"
+        aria-label="Niveles comerciales"
       >
         <div>
-          <h2 className="text-base font-semibold text-texto-primario">Tiers comerciales</h2>
+          <h2 className="text-base font-semibold text-texto-primario">Niveles comerciales</h2>
           <p className="text-xs text-texto-secundario">
-            Umbral de consumo (MXN, últimos 3 meses) y descuento informativo por tier. La vigencia
-            aplica cuando un admin asigna un tier manual.
+            El consumo de los últimos tres meses determina el nivel del cliente. La vigencia solo aplica a los niveles asignados manualmente.
           </p>
         </div>
         <label className="grid gap-1 text-sm font-medium" htmlFor="catalogo-dias-manual">
-          Vigencia del tier manual (días)
+          Vigencia del nivel manual (días)
           <Input
             id="catalogo-dias-manual"
             data-testid="catalogo-dias-manual"
@@ -164,7 +172,7 @@ export function PestanaCatalogos({ configuracion, onGuardado }: PestanaCatalogos
         </div>
         <div>
           <Button type="submit" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Guardar tiers'}
+            {guardando ? 'Guardando…' : 'Guardar niveles'}
           </Button>
         </div>
       </form>
@@ -186,11 +194,11 @@ export function PestanaCatalogos({ configuracion, onGuardado }: PestanaCatalogos
               key={item}
               className="inline-flex items-center gap-1 rounded-full border border-borde bg-superficie-2 px-3 py-1 text-sm"
             >
-              {item}
+              {etiquetaGasto(item)}
               <button
                 type="button"
                 className="text-texto-secundario hover:text-peligro-texto"
-                aria-label={`Quitar ${item}`}
+                aria-label={`Quitar ${etiquetaGasto(item)}`}
                 onClick={() => quitarCategoria(item)}
               >
                 ×
@@ -206,7 +214,13 @@ export function PestanaCatalogos({ configuracion, onGuardado }: PestanaCatalogos
               data-testid="catalogo-nueva-categoria"
               value={nuevaCategoria}
               onChange={(evento) => setNuevaCategoria(evento.target.value)}
-              placeholder="p. ej. acero_inoxidable"
+              onKeyDown={(evento) => {
+                if (evento.key === 'Enter' && !evento.nativeEvent.isComposing) {
+                  evento.preventDefault();
+                  agregarCategoria();
+                }
+              }}
+              placeholder="Por ejemplo, Acero inoxidable"
             />
           </label>
           <Button type="button" variante="secundario" onClick={agregarCategoria}>
