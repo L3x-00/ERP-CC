@@ -310,10 +310,8 @@ export function FormularioProspecto({
         setError('No se pudo continuar la captura. Intenta de nuevo.');
       } else {
         setRfqId(respuesta.datos.id);
-        // La cola vive en una consulta de TanStack Query (`['pipeline']`), pero
-        // el alta ya terminó: se invalida en background y el asistente avanza
-        // de inmediato. `finalizar()` vuelve a invalidar antes de cerrar.
-        void clienteConsultas.invalidateQueries({ queryKey: ['pipeline'] });
+        // Primero cargar los ítems. La cola se refresca al finalizar o salir.
+        void clienteConsultas.invalidateQueries({ queryKey: ['pipeline'], refetchType: 'none' });
         setPaso('items');
       }
     } catch {
@@ -544,7 +542,7 @@ export function FormularioProspecto({
                 id="prospecto-responsable"
                 value={
                   responsableActual
-                    ? `${responsableActual.nombre} · ${responsableActual.id}`
+                    ? responsableActual.nombre
                     : 'Usuario autenticado'
                 }
                 disabled
@@ -773,8 +771,7 @@ export function FormularioProspecto({
           <div className="flex flex-col gap-1">
             <h3 className="text-sm font-semibold text-texto-primario">Archivos del RFQ</h3>
             <p className="text-sm text-texto-secundario">
-              Sube al menos un plano, dibujo o especificación para finalizar la captura. El binario
-              sube directo a Storage.
+              Sube al menos un plano, dibujo o especificación para finalizar la captura.
             </p>
           </div>
 
@@ -796,7 +793,6 @@ export function FormularioProspecto({
           ) : rfq ? (
             <PanelArchivosRfq
               rfq={rfq}
-              onCambio={refrescarRfq}
               onSubiendo={manejarSubidaArchivo}
               archivoRequerido
             />

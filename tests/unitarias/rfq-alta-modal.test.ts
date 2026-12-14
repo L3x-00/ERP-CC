@@ -242,6 +242,18 @@ afterEach(() => {
 });
 
 describe('Alta RFQ en modal guiado (C1.2a, DC-01/DC-03)', () => {
+  it('anticipa los catálogos y los reutiliza al abrir sin una consulta adicional', async () => {
+    render(envolver(createElement(ColaRfq)));
+    const nuevo = screen.getByRole('button', { name: 'Nuevo RFQ' });
+    expect(obtenerCatalogosMock).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(nuevo);
+    await waitFor(() => expect(obtenerCatalogosMock).toHaveBeenCalledTimes(1));
+    fireEvent.focus(nuevo);
+    fireEvent.click(nuevo);
+    await waitFor(() => expect(screen.getByLabelText('Canal')).not.toHaveProperty('disabled', true));
+    expect(obtenerCatalogosMock).toHaveBeenCalledTimes(1);
+  });
+
   it('“Nuevo RFQ” abre un diálogo modal con título y descripción accesibles', () => {
     render(envolver(createElement(ColaRfq)));
 
