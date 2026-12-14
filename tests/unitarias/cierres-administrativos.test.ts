@@ -54,6 +54,7 @@ describe('cierre administrativo: cálculo de desviaciones', () => {
     expect(formatearCambio(12.34)).toBe('12,3 % más');
     expect(formatearCambio(-8)).toBe('8,0 % menos');
     expect(formatearCambio(0)).toBe('Sin cambio');
+    expect(formatearCambio(1303.6)).toBe('1303,6 % más');
     expect(formatearCambio(null)).toBe('Sin dato');
   });
 

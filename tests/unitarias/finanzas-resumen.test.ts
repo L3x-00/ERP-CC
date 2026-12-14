@@ -92,6 +92,7 @@ describe('resumen unificado de egresos', () => {
       cola([
         compra({ saldoPendiente: 1160, montoTotal: 1160 }),
         compra({ id: 'c-2', estado: 'PAGADA', saldoPendiente: 0, montoTotal: 500 }),
+        compra({ id: 'borrador', estado: 'BORRADOR', saldoPendiente: 75.5, montoTotal: 75.5 }),
         compra({ id: 'c-3', estado: 'CANCELADA', saldoPendiente: 800, montoTotal: 800 }),
       ]),
     );

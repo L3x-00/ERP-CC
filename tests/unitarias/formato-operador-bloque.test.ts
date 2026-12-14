@@ -3,6 +3,7 @@ import {
   avisoHorasComida,
   duracionLegible,
   horasBloquePausa,
+  horasInicialesAvance,
   interpretarTiempoAvance,
   mascaraTiempoAvance,
   maximoHorasVisiblesBloque,
@@ -12,6 +13,17 @@ import {
 } from '@/modulos/produccion/utilidades/formato-operador';
 
 describe('horasBloquePausa', () => {
+  it('acota el tiempo neto redondeado al límite real y respeta el descanso', () => {
+    const bloque = { fechaInicio: '2026-12-09T00:20:40Z', fechaFin: '2026-12-09T05:33:30Z' };
+    expect(textoTiempoAvance(horasInicialesAvance({ ...bloque, horasNetas: 5.22 }))).toBe('5:12');
+    expect(textoTiempoAvance(horasInicialesAvance({ ...bloque, horasNetas: 4.2 }))).toBe('4:12');
+  });
+
+  it('conserva cada minuto completo de la jornada al mostrarlo', () => {
+    for (let n = 0; n <= 480; n++) {
+      expect(textoTiempoAvance(n / 60)).toBe(Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'));
+    }
+  });
   it('trunca a minutos completos para no superar la duración real', () => {
     // 4 min 30 s: el servidor acepta como máximo 0.075 h. Redondear a dos
     // decimales daba 0.08 h y el reintento volvía a fallar.
