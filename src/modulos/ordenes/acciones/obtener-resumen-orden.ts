@@ -27,10 +27,11 @@ export async function obtenerResumenOrdenAccion(
     return { exito: false, error: 'Sin permiso para ver órdenes' };
   }
 
-  const [verRfq, verPropuesta, verTotales] = await Promise.all([
+  const [verRfq, verPropuesta, verTotales, cerrarAdmin] = await Promise.all([
     can(usuario, 'rfq_vista'),
     can(usuario, 'propuesta_vista'),
     can(usuario, 'orden_ver_totales'),
+    can(usuario, 'orden_cerrar_admin'),
   ]);
 
   try {
@@ -44,7 +45,7 @@ export async function obtenerResumenOrdenAccion(
       exito: true,
       datos: {
         ...resumen,
-        permisos: { verRfq, verPropuesta, verTotales },
+        permisos: { verRfq, verPropuesta, verTotales, cerrarAdmin },
       },
     };
   } catch (error) {
