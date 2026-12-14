@@ -470,8 +470,7 @@ export default async function PaginaPlaneacion({
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold">Planeación</h1>
         <p className="text-sm text-texto-secundario">
-          Acomoda cada operación en recurso, fecha, turno y horas. La capacidad y los bloqueos se
-          validan en PostgreSQL; el calendario se actualiza al cambiar cualquier usuario.
+          Elige la partida, la máquina, la fecha y el turno. Antes de guardar verás cuántas horas quedan disponibles.
         </p>
       </header>
       <OperacionPlaneacion

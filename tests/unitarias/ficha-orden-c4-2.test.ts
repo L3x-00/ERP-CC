@@ -98,7 +98,7 @@ describe('ficha de Orden C4.3', () => {
 
     // R17: el Documento es visible siempre; sin orden_ver_totales es la hoja de trabajo (sin Totales).
     expect(screen.getByRole('tab', { name: 'Documento' })).toBeTruthy();
-    expect(screen.queryByText('Sin totales comerciales en el snapshot.')).toBeNull();
+    expect(screen.queryByText('No hay importes comerciales registrados en esta orden.')).toBeNull();
     expect(screen.queryByText('Origen (snapshot)')).toBeNull();
     // El origen comercial (folios, sin precios) sí lo ve cualquier rol con orden_vista.
     expect(screen.getByText('Origen comercial')).toBeTruthy();
@@ -121,7 +121,7 @@ describe('ficha de Orden C4.3', () => {
     }));
 
     expect(screen.getByRole('tab', { name: 'Documento' })).toBeTruthy();
-    expect(screen.getByText('Sin totales comerciales en el snapshot.')).toBeTruthy();
+    expect(screen.getByText('No hay importes comerciales registrados en esta orden.')).toBeTruthy();
     expect(screen.getByText('Origen comercial')).toBeTruthy();
   });
 

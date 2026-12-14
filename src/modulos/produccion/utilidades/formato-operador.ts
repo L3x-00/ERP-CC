@@ -99,6 +99,15 @@ export function maximoHorasVisiblesBloque(horas: number | null): number | undefi
   return horas > 0 ? horas : 1 / 60;
 }
 
+/** Usa el tiempo neto, sin exceder los minutos completos del bloque original. */
+export function horasInicialesAvance(sesion: {
+  fechaInicio: string;
+  fechaFin: string | null;
+  horasNetas: number;
+}): number {
+  return Math.min(sesion.horasNetas, horasBloquePausa(sesion) ?? sesion.horasNetas);
+}
+
 /**
  * Tiempo real de un bloque en un solo texto `h:mm`.
  *
@@ -106,7 +115,7 @@ export function maximoHorasVisiblesBloque(horas: number | null): number | undefi
  * minuto de más vuelve a chocar con el tope real de la pausa.
  */
 export function textoTiempoAvance(horas: number): string {
-  const totalMinutos = Number.isFinite(horas) ? Math.max(0, Math.floor(horas * 60)) : 0;
+  const totalMinutos = Number.isFinite(horas) ? Math.max(0, Math.floor(horas * 60 + 1e-9)) : 0;
   return `${Math.floor(totalMinutos / 60)}:${String(totalMinutos % 60).padStart(2, '0')}`;
 }
 
@@ -169,6 +178,8 @@ export function duracionLegible(horas: number): string {
   if (!Number.isFinite(horas) || horas <= 0) return 'menos de 1 min';
   const minutos = Math.round(horas * 60);
   if (minutos < 60) return `${minutos} min`;
+  // Evitar que una fracción redondeada oculte el límite real del formulario.
+  if (minutos % 6 !== 0) return Math.floor(minutos / 60) + ' h ' + (minutos % 60) + ' min';
   return horasLegibles(minutos / 60);
 }
 

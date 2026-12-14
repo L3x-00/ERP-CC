@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { PestanasModulo } from '@/compartido/componentes/ui/pestanas';
 import { formatearMoneda, formatearNumero } from '@/compartido/utilidades/formatear';
 import { OperacionCobranza } from '@/modulos/cobranza/componentes/operacion-cobranza';
 import type { ResumenCartera } from '@/modulos/cobranza/servicios/cobranza-servicio';
-import {
-  calcularResumenCobros,
-  type ResumenCobros,
-} from '@/modulos/finanzas/utilidades/resumen-financiero';
+import { calcularResumenCobros } from '@/modulos/finanzas/utilidades/resumen-financiero';
+import { obtenerTesoreriaAccion } from '@/modulos/tesoreria/acciones/obtener-tesoreria';
 import { ColaTesoreria } from '@/modulos/tesoreria/componentes/cola-tesoreria';
 import { SeccionCuentasBancarias } from '@/modulos/tesoreria/componentes/seccion-cuentas-bancarias';
 import type { DatosTesoreria } from '@/modulos/tesoreria/tipos/indice';
@@ -59,8 +57,27 @@ export function OperacionCobros({
   ));
   const [seccion, setSeccion] = useState<SeccionCobros>(() =>
     (pestanas.some((pestana) => pestana.id === seccionInicial) ? seccionInicial : pestanas[0]?.id ?? 'cobranza') as SeccionCobros);
-  const [resumen] = useState<ResumenCobros>(() =>
-    calcularResumenCobros(datosIniciales, tesoreriaInicial));
+  const [cartera, setCartera] = useState(datosIniciales);
+  const [tesoreria, setTesoreria] = useState(tesoreriaInicial);
+  const [saldoSinActualizar, setSaldoSinActualizar] = useState(false);
+  const revision = useRef(0);
+  const recibirTesoreria = useCallback((datos: DatosTesoreria) => {
+    revision.current += 1;
+    setTesoreria(datos);
+    setSaldoSinActualizar(false);
+  }, []);
+  const actualizarSaldos = useCallback(async () => {
+    if (!puedeVerTesoreria) return;
+    const pedido = ++revision.current;
+    const respuesta = await obtenerTesoreriaAccion().catch(() => null);
+    if (revision.current !== pedido) return;
+    if (respuesta?.exito && respuesta.datos) recibirTesoreria(respuesta.datos);
+    else setSaldoSinActualizar(true);
+  }, [puedeVerTesoreria, recibirTesoreria]);
+  const resumen = useMemo(() => calcularResumenCobros(cartera, tesoreria), [cartera, tesoreria]);
+  const clientesConSaldo = new Set(cartera.agingPorCliente
+    .filter((saldo) => saldo.totalPendiente > 0)
+    .map((saldo) => saldo.clienteId)).size;
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -85,18 +102,24 @@ export function OperacionCobros({
             ayuda={`${formatearNumero(resumen.cuentasBancarias, 0)} cuentas registradas`}
           />
           <TarjetaResumen
-            etiqueta="Promesas de pago"
-            valor={formatearNumero(datosIniciales.agingPorCliente.length, 0)}
-            ayuda="Clientes con saldo en el aging"
+            etiqueta="Clientes con saldo"
+            valor={formatearNumero(clientesConSaldo, 0)}
+            ayuda="Con al menos una cuenta pendiente"
           />
           <TarjetaResumen
-            etiqueta="Movimientos vivos"
-            valor={formatearNumero(tesoreriaInicial.movimientos.length, 0)}
+            etiqueta="Movimientos registrados"
+            valor={formatearNumero(tesoreria.movimientos.length, 0)}
             ayuda="Cobros, pagos, gastos y transferencias"
           />
         </div>
       ) : null}
 
+      {saldoSinActualizar && puedeVerTesoreria ? (
+        <p role="alert">
+          El saldo bancario puede estar desactualizado.{' '}
+          <button type="button" className="underline" onClick={() => void actualizarSaldos()}>Actualizar saldo</button>
+        </p>
+      ) : null}
       <PestanasModulo
         pestanas={pestanas}
         activa={seccion}
@@ -107,7 +130,9 @@ export function OperacionCobros({
       {seccion === 'cobranza' && puedeVerCobranza ? (
         <div role="tabpanel" aria-label="Cuentas por cobrar">
           <OperacionCobranza
-            datosIniciales={datosIniciales}
+            datosIniciales={cartera}
+            onDatos={setCartera}
+            onPago={actualizarSaldos}
             agingInicial={agingInicial}
             puedeRegistrarPago={puedeRegistrarPago}
             puedeAplicarSaldo={puedeAplicarSaldo}
@@ -116,13 +141,13 @@ export function OperacionCobros({
       ) : null}
       {seccion === 'tesoreria' && puedeVerTesoreria ? (
         <div role="tabpanel" aria-label="Tesorería" className="flex flex-col gap-6">
-          <ColaTesoreria inicial={tesoreriaInicial} puedeOperar={puedeOperarTesoreria} />
+          <ColaTesoreria inicial={tesoreria} onDatos={recibirTesoreria} puedeOperar={puedeOperarTesoreria} />
           {flujoCuentas}
         </div>
       ) : null}
       {seccion === 'cuentas' && puedeAdministrarCuentas ? (
         <div role="tabpanel" aria-label="Cuentas bancarias">
-          <SeccionCuentasBancarias />
+          <SeccionCuentasBancarias onCambio={actualizarSaldos} />
         </div>
       ) : null}
     </section>

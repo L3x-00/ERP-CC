@@ -216,7 +216,7 @@ export function PanelPrepararEntrega({
               ? 'Esta orden ya no tiene piezas producidas pendientes de entregar.'
               : ordenSinProduccion
                 ? 'Todavía no hay piezas producidas para entregar.'
-                : 'Captura cantidades por ítem (ITxx). No se entrega más de lo producido ni de lo pendiente.'}
+                : 'Indica cuántas piezas entregas ahora. Puedes entregar una parte o todo lo disponible.'}
           </DialogDescription>
         </DialogHeader>
 

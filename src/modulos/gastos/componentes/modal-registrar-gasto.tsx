@@ -1,5 +1,6 @@
 'use client';
 
+import { etiquetaGasto } from '@/modulos/gastos/utilidades/etiquetas-gasto';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import { Button } from '@/compartido/componentes/ui/button';
@@ -333,7 +334,7 @@ export function ModalRegistrarGasto({
                 </span>
               ) : null}
             </div>
-            <div className="grid gap-1"><Label htmlFor="gasto-categoria">Categoría</Label><Select id="gasto-categoria" value={categoria} onChange={(evento) => setCategoria(evento.target.value)}>{categoria && !categoriasGasto.includes(categoria) ? <option value={categoria}>{categoria} (histórica)</option> : null}{categoriasGasto.map((item) => <option key={item} value={item}>{item}</option>)}</Select></div>
+            <div className="grid gap-1"><Label htmlFor="gasto-categoria">Categoría</Label><Select id="gasto-categoria" value={categoria} onChange={(evento) => setCategoria(evento.target.value)}>{categoria && !categoriasGasto.includes(categoria) ? <option value={categoria}>{categoria} (histórica)</option> : null}{categoriasGasto.map((item) => <option key={item} value={item}>{etiquetaGasto(item)}</option>)}</Select></div>
             <div className="grid gap-1"><Label htmlFor="gasto-tipo">Tipo de gasto</Label><Select id="gasto-tipo" value={tipoGasto} onChange={(evento) => setTipoGasto(evento.target.value as TipoGasto)}><option value="fijo">Fijo</option><option value="variable">Variable</option></Select></div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -452,7 +453,7 @@ export function ModalRegistrarGasto({
           <div className="grid gap-1"><Label htmlFor="gasto-fecha" obligatorio>Fecha de gasto</Label><Input id="gasto-fecha" type="date" value={fechaGasto} onChange={(evento) => setFechaGasto(evento.target.value)} required /></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1"><Label htmlFor="gasto-folio">Folio de comprobante</Label><Input id="gasto-folio" value={folioComprobante} onChange={(evento) => setFolioComprobante(evento.target.value)} /></div>
-            <div className="grid gap-1"><Label htmlFor="gasto-metodo">Método de pago</Label><Select id="gasto-metodo" value={metodoPago} onChange={(evento) => setMetodoPago(evento.target.value as typeof metodoPago)}><option value="">Sin especificar</option>{METODOS_PAGO_GASTO.map((item) => <option key={item} value={item}>{item}</option>)}</Select></div>
+            <div className="grid gap-1"><Label htmlFor="gasto-metodo">Método de pago</Label><Select id="gasto-metodo" value={metodoPago} onChange={(evento) => setMetodoPago(evento.target.value as typeof metodoPago)}><option value="">Sin especificar</option>{METODOS_PAGO_GASTO.map((item) => <option key={item} value={item}>{etiquetaGasto(item)}</option>)}</Select></div>
           </div>
           <div className="grid gap-1"><Label htmlFor="gasto-notas">Notas</Label><Textarea id="gasto-notas" value={notas} onChange={(evento) => setNotas(evento.target.value)} /></div>
           {mensaje ? <p role="alert" className="text-sm text-peligro-texto">{mensaje}</p> : null}

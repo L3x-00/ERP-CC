@@ -1,3 +1,4 @@
+import { ETIQUETAS_GASTO } from '@/modulos/gastos/utilidades/etiquetas-gasto';
 import type {
   GastoPorCategoriaDashboard,
   PipelinePorEtapa,
@@ -20,18 +21,6 @@ const ETAPAS_PIPELINE: readonly [keyof PipelinePorEtapa, string][] = [
   ['ganada', 'Ganada'],
   ['perdida', 'Perdida'],
 ];
-
-const ETIQUETAS_GASTO: Record<string, string> = {
-  materia_prima: 'Materia prima',
-  consumibles: 'Consumibles',
-  herramentental: 'Herramental',
-  maquila_externa: 'Maquila externa',
-  logistica: 'Logística',
-  servicios_generales: 'Servicios generales',
-  nomina: 'Nómina',
-  mantenimiento: 'Mantenimiento',
-  otros: 'Otros',
-};
 
 /** Conserva las seis etapas autorizadas, incluso cuando una tenga valor cero. */
 export function crearSeriePipelineDashboard(pipeline: PipelinePorEtapa): DatoGraficaDashboard[] {

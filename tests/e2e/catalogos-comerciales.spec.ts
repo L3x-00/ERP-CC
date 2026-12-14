@@ -55,7 +55,7 @@ test.describe('Catálogos comerciales configurables (CFG-08/09)', () => {
 
     try {
       await page.getByTestId('catalogo-descuento-plata').fill('4');
-      await page.getByRole('button', { name: 'Guardar tiers' }).click();
+      await page.getByRole('button', { name: 'Guardar niveles' }).click();
       await expect(page.getByTestId('configuracion-confirmacion')).toContainText('Cambios guardados');
 
       const tiersGuardados = await admin
@@ -74,7 +74,7 @@ test.describe('Catálogos comerciales configurables (CFG-08/09)', () => {
       await page.getByRole('tab', { name: 'Catálogos', exact: true }).click();
       await expect(page.getByTestId('catalogo-descuento-plata')).toHaveValue('4');
 
-      await page.getByTestId('catalogo-nueva-categoria').fill('acero_inoxidable');
+      await page.getByTestId('catalogo-nueva-categoria').fill('Acero inoxidable');
       await page.getByRole('button', { name: 'Agregar' }).click();
       await page.getByRole('button', { name: 'Guardar categorías' }).click();
       await expect(page.getByTestId('configuracion-confirmacion')).toContainText('Cambios guardados');
@@ -91,7 +91,7 @@ test.describe('Catálogos comerciales configurables (CFG-08/09)', () => {
       await page.goto('/gastos');
       await page.getByRole('button', { name: 'Registrar gasto' }).click();
       const dialogo = page.getByRole('dialog', { name: 'Registrar gasto' });
-      await expect(dialogo.getByLabel('Categoría').locator('option', { hasText: 'acero_inoxidable' }))
+      await expect(dialogo.getByLabel('Categoría').locator('option', { hasText: 'Acero inoxidable' }))
         .toHaveCount(1);
     } finally {
       if (tiersOriginal && categoriasOriginal) {

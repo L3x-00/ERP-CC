@@ -302,6 +302,7 @@ describe('agruparProcesosPorOrden', () => {
       }),
     ]);
 
+    expect(grupos[0]?.items[0]?.cantidadProducida).toBe(9);
     expect(grupos[0]?.items[0]?.porcentaje).toBe(90);
     expect(grupos[0]?.porcentaje).toBe(90);
   });
@@ -581,7 +582,7 @@ describe('resumirEspacioOperador', () => {
       crearProceso({ id: 'b', columna: 'bandeja' }),
       crearProceso({ id: 'c', columna: 'en_proceso', urgencia: 'vencida' }),
       crearProceso({ id: 'd', columna: 'pausada' }),
-      crearProceso({ id: 'e', columna: 'lista' }),
+      crearProceso({ id: 'e', columna: 'lista', urgencia: 'vencida' }),
     ];
 
     expect(resumirEspacioOperador(procesos, '2026-10-25')).toEqual({

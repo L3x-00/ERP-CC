@@ -92,6 +92,7 @@ import {
   etiquetaDiaLargo,
   etiquetaFechaHoraNegocio,
   horasBloquePausa,
+  horasInicialesAvance,
   horasLegibles,
   interpretarTiempoAvance,
   mascaraTiempoAvance,
@@ -386,7 +387,7 @@ export function DetalleProcesoOperador({
     () => (sesionAvanceInicial ? String(sesionAvanceInicial.piezasProducidas) : '0'),
   );
   const [avanceTiempo, setAvanceTiempo] = useState(
-    () => (sesionAvanceInicial ? textoTiempoAvance(sesionAvanceInicial.horasNetas) : '0:00'),
+    () => (sesionAvanceInicial ? textoTiempoAvance(horasInicialesAvance(sesionAvanceInicial)) : '0:00'),
   );
   const [avanceNotas, setAvanceNotas] = useState('');
   // C21: corrección de cualquier sesión pausada y consumo opcional.
@@ -423,6 +424,7 @@ export function DetalleProcesoOperador({
   const [reintentarCierreTrasPrimeraPieza, setReintentarCierreTrasPrimeraPieza] = useState(false);
   const [resultadoPrimeraPieza, setResultadoPrimeraPieza] = useState<'APROBADA' | 'RECHAZADA'>('APROBADA');
   const [observacionesPrimeraPieza, setObservacionesPrimeraPieza] = useState('');
+  const [corridaAvance, setCorridaAvance] = useState<string | null>(null);
   const [procesandoPrimeraPieza, setProcesandoPrimeraPieza] = useState(false);
   const [registrarInspeccionCierre, setRegistrarInspeccionCierre] = useState(false);
   const [resultadoInspeccionCierre, setResultadoInspeccionCierre] = useState<'APROBADA' | 'RECHAZADA'>('APROBADA');
@@ -704,11 +706,12 @@ export function DetalleProcesoOperador({
   const primeraPiezaPendiente = proceso.sesionActiva?.primeraPiezaPendiente === true;
   const partidasPrimeraPiezaPendientes = proceso.sesionActiva?.primeraPiezaPendientePartidas ?? [];
   const codigosPrimeraPiezaPendientes = partidasPrimeraPiezaPendientes.map((partidaId) =>
-    itemsCorrida.find((item) => item.partidaId === partidaId)?.codigoPieza ?? 'Ítem de la corrida');
+    itemsCorrida.find((item) => item.partidaId === partidaId)?.codigoPieza ?? (partidaId === proceso?.partidaId ? proceso.codigoPieza : 'Otra partida'));
   const opcionesPrimeraPieza = itemsCorrida.length > 0
     ? itemsCorrida
     : [{ partidaId: proceso.partidaId, codigoPieza: proceso.codigoPieza }];
   function abrirPrimeraPieza(): void {
+    setCorridaAvance(null);
     setItemPrimeraPieza(partidasPrimeraPiezaPendientes[0] ?? proceso?.partidaId ?? '');
     setPrimeraPiezaAbierta(true);
   }
@@ -807,7 +810,7 @@ export function DetalleProcesoOperador({
     if (sesionPausada && sesionPausada.piezasProducidas > 0 && consumoMaterialObligatorio && consumosDePartida.length === 0) {
       setSesionCorreccionId(sesionPausada.id);
       setAvancePiezas(String(sesionPausada.piezasProducidas));
-      fijarHorasAvance(sesionPausada.horasNetas);
+      fijarHorasAvance(horasInicialesAvance(sesionPausada));
       setCorregirAvanceManual(true);
       setRegistrarMaterial(true);
       setAvanceGuardado(false);
@@ -850,7 +853,7 @@ export function DetalleProcesoOperador({
       });
       return;
     }
-    const horasDeclaradas = tiempoDeclarado.horas + tiempoDeclarado.minutos / 60;
+    const horasDeclaradas = (tiempoDeclarado.horas * 60 + tiempoDeclarado.minutos) / 60;
     const maximoBloque = sesionActual ? horasBloquePausa(sesionActual) : null;
     if (maximoBloque !== null && horasDeclaradas > maximoBloque) {
       mostrarErrorAvance({
@@ -986,10 +989,30 @@ export function DetalleProcesoOperador({
     const maximo = sesion ? horasBloquePausa(sesion) : null;
     const tiempoDeclarado = interpretarTiempoAvance(avanceTiempo);
     const horasDeclaradas = tiempoDeclarado
-      ? tiempoDeclarado.horas + tiempoDeclarado.minutos / 60
+      ? (tiempoDeclarado.horas * 60 + tiempoDeclarado.minutos) / 60
       : 0;
     const acciones: DatosErrorCierre['acciones'] = [];
     let mensaje = resultado.error;
+    if (resultado.codigo === 'primera_pieza_pendiente') {
+      const corridaId = sesion?.corridaId;
+      mensaje = corridaId
+        ? 'Revisa la primera pieza de esta partida. Si la apruebas, vuelve a guardar el avance. Tus datos se conservarán.'
+        : 'Pide al responsable de calidad que revise la primera pieza de esta partida antes de guardar el avance.';
+      if (corridaId) acciones.push({
+        etiqueta: 'Revisar primera pieza',
+        alElegir: () => {
+          setCorridaAvance(corridaId);
+          setReintentarCierreTrasPrimeraPieza(false);
+          setItemPrimeraPieza(proceso?.partidaId ?? '');
+          setMensajePrimeraPieza(null);
+          setPrimeraPiezaAbierta(true);
+        },
+      });
+      if (sesion?.piezasProducidas === 0) acciones.push({
+        etiqueta: 'Solo hice preparación, sin piezas',
+        alElegir: () => setAvancePiezas('0'),
+      });
+    }
     if (resultado.codigo === 'horas_reales_exceden_sesion') {
       const otrasPausas = (proceso?.sesiones ?? []).filter(
         (item) => item.estadoSesion === 'pausada'
@@ -1017,7 +1040,7 @@ export function DetalleProcesoOperador({
           alElegir: () => {
             setSesionCorreccionId(alternativa.id);
             setAvancePiezas(String(alternativa.piezasProducidas));
-            fijarHorasAvance(alternativa.horasNetas);
+            fijarHorasAvance(horasInicialesAvance(alternativa));
           },
         });
       }
@@ -1744,7 +1767,7 @@ export function DetalleProcesoOperador({
       const aprobada = resultadoPrimeraPieza === 'APROBADA';
       const respuesta = await registrarInspeccionAccion({
         ordenId: proceso.ordenId,
-        corridaId: proceso.sesionActiva?.corridaId ?? null,
+        corridaId: corridaAvance ?? proceso.sesionActiva?.corridaId ?? null,
         partidaId: itemPrimeraPieza || proceso.partidaId,
         codigoItem: itemsCorrida.find((item) => item.partidaId === itemPrimeraPieza)?.codigoPieza
           ?? proceso.codigoPieza,
@@ -1765,7 +1788,8 @@ export function DetalleProcesoOperador({
       setMensajePrimeraPieza({
         tipo: 'ok',
         texto: aprobada
-          ? 'Primera pieza liberada. Ya puedes finalizar la sesión sin salir de este proceso.'
+          ? (corridaAvance ? 'Primera pieza aprobada. Vuelve a guardar el avance.'
+            : 'Primera pieza liberada. Ya puedes finalizar la sesión sin salir de este proceso.')
           : 'Primera pieza rechazada. Corrige la pieza y vuelve a liberarla antes de declarar producción.',
       });
       setPrimeraPiezaAbierta(false);
@@ -2141,7 +2165,7 @@ export function DetalleProcesoOperador({
                                 onClick={() => {
                                   setSesionCorreccionId(sesion.id);
                                   setAvancePiezas(String(sesion.piezasProducidas));
-                                  fijarHorasAvance(sesion.horasNetas);
+                                  fijarHorasAvance(horasInicialesAvance(sesion));
                                   setCorregirAvanceManual(true);
                                 }}
                                 data-testid={`actualizar-estado-${sesion.id}`}
@@ -2756,7 +2780,9 @@ export function DetalleProcesoOperador({
                         {consumoMaterialObligatorio ? 'obligatorio' : 'opcional'})
                       </p>
                       <p className="text-xs text-texto-secundario">
-                        {consumoMaterialObligatorio
+                        {esProcesoPosterior
+                          ? 'Usa las piezas recibidas del proceso anterior. Registra la merma si la hubo.'
+                          : consumoMaterialObligatorio
                           ? 'La empresa proporcionó el material: registra el usado y la merma para cerrar.'
                           : 'El material lo proporcionó el cliente: registrar consumo y merma es opcional.'}
                       </p>
@@ -3334,7 +3360,7 @@ export function DetalleProcesoOperador({
                     if (anterior) {
                       setSesionCorreccionId(anterior.id);
                       setAvancePiezas(String(anterior.piezasProducidas));
-                      fijarHorasAvance(anterior.horasNetas);
+                      fijarHorasAvance(horasInicialesAvance(anterior));
                     }
                     setAvanceGuardado(false);
                     setCorregirAvanceManual(true);
@@ -3407,6 +3433,9 @@ export function DetalleProcesoOperador({
                   <p className="text-sm font-semibold text-texto-primario">
                     Actualizar avance y hora real
                   </p>
+                  {corridaAvance && mensajePrimeraPieza?.tipo === 'ok' ? (
+                    <p role="status" className="text-sm">{mensajePrimeraPieza.texto}</p>
+                  ) : null}
                   {proceso.sesiones.filter((sesion) => sesion.estadoSesion === 'pausada' && !sesion.sesionInvalida && !sesion.recursoLiberado).length > 1 ? (
                     <button
                       type="button"
@@ -3433,7 +3462,7 @@ export function DetalleProcesoOperador({
                       const sesion = proceso.sesiones.find((item) => item.id === siguienteId);
                       if (sesion) {
                         setAvancePiezas(String(sesion.piezasProducidas));
-                        fijarHorasAvance(sesion.horasNetas);
+                        fijarHorasAvance(horasInicialesAvance(sesion));
                       }
                     }}
                     data-testid="avance-sesion"
@@ -3760,7 +3789,7 @@ export function DetalleProcesoOperador({
               onChange={(evento) => setItemPrimeraPieza(evento.target.value)}
               data-testid="item-primera-pieza"
             >
-              {opcionesPrimeraPieza.map((item) => (
+              {(corridaAvance ? [{ partidaId: proceso.partidaId, codigoPieza: proceso.codigoPieza }] : opcionesPrimeraPieza).map((item) => (
                 <option key={item.partidaId} value={item.partidaId}>{item.codigoPieza}</option>
               ))}
             </Select>
@@ -3798,7 +3827,7 @@ export function DetalleProcesoOperador({
               Cancelar
             </Button>
             <Button type="submit" disabled={procesandoPrimeraPieza}>
-              {procesandoPrimeraPieza ? 'Registrando…' : 'Registrar y liberar'}
+              {procesandoPrimeraPieza ? 'Registrando…' : resultadoPrimeraPieza === 'APROBADA' ? 'Registrar y liberar' : 'Registrar rechazo'}
             </Button>
           </DialogFooter>
         </form>

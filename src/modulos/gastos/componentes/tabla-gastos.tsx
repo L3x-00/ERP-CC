@@ -1,5 +1,6 @@
 'use client';
 
+import { etiquetaGasto } from '@/modulos/gastos/utilidades/etiquetas-gasto';
 import { BadgeEstado } from '@/compartido/componentes/diseno/badge-estado';
 import {
   Tabla,
@@ -66,7 +67,7 @@ export function TablaGastos({ gastos, cargando = false, onCambiarEstado, onVerRe
             <TablaFila key={gasto.id}>
                 <TablaCelda className="font-mono text-xs font-medium">{gasto.folioSii ?? gasto.folio}</TablaCelda>
               <TablaCelda>{gasto.descripcion}</TablaCelda>
-              <TablaCelda>{gasto.categoria}</TablaCelda>
+              <TablaCelda>{etiquetaGasto(gasto.categoria)}</TablaCelda>
               <TablaCelda>{gasto.tipoGasto === 'fijo' ? 'Fijo' : gasto.tipoGasto === 'variable' ? 'Variable' : 'Sin clasificar'}</TablaCelda>
               <TablaCelda>{gasto.proveedorNombre ?? (gasto.proveedorId ? 'Proveedor no disponible' : '—')}</TablaCelda>
               <TablaCelda className="font-mono text-xs">

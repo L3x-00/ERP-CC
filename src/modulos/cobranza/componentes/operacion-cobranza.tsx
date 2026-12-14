@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useEffect, useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SkeletonTabla } from '@/compartido/componentes/retroalimentacion/skeleton';
 import { Button } from '@/compartido/componentes/ui/button';
@@ -65,7 +65,7 @@ function rangoPeriodo(periodo: string, personalizado: { inicio: string; fin: str
   return null;
 }
 
-export function OperacionCobranza({ datosIniciales, agingInicial, puedeRegistrarPago = false, puedeAplicarSaldo = false }: { datosIniciales: ResumenCartera; agingInicial?: string; puedeRegistrarPago?: boolean; puedeAplicarSaldo?: boolean }) {
+export function OperacionCobranza({ onDatos, onPago, datosIniciales, agingInicial, puedeRegistrarPago = false, puedeAplicarSaldo = false }: { onPago?: () => void; onDatos?: (datos: ResumenCartera) => void; datosIniciales: ResumenCartera; agingInicial?: string; puedeRegistrarPago?: boolean; puedeAplicarSaldo?: boolean }) {
   const clienteConsultas = useQueryClient();
   // Filtro de antigüedad (OBS-01): se puede sembrar desde el dashboard vía ?aging=<slug>.
   const [bucketAging, setBucketAging] = useState<BucketAging | null>(() => bucketDesdeSlugAging(agingInicial));
@@ -100,6 +100,10 @@ export function OperacionCobranza({ datosIniciales, agingInicial, puedeRegistrar
     ...(revisionCartera === 0 ? { initialData: datosIniciales } : {}),
   });
   const datos = consulta.data ?? datosIniciales;
+  // Solo propagar la consulta completa, nunca el filtro local ni datos de espera.
+  useEffect(() => {
+    if (consulta.data) onDatos?.(consulta.data);
+  }, [consulta.data, onDatos]);
   const cuentasFiltradas = useMemo(() => {
     const termino = busqueda.trim().toLocaleLowerCase('es-MX');
     const rango = rangoPeriodo(periodo, rangoPersonalizado);
@@ -125,13 +129,18 @@ export function OperacionCobranza({ datosIniciales, agingInicial, puedeRegistrar
     await clienteConsultas.invalidateQueries({ queryKey: ['cobranza'] });
   }, [clienteConsultas]);
 
+  const refrescarPago = useCallback(async () => {
+    onPago?.();
+    await refrescar();
+  }, [onPago, refrescar]);
+
   const registrarPago = useCallback(async (entrada: DatosPagoFormulario) => {
     setProcesando(true);
     try {
       const resultado = await registrarPagoAccion(entrada);
       if (!resultado.exito || !resultado.datos) return { exito: false, error: resultado.exito ? 'El pago no devolvió recibo' : resultado.error, rechazoConfirmado: resultado.rechazoConfirmado };
       setReciboId(resultado.datos.pagoId);
-      await refrescar().catch(() => console.error('[COBRANZA] Pago confirmado; cartera pendiente de actualizar'));
+      await refrescarPago().catch(() => console.error('[COBRANZA] Pago confirmado; cartera pendiente de actualizar'));
       return { exito: true };
     } catch (error) {
       console.error('[COBRANZA] Error de comunicación al registrar pago:', error);
@@ -139,7 +148,7 @@ export function OperacionCobranza({ datosIniciales, agingInicial, puedeRegistrar
     } finally {
       setProcesando(false);
     }
-  }, [refrescar]);
+  }, [refrescarPago]);
 
   const aplicarSaldo = useCallback(async (entrada: DatosSaldoFormulario) => {
     setProcesando(true);
@@ -276,7 +285,7 @@ export function OperacionCobranza({ datosIniciales, agingInicial, puedeRegistrar
         <ModalCobroMultiple
           abierto
           onCerrar={() => setCobroMultipleAbierto(false)}
-          onRegistrado={refrescar}
+          onRegistrado={refrescarPago}
         />
       ) : null}
     </div>

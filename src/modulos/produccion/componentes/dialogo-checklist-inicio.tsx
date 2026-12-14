@@ -86,7 +86,7 @@ export function DialogoChecklistInicio({
         <DialogHeader>
           <DialogTitle>Checklist de eventos críticos</DialogTitle>
           <DialogDescription>
-            {titulo}. Confirma cada punto antes de iniciar; sin el checklist completo el servidor rechaza el inicio.
+            {titulo}. Marca cada punto para poder iniciar el trabajo.
           </DialogDescription>
           {fecha ? (
             <p className="text-sm font-semibold text-texto-primario" data-testid="checklist-jornada">

@@ -320,7 +320,7 @@ export function EspacioOperador({
   const filtrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
     return procesos.filter((proceso) => {
-      if (soloUrgentes && proceso.urgencia !== 'urgente' && proceso.urgencia !== 'vencida') {
+      if (soloUrgentes && (proceso.columna === 'lista' || (proceso.urgencia !== 'urgente' && proceso.urgencia !== 'vencida'))) {
         return false;
       }
       if (areaFiltro && (proceso.areaMacro ?? '') !== areaFiltro) return false;
@@ -843,7 +843,14 @@ export function EspacioOperador({
             <div key={item.clave} className="rounded-md bg-superficie-2 p-2">
               <dt className="text-xs text-texto-tenue">{item.etiqueta}</dt>
               <dd className={cn('text-lg font-bold tabular-nums', item.clase)}>
-                {resumen[item.clave]}
+                {item.clave === 'pausadas'
+                  ? resumen.pausadas + resumen.pendientesActualizacion
+                  : resumen[item.clave]}
+                {item.clave === 'pausadas' && resumen.pendientesActualizacion > 0 ? (
+                  <span className="block text-xs font-medium">
+                    Por actualizar: {resumen.pendientesActualizacion}
+                  </span>
+                ) : null}
               </dd>
             </div>
           ))}

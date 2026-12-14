@@ -40,9 +40,11 @@ export function OperacionEgresos({
   const pestanas = puedeVerGastos ? PESTANAS : PESTANAS.filter((pestana) => pestana.id !== 'gastos');
   const [seccion, setSeccion] = useState<SeccionEgresos>(() =>
     (pestanas.some((pestana) => pestana.id === seccionInicial) ? seccionInicial : pestanas[0]?.id ?? 'compras') as SeccionEgresos);
+  const [gastos, setGastos] = useState(gastosIniciales);
+  const [compras, setCompras] = useState(comprasIniciales);
   const resumen = useMemo(
-    () => calcularResumenEgresos(gastosIniciales, comprasIniciales),
-    [gastosIniciales, comprasIniciales],
+    () => calcularResumenEgresos(gastos, compras),
+    [gastos, compras],
   );
 
   useEffect(() => {
@@ -62,9 +64,9 @@ export function OperacionEgresos({
           ayuda="Compras con saldo y gastos pendientes"
         />
         <TarjetaResumen
-          etiqueta="Compras registradas"
+          etiqueta="Compras confirmadas"
           valor={formatearMoneda(resumen.comprasTotalMxn, 'MXN')}
-          ayuda={`${formatearNumero(comprasIniciales.compras.filter((compra) => compra.estado !== 'CANCELADA').length, 0)} compras · ${resumen.comprasPendientes} con saldo`}
+          ayuda={`${formatearNumero(compras.compras.filter((compra) => compra.estado !== 'CANCELADA' && compra.estado !== 'BORRADOR').length, 0)} compras · ${resumen.comprasPendientes} con saldo`}
         />
         <TarjetaResumen
           etiqueta="Gastos registrados"
@@ -73,7 +75,7 @@ export function OperacionEgresos({
         />
         <TarjetaResumen
           etiqueta="Proveedores"
-          valor={formatearNumero(comprasIniciales.proveedores.length, 0)}
+          valor={formatearNumero(compras.proveedores.length, 0)}
           ayuda="Disponibles para registrar una compra"
         />
       </div>
@@ -87,7 +89,7 @@ export function OperacionEgresos({
 
       {seccion === 'gastos' && puedeVerGastos ? (
         <div role="tabpanel" aria-label="Gastos">
-          <OperacionGastos datosIniciales={gastosIniciales} />
+          <OperacionGastos datosIniciales={gastos} onDatos={setGastos} />
         </div>
       ) : (
         <div role="tabpanel" aria-label="Compras y cuentas por pagar">
@@ -95,7 +97,7 @@ export function OperacionEgresos({
             Registra compras a proveedores y su cuenta por pagar. Con Orden, la compra se clasifica
             por rubro de costo; sin Orden es gasto indirecto.
           </p>
-          <ColaCompras inicial={comprasIniciales} puedeGestionar={puedeGestionarCompras} />
+          <ColaCompras inicial={compras} onDatos={setCompras} puedeGestionar={puedeGestionarCompras} />
         </div>
       )}
     </section>

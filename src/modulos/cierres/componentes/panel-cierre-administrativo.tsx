@@ -44,7 +44,7 @@ const AYUDA = {
   costoEstimado: 'Lo que se cotizó en la propuesta aprobada: material, mano de obra y otros cargos.',
   costoReal: 'Lo que realmente se gastó: consumos registrados y tiempo trabajado en producción.',
   cambioCosto: 'Compara el gasto real con el cotizado. "Más" quiere decir que se gastó más de lo previsto.',
-  ganancia: 'Parte de la venta que queda después de descontar el gasto real de la orden.',
+  ganancia: 'Parte de la venta que queda al descontar mano de obra y materiales.',
   horasPlaneadas: 'Horas por operación que se cotizaron en la propuesta aprobada.',
   horasReales: 'Horas que el operador registró en las sesiones de producción.',
   cambioTiempo: 'Compara las horas trabajadas con las horas planeadas.',
@@ -65,7 +65,7 @@ function horas(valor: number): string {
 
 function ganancia(valor: number | null): string {
   if (valor === null || !Number.isFinite(valor)) return 'Sin dato';
-  return `${formatearNumero(Math.abs(valor), 1).replace('.', ',')} % ${valor >= 0 ? 'de ganancia' : 'de pérdida'}`;
+  return `${Math.abs(valor).toFixed(1).replace('.', ',')} % ${valor >= 0 ? 'de ganancia' : 'de pérdida'}`;
 }
 
 /** C14: panel de cierre administrativo con dashboard y tabla interactiva. */
@@ -158,7 +158,7 @@ export function PanelCierreAdministrativo() {
       <header>
         <h1 className="text-xl font-semibold text-texto-primario">Cierre administrativo</h1>
         <p className="mt-1 text-sm text-texto-secundario">
-          Lo cotizado en la propuesta contra lo que realmente costó producir. Órdenes terminadas.
+          Compara lo cotizado con el tiempo y los materiales usados. Para revisar gastos adicionales, abre Rentabilidad en Egresos.
         </p>
       </header>
 
@@ -176,10 +176,10 @@ export function PanelCierreAdministrativo() {
           ayuda="Promedio de las últimas 20 órdenes: compara las horas trabajadas con las horas planeadas."
         />
         <TarjetaKpi
-          etiqueta="Ganancia sobre la venta"
+          etiqueta="Margen de fabricación"
           valor={ganancia(panel.promedios.margen)}
           nivel={panel.promedios.margen !== null && panel.promedios.margen < 10 ? 'sobrecosto' : 'ahorro'}
-          ayuda="Lo que queda de cada peso vendido después de pagar el costo real de la orden."
+          ayuda="Descuenta mano de obra y materiales. Los gastos de logística se revisan por separado."
         />
         <TarjetaKpi
           etiqueta="Órdenes que costaron más"
@@ -599,7 +599,7 @@ function DetalleCierreDialog({
                     {detalle.items.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-2 py-3 text-center text-xs text-texto-secundario">
-                          La orden no tiene ítems de propuesta congelados; se comparan los totales.
+                          No hay una propuesta con el detalle por partida. Solo se muestran los totales de la orden.
                         </td>
                       </tr>
                     ) : null}

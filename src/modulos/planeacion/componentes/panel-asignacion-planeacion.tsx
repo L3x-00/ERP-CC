@@ -198,10 +198,10 @@ function sinPiezasPrevias(operacion: OperacionProgramablePartida): boolean {
 function operacionInicial(partida?: PartidaProgramablePlaneacion): string {
   const operaciones = partida?.operaciones ?? [];
   const pendiente = operaciones.find(
-    (operacion) => !operacion.programada && !sinPiezasPrevias(operacion),
+    (operacion) => operacion.pendientePiezas !== 0 && !operacion.programada && !sinPiezasPrevias(operacion),
   );
-  return (pendiente ?? operaciones.find((operacion) => !operacion.programada)
-    ?? operaciones[0])?.metaProcesoId ?? '';
+  return (pendiente ?? operaciones.find((operacion) => operacion.pendientePiezas !== 0 && !operacion.programada)
+    ?? operaciones.find((operacion) => operacion.pendientePiezas !== 0))?.metaProcesoId ?? '';
 }
 
 /**
@@ -748,8 +748,8 @@ export function PanelAsignacionPlaneacion({
 
   function elegirOtraOperacion(): void {
     const pendiente = operacionesDePartida.find(
-      (operacion) => !operacion.programada && operacion.metaProcesoId !== operacionId,
-    ) ?? operacionesDePartida.find((operacion) => !operacion.programada);
+      (operacion) => operacion.pendientePiezas !== 0 && !operacion.programada && operacion.metaProcesoId !== operacionId,
+    ) ?? operacionesDePartida.find((operacion) => operacion.pendientePiezas !== 0 && !operacion.programada);
     if (!pendiente) {
       setErrorModal(null);
       setErrorFormulario('Esta partida no tiene otra operación pendiente por programar.');
@@ -815,6 +815,10 @@ export function PanelAsignacionPlaneacion({
     }
     if (!programacion && usaOperaciones && operacionId === '') {
       setErrorFormulario('Selecciona la operación del ruteo');
+      return;
+    }
+    if (!programacion && operacionElegida?.pendientePiezas === 0) {
+      setErrorFormulario('Esta operación ya terminó. Elige una operación con piezas pendientes.');
       return;
     }
     if (operacionYaProgramada) {
@@ -1009,9 +1013,39 @@ export function PanelAsignacionPlaneacion({
 
       {!programacion ? (
         <>
-          <p className="text-xs text-texto-secundario" data-testid="partida-planeacion-fija">
-            Partida: {partidasProgramables.find((partida) => partida.partidaId === partidaId)?.etiqueta ?? '—'}
-          </p>
+          {preseleccion ? (
+            <p className="text-xs text-texto-secundario" data-testid="partida-planeacion-fija">
+              Partida: {partidasProgramables.find((partida) => partida.partidaId === partidaId)?.etiqueta ?? '—'}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="planeacion-partida">Partida</Label>
+              <Select
+                id="planeacion-partida"
+                value={partidaId}
+                onChange={(evento) => {
+                  const nuevaPartidaId = evento.target.value;
+                  setPartidaId(nuevaPartidaId);
+                  const partidaElegida = partidasProgramables.find(
+                    (partida) => partida.partidaId === nuevaPartidaId,
+                  );
+                  const operacionInicialId = operacionInicial(partidaElegida);
+                  setOperacionId(operacionInicialId);
+                  setSecuencia(String(partidaElegida?.secuenciaSugerida ?? 1));
+                  aplicarSugerenciasOperacion(
+                    partidaElegida?.operaciones.find(
+                      (operacion) => operacion.metaProcesoId === operacionInicialId,
+                    ),
+                  );
+                }}
+              >
+                <option value="">Selecciona una partida</option>
+                {partidasProgramables.map((partida) => (
+                  <option key={partida.partidaId} value={partida.partidaId}>{partida.etiqueta}</option>
+                ))}
+              </Select>
+            </div>
+          )}
           {partidasTotal !== undefined && partidasTotal > partidasProgramables.length ? (
             <p
               role="status"
@@ -1042,15 +1076,16 @@ export function PanelAsignacionPlaneacion({
                   // C22: una solicitud del operador identifica su operación y se
                   // respeta; en los demás casos se bloquea sin piezas previas.
                   const solicitada = preseleccion?.metaProcesoId === operacion.metaProcesoId;
-                  const bloqueada = !solicitada && sinPiezasPrevias(operacion);
+                  const terminada = operacion.pendientePiezas === 0;
+                  const bloqueada = !terminada && !solicitada && sinPiezasPrevias(operacion);
                   return (
                     <option
                       key={operacion.metaProcesoId}
                       value={operacion.metaProcesoId}
-                      disabled={bloqueada}
+                      disabled={terminada || bloqueada}
                     >
                       {operacion.secuencia} · {operacion.nombre}
-                      {operacion.programada ? ' (ya programada)' : ''}
+                      {terminada ? ' (terminada)' : operacion.programada ? ' (ya programada)' : ''}
                       {bloqueada ? ` (sin piezas de ${operacionesDePartida
                         .find((actual) => actual.secuencia === operacion.secuencia - 1)?.nombre
                         ?? 'la operación anterior'})` : ''}
@@ -1094,9 +1129,7 @@ export function PanelAsignacionPlaneacion({
             role="status"
             data-testid="sugerencias-ruteo-planeacion"
           >
-            Se completaron la fecha de compromiso, las horas y, si el ruteo lo define, una máquina
-            del grupo de equipo de esta operación. Verifica la capacidad antes de guardar; la
-            sugerencia no reserva el recurso.
+            Revisa la fecha, las horas y la máquina sugeridas. La sugerencia no reserva el recurso hasta que guardes.
           </p>
         ) : null}
         <div className="col-span-2 flex flex-col gap-1">
@@ -1213,7 +1246,7 @@ export function PanelAsignacionPlaneacion({
           />
           <span id="planeacion-fecha-ayuda" className="text-[11px] text-texto-tenue">
             {fechaFaltante
-              ? 'Indica la fecha en que se reprograma la operación.'
+              ? 'Elige el día de trabajo de esta operación.'
               : errorFecha
                 ?? 'Lunes a viernes 08:00–17:00 · sábado 08:00–12:00 · domingo cerrado.'}
           </span>
@@ -1270,7 +1303,7 @@ export function PanelAsignacionPlaneacion({
               : responsableId ?? ''}
             onChange={(evento) => setResponsableId(evento.target.value === '' ? null : evento.target.value)}
           >
-            <option value="">Quien sea que reclame</option>
+            <option value="">Cualquier operador disponible</option>
             {operadores.map((operador) => (
               <option key={operador.id} value={operador.id}>{operador.nombre}</option>
             ))}
@@ -1293,38 +1326,6 @@ export function PanelAsignacionPlaneacion({
               onChange={(evento) => setOrdenPrioridad(evento.target.value)}
             />
           </div>
-          {/* El alta genérica no trae preselección: es el único caso en que
-              elegir partida tiene sentido. Compromisos, bolsa y reprogramación
-              ya vienen con la partida y no deben repetir el dato. */}
-          {!programacion && !preseleccion ? (
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="planeacion-partida">Partida</Label>
-              <Select
-                id="planeacion-partida"
-                value={partidaId}
-                onChange={(evento) => {
-                  const nuevaPartidaId = evento.target.value;
-                  setPartidaId(nuevaPartidaId);
-                  const partidaElegida = partidasProgramables.find(
-                    (partida) => partida.partidaId === nuevaPartidaId,
-                  );
-                  const operacionInicialId = operacionInicial(partidaElegida);
-                  setOperacionId(operacionInicialId);
-                  setSecuencia(String(partidaElegida?.secuenciaSugerida ?? 1));
-                  aplicarSugerenciasOperacion(
-                    partidaElegida?.operaciones.find(
-                      (operacion) => operacion.metaProcesoId === operacionInicialId,
-                    ),
-                  );
-                }}
-              >
-                <option value="">Selecciona una partida</option>
-                {partidasProgramables.map((partida) => (
-                  <option key={partida.partidaId} value={partida.partidaId}>{partida.etiqueta}</option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
         </details>
       </div>
 

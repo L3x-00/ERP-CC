@@ -1,5 +1,6 @@
 'use client';
 
+import { etiquetaMotivoPausa } from '@/modulos/produccion/tipos/espacio-operador';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
@@ -270,11 +271,11 @@ export function ModalResumenOrden({
                 Documentos ({resumen.archivos.length})
               </h3>
               <p className="mt-1 text-xs text-texto-secundario">
-                Incluye planos del RFQ, el PDF de la propuesta aceptada y archivos de la orden. Se abren con URL firmada.
+                Planos, propuesta aceptada y archivos de la orden.
               </p>
               {errorArchivo ? <p role="alert" className="mt-2 text-sm text-peligro-texto">{errorArchivo}</p> : null}
               {resumen.archivos.length === 0 ? (
-                <p className="mt-2 text-sm text-texto-secundario">Sin documentos congelados en la orden.</p>
+                <p className="mt-2 text-sm text-texto-secundario">No hay documentos adjuntos.</p>
               ) : (
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {resumen.archivos.map((archivo) => {
@@ -334,7 +335,7 @@ export function ModalResumenOrden({
                           {ETIQUETA_SESION[sesion.estadoSesion]}
                         </Badge>
                       </div>
-                      {sesion.motivoPausa ? <p className="mt-1 text-xs text-advertencia-texto">Incidencia: {sesion.motivoPausa}</p> : null}
+                      {sesion.motivoPausa ? <p className="mt-1 text-xs text-advertencia-texto">Pausa por {etiquetaMotivoPausa(sesion.motivoPausa)}</p> : null}
                       {sesion.notas ? <p className="mt-1 whitespace-pre-wrap text-xs text-texto-secundario">{sesion.notas}</p> : null}
                     </li>
                   ))}
@@ -368,6 +369,15 @@ export function ModalResumenOrden({
               className="inline-flex h-9 items-center rounded-lg border border-borde-fuerte px-3 text-sm font-semibold text-texto-primario transition-colors hover:bg-superficie-2"
             >
               Ver propuesta
+            </Link>
+          ) : null}
+          {resumen?.permisos.cerrarAdmin && cierreAdministrativoPendiente(resumen.orden) ? (
+            <Link
+              href={`/ordenes/${ordenId}`}
+              prefetch={false}
+              className="inline-flex h-9 items-center rounded-lg bg-acento px-3 text-sm font-semibold text-white"
+            >
+              Ir al cierre administrativo
             </Link>
           ) : null}
           <Link

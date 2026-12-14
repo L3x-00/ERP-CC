@@ -56,7 +56,7 @@ const FORMULARIO_VACIO: FormularioCuenta = {
  * Reutiliza la acción y el servicio existentes; el permiso `configuracion` se
  * sigue exigiendo en el servidor y esta sección solo se ofrece a quien lo tiene.
  */
-export function SeccionCuentasBancarias() {
+export function SeccionCuentasBancarias({ onCambio }: { onCambio?: () => void } = {}) {
   const clienteQuery = useQueryClient();
   const consulta = useQuery({
     queryKey: CLAVE_CUENTAS_BANCARIAS,
@@ -89,6 +89,7 @@ export function SeccionCuentasBancarias() {
     <CuentasBancariasAdmin
       datos={consulta.data}
       onGuardado={(cuenta) => {
+        onCambio?.();
         clienteQuery.setQueryData<CuentaBancaria[]>(CLAVE_CUENTAS_BANCARIAS, (actual) => {
           if (!actual) return [cuenta];
           return actual.some((item) => item.id === cuenta.id)

@@ -410,8 +410,8 @@ function construirGrupoOrden(
         codigoPieza: referencia.codigoPieza,
         descripcion: referencia.descripcion,
         unidadMedida: referencia.unidadMedida,
-        cantidadProducida: referencia.cantidadProducida,
-        cantidadSolicitada: referencia.cantidadSolicitada,
+        cantidadProducida: metaFinal.hechoPiezas,
+        cantidadSolicitada: metaFinal.metaPiezas,
         porcentaje,
         material: referencia.material,
         procesos: [...delItem].sort((a, b) => a.secuencia - b.secuencia),
@@ -746,7 +746,7 @@ export function agruparProcesosPorArea(
     };
     grupo.procesos.push(proceso);
     grupo.horas += proceso.horasEstimadas;
-    if (proceso.urgencia === 'urgente' || proceso.urgencia === 'vencida') grupo.urgentes += 1;
+    if (proceso.columna !== 'lista' && (proceso.urgencia === 'urgente' || proceso.urgencia === 'vencida')) grupo.urgentes += 1;
     grupos.set(clave, grupo);
   }
 
@@ -886,7 +886,7 @@ export function resumirEspacioOperador(
     else if (proceso.columna === 'actualizar_avance') resumen.pendientesActualizacion += 1;
     else resumen.listas += 1;
 
-    if (proceso.urgencia === 'urgente' || proceso.urgencia === 'vencida') resumen.urgentes += 1;
+    if (proceso.columna !== 'lista' && (proceso.urgencia === 'urgente' || proceso.urgencia === 'vencida')) resumen.urgentes += 1;
     if (proceso.reclamo?.fecha === hoy) {
       resumen.horasReclamadasHoy += proceso.reclamo.horasEstimadas;
     }

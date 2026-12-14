@@ -23,14 +23,15 @@ const RESUMEN = {
   enBandeja: 0,
   enProceso: 1,
   pausadas: 0,
-  pendientesActualizacion: 0,
-  listas: 3,
-  urgentes: 4,
+  pendientesActualizacion: 1,
+  listas: 2,
+  urgentes: 2,
   horasReclamadasHoy: 1.75,
 } as unknown as ResumenEspacioOperador;
 
 const PROCESO = {
   id: 'proceso-1',
+  partidaId: 'partida-1',
   folioOrden: 'OP-001',
   folioSii: null,
   fechaCompromiso: '2026-11-20',
@@ -90,6 +91,7 @@ describe('A19 — tablero alineado y ordenado', () => {
     const resumen = screen.getByTestId('resumen-espacio');
 
     expect(resumen.children).toHaveLength(6);
+    expect(resumen.textContent).toContain('Pausadas1Por actualizar: 1');
     expect(resumen.className).toContain('lg:grid-cols-6');
     expect(resumen.className).not.toContain('lg:grid-cols-7');
   });

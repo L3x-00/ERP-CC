@@ -484,7 +484,7 @@ describe('PLA-05: bolsa de trabajo y huecos', () => {
     });
   });
 
-  it('al cubrir el corte sugiere el doblado con sus propias horas', async () => {
+  it.each(['programado', 'terminado sin programación'])('con corte %s sugiere el doblado con sus propias horas', async (caso) => {
     const { cliente } = crearClienteDeSoloLectura({
       ordenes_produccion: [{
         id: 'orden-1',
@@ -502,16 +502,20 @@ describe('PLA-05: bolsa de trabajo y huecos', () => {
         maquina_asignada: null,
         propuesta_item_id: 'item-1',
       }],
-      programacion_areas: [{
+      programacion_areas: caso === 'programado' ? [{
         id: 'programacion-1',
         partida_id: 'partida-1',
         secuencia: 1,
         estado_planeacion: 'programada',
         fecha_programada: '2026-10-19',
         meta_proceso_id: 'meta-1',
-      }],
+      }] : [],
+      registros_avance_partida: caso === 'programado' ? [] : [
+        { meta_proceso_id: 'meta-1', cantidad_producida: 40 },
+        { meta_proceso_id: 'meta-1', cantidad_producida: 20 },
+      ],
       metas_proceso_partida: [
-        { id: 'meta-1', partida_id: 'partida-1', secuencia: 1, nombre: 'Corte laser' },
+        { id: 'meta-1', meta_piezas: 60, partida_id: 'partida-1', secuencia: 1, nombre: 'Corte laser' },
         { id: 'meta-2', partida_id: 'partida-1', secuencia: 2, nombre: 'Doblado' },
       ],
       propuesta_item_ruteo: [

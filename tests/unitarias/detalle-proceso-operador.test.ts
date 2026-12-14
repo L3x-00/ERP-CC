@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { registrarInspeccionAccion } from '@/modulos/produccion/acciones/registrar-inspeccion';
 import { obtenerMaterialClienteOrdenAccion } from '@/modulos/produccion/acciones/material-cliente';
 import { act, createElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -16,6 +17,10 @@ declare global {
 }
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock('@/modulos/produccion/acciones/registrar-inspeccion', () => ({
+  registrarInspeccionAccion: vi.fn().mockResolvedValue({ exito: true }),
+}));
 
 vi.mock('@/modulos/produccion/acciones/material-cliente', () => ({
   obtenerMaterialClienteOrdenAccion: vi.fn().mockResolvedValue({ exito: true, datos: [] }),
@@ -2382,6 +2387,21 @@ describe('actualizar avance: cierre visual sin PIN', () => {
     expect(screen.getByTestId('actualizar-avance-detalle').textContent).toContain(
       'Registrar consumo',
     );
+  });
+
+  it('libera la primera pieza de la pausa sin cambiar cantidades ni reenviar el avance', async () => {
+    const sesion = { ...sesionPausada, corridaId: 'corrida-pausada', piezasProducidas: 0 };
+    const actualizar = vi.fn().mockResolvedValue({ exito: false, codigo: 'primera_pieza_pendiente', error: 'Falta inspección' });
+    montar(actualizar, { ...pausado, ultimaSesion: sesion, sesiones: [sesion] } as unknown as ProcesoEspacioOperador);
+    fireEvent.change(screen.getByTestId('avance-piezas'), { target: { value: '2' } });
+    fireEvent.click(screen.getByTestId('actualizar-avance-detalle'));
+    fireEvent.click(await screen.findByText('Revisar primera pieza'));
+    fireEvent.click(await screen.findByText('Registrar y liberar'));
+    await waitFor(() => expect(vi.mocked(registrarInspeccionAccion)).toHaveBeenCalledWith(expect.objectContaining({
+      partidaId: pausado.partidaId, corridaId: 'corrida-pausada', tipo: 'PRIMERA_PIEZA',
+    })));
+    expect((screen.getByTestId('avance-piezas') as HTMLInputElement).value).toBe('2');
+    expect(actualizar).toHaveBeenCalledTimes(1);
   });
 
   it('no envía horas mayores a la duración del bloque y explica cuánto duró', async () => {

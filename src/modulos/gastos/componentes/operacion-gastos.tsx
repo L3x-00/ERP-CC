@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { etiquetaGasto } from '@/modulos/gastos/utilidades/etiquetas-gasto';
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BarraProgreso } from '@/compartido/componentes/diseno/barra-progreso';
 import { Button } from '@/compartido/componentes/ui/button';
@@ -66,12 +67,7 @@ function coincidePeriodo(fecha: string, periodo: string, rango: { inicio: string
   return true;
 }
 
-function etiquetaCategoria(categoria: Gasto['categoria']): string {
-  const texto = categoria.split('_').join(' ');
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
-export function OperacionGastos({ datosIniciales }: { datosIniciales: Gasto[] }) {
+export function OperacionGastos({ onDatos, datosIniciales }: { onDatos?: (datos: Gasto[]) => void; datosIniciales: Gasto[] }) {
   const clienteQuery = useQueryClient();
   const { categoriasGasto } = usarCatalogosComerciales();
   const periodo = usarTiendaGastos((estado) => estado.periodo);
@@ -102,6 +98,10 @@ export function OperacionGastos({ datosIniciales }: { datosIniciales: Gasto[] })
     ...(revision === 0 ? { initialData: datosIniciales } : {}),
   });
   const gastos = consulta.data ?? datosIniciales;
+  // Solo propagar la consulta completa, nunca el filtro local ni datos de espera.
+  useEffect(() => {
+    if (consulta.data) onDatos?.(consulta.data);
+  }, [consulta.data, onDatos]);
   const proveedores = useQuery({
     queryKey: ['gastos', 'proveedores'],
     queryFn: async () => {
@@ -296,8 +296,8 @@ export function OperacionGastos({ datosIniciales }: { datosIniciales: Gasto[] })
         <label className="grid gap-1 text-sm font-medium">Buscar<Input value={busqueda} onChange={(evento) => usarTiendaGastos.getState().establecerBusqueda(evento.target.value)} placeholder="Folio, descripción o proveedor" /></label>
         <label className="grid gap-1 text-sm font-medium">Periodo<Select value={periodo} onChange={(evento) => usarTiendaGastos.getState().establecerPeriodo(evento.target.value as typeof periodo)}><option value="hoy">Hoy</option><option value="esta_semana">Esta semana</option><option value="semana_pasada">Semana pasada</option><option value="este_mes">Este mes</option><option value="mes_pasado">Mes pasado</option><option value="este_anio">Este año</option><option value="personalizado">Personalizado</option></Select></label>
         {periodo === 'personalizado' ? <><label className="grid gap-1 text-sm font-medium">Desde<Input type="date" value={rango?.inicio ?? ''} onChange={(evento) => usarTiendaGastos.getState().establecerRango({ inicio: evento.target.value, fin: rango?.fin ?? evento.target.value })} /></label><label className="grid gap-1 text-sm font-medium">Hasta<Input type="date" value={rango?.fin ?? ''} onChange={(evento) => usarTiendaGastos.getState().establecerRango({ inicio: rango?.inicio ?? evento.target.value, fin: evento.target.value })} /></label></> : null}
-        <label className="grid gap-1 text-sm font-medium">Categoría<Select value={categorias[0] ?? ''} onChange={(evento) => usarTiendaGastos.getState().establecerCategorias(evento.target.value ? [evento.target.value] : [])}><option value="">Todas</option>{categoriasGasto.map((item) => <option key={item} value={item}>{item}</option>)}</Select></label>
-        <label className="grid gap-1 text-sm font-medium">Estado<Select value={estados[0] ?? ''} onChange={(evento) => usarTiendaGastos.getState().establecerEstados(evento.target.value ? [evento.target.value as typeof ESTADOS_GASTO[number]] : [])}><option value="">Todos</option>{ESTADOS_GASTO.map((item) => <option key={item} value={item}>{item}</option>)}</Select></label>
+        <label className="grid gap-1 text-sm font-medium">Categoría<Select value={categorias[0] ?? ''} onChange={(evento) => usarTiendaGastos.getState().establecerCategorias(evento.target.value ? [evento.target.value] : [])}><option value="">Todas</option>{categoriasGasto.map((item) => <option key={item} value={item}>{etiquetaGasto(item)}</option>)}</Select></label>
+        <label className="grid gap-1 text-sm font-medium">Estado<Select value={estados[0] ?? ''} onChange={(evento) => usarTiendaGastos.getState().establecerEstados(evento.target.value ? [evento.target.value as typeof ESTADOS_GASTO[number]] : [])}><option value="">Todos</option>{ESTADOS_GASTO.map((item) => <option key={item} value={item}>{etiquetaGasto(item)}</option>)}</Select></label>
         <label className="grid gap-1 text-sm font-medium">Proveedor<Select value={proveedorId} onChange={(evento) => usarTiendaGastos.getState().establecerProveedorId(evento.target.value)}><option value="">Todos</option>{(proveedores.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}</Select></label>
         <label className="grid gap-1 text-sm font-medium">IVA<Select value={filtroIva} onChange={(evento) => usarTiendaGastos.getState().establecerFiltroIva(evento.target.value as typeof filtroIva)}><option value="todos">Todos</option><option value="con">Con IVA</option><option value="sin">Sin IVA</option></Select></label>
         <label className="grid gap-1 text-sm font-medium">Tipo<Select value={filtroTipo} onChange={(evento) => usarTiendaGastos.getState().establecerFiltroTipo(evento.target.value as typeof filtroTipo)}><option value="todos">Todos</option><option value="fijo">Fijos</option><option value="variable">Variables</option></Select></label>
@@ -317,7 +317,7 @@ export function OperacionGastos({ datosIniciales }: { datosIniciales: Gasto[] })
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h3 id="titulo-distribucion-categorias" className="text-base font-semibold">Distribución por categoría</h3>
-              <p className="text-xs text-texto-secundario">Resultados filtrados sin cancelados; importes convertidos a MXN. Históricos sin tipo quedan fuera de Fijos y Variables.</p>
+              <p className="text-xs text-texto-secundario">Importes en MXN según los filtros elegidos. Se excluyen los gastos cancelados.</p>
             </div>
             <div className="flex items-center gap-3"><p className="text-sm font-semibold tabular-nums">{formatearMoneda(distribucion.total)}</p><Button variante="contorno" tamano="sm" onClick={() => setGraficoVisible((valor) => !valor)}>{graficoVisible ? 'Ocultar gráfico' : 'Mostrar gráfico'}</Button></div>
           </div>
@@ -325,10 +325,10 @@ export function OperacionGastos({ datosIniciales }: { datosIniciales: Gasto[] })
             {distribucion.filas.map(({ categoria, monto, porcentaje }) => (
               <li key={categoria} className="grid gap-1">
                 <div className="flex items-center justify-between gap-2 text-sm">
-                  <button type="button" className="text-acento underline" onClick={() => usarTiendaGastos.getState().establecerCategorias([categoria])}>{etiquetaCategoria(categoria)}</button>
+                  <button type="button" className="text-acento underline" onClick={() => usarTiendaGastos.getState().establecerCategorias([categoria])}>{etiquetaGasto(categoria)}</button>
                   <span className="font-medium tabular-nums">{formatearMoneda(monto)}</span>
                 </div>
-                <BarraProgreso valor={porcentaje} tono="acento" etiqueta={`${etiquetaCategoria(categoria)}: ${porcentaje.toFixed(1)}%`} />
+                <BarraProgreso valor={porcentaje} tono="acento" etiqueta={`${etiquetaGasto(categoria)}: ${porcentaje.toFixed(1)}%`} />
               </li>
             ))}
           </ul> : null}

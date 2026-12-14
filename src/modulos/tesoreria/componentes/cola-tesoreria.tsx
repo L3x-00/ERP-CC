@@ -20,9 +20,11 @@ import {
 /** SII-B8 F5: tablero de tesorería con saldos, transferencias y conciliación. */
 export function ColaTesoreria({
   inicial,
+  onDatos,
   puedeOperar,
 }: {
   inicial: DatosTesoreria;
+  onDatos?: (datos: DatosTesoreria) => void;
   puedeOperar: boolean;
 }) {
   const [datos, setDatos] = useState<DatosTesoreria>(inicial);
@@ -38,6 +40,7 @@ export function ColaTesoreria({
     const respuesta = await obtenerTesoreriaAccion();
     if (respuesta.exito && respuesta.datos) {
       setDatos(respuesta.datos);
+      onDatos?.(respuesta.datos);
     } else if (!respuesta.exito) {
       setAviso(respuesta.error);
     }

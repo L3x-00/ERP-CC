@@ -17,9 +17,11 @@ import type { CompraCola } from '@/modulos/compras/tipos/indice';
 /** SII-B8 F4: cola de compras/CxP con folio CG y pagos a proveedores. */
 export function ColaCompras({
   inicial,
+  onDatos,
   puedeGestionar,
 }: {
   inicial: ColaCompras;
+  onDatos?: (datos: ColaCompras) => void;
   puedeGestionar: boolean;
 }) {
   const [datos, setDatos] = useState<ColaCompras>(inicial);
@@ -35,6 +37,7 @@ export function ColaCompras({
     const respuesta = await obtenerColaComprasAccion();
     if (respuesta.exito && respuesta.datos) {
       setDatos(respuesta.datos);
+      onDatos?.(respuesta.datos);
     } else if (!respuesta.exito) {
       setAviso(respuesta.error);
     }
