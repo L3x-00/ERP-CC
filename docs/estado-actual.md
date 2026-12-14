@@ -1,6 +1,6 @@
 # Estado actual
 
-**Corte:** 2026-12-09 · Ficha del operador consolidada y captura de tiempo en un solo campo (base `main` = `55992f1c`).
+**Corte:** 2026-12-14 · Relevo entre operadores, pausas vigentes y alta de RFQ más ágil (base `main` = `e4902737`).
 
 ## Resumen
 
@@ -29,6 +29,10 @@ El código y las migraciones viven en este repositorio. El agente con control fu
 | Documentación en producto | `/[lang]/docs/...` | Operativo |
 
 ## Últimos cambios relevantes
+
+- **El relevo entre operadores conserva las horas y las piezas y solo respeta la pausa vigente (2026-12-13):** la orden de prueba mostraba una reserva desalineada al cambiar de responsable y una pausa histórica bloqueaba el relevo. `reasignar_partida_operador` recupera al titular de la reserva antes de transferirla, y el cierre de sesión, la reasignación y la asignación de responsable solo toman en cuenta el bloque más reciente de la programación (una sesión activa sigue bloqueando). Completar el avance desde una pausa vieja se rechaza si hay otra sesión en curso (`avance_con_sesion_activa`), una pausa administrativa no se puede cerrar, reanudar ni superar sin aprobación de Planeación (`pausa_administrativa_pendiente`) y asignar responsable no deja la reserva en manos de otro operador (`operacion_ya_reclamada`). El consumo del cierre se toma del material de la partida. Verificado con O-1226_07: 10 de 10 piezas entre ambos operadores, 0.03 h acumuladas y 1 m² de consumo. Migración `20261213230000` aplicada en remoto y registrada; pgTAP, integración, concurrencia y E2E en verde.
+
+- **El alta de RFQ precarga catálogos y deja de recargar la cola (2026-12-13):** los catálogos se piden con el foco o el puntero, la cola no se refresca mientras se crea el borrador con sus ítems cargando, se eliminó la segunda recarga de archivos y la ficha lista abre directo sus propuestas. Sin cambio de esquema ni de reglas de precio; 511 pruebas de RFQ y pipeline en verde. Pendiente medir los tiempos con una sesión real en producción.
 
 - **La ficha del operador muestra lo esencial y captura el tiempo en un solo campo (2026-12-09):** la ficha repetía descripción, estado, fechas, conteo de sesiones y piezas disponibles entre el encabezado, «Resumen de la orden», «Qué fabricar» y «Datos de la operación». Ahora una sola tarjeta «Esta operación» reúne ruta, estado, entrega, planeado, meta, pendiente, horas estimadas, programación, material, medidas, cantidad, piezas disponibles, contador en vivo y avance; la descripción queda solo en el encabezado y el conteo de sesiones en el resumen plegable. «Tiempo real de este bloque» pasa de dos campos (horas y minutos) a uno solo `h:mm` (`avance-tiempo`): la máscara interpreta `130` como `1:30`, normaliza al salir y conserva la validación local contra `horasBloquePausa` y la validación del servidor. Sin migración ni cambios de RPC; unitarias del detalle y de `formato-operador-bloque`, más el E2E de producción C20.
 

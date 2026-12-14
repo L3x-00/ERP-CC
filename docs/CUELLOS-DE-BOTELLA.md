@@ -917,3 +917,9 @@ Desde el 2026-12-02 la guardia de autorización (`obtenerUsuarioServidor`) usa l
 Al reanudar se crea otro bloque. Filtrar todas las sesiones por estado antes de elegir la última hace que una pausa antigua reaparezca en piso y bloquee el relevo. Comparar por programación y por el par de creación e identificador, excluyendo inválidas. Una sesión activa sigue bloqueando el relevo. No descontar el trabajo anterior al corregir el bloque actual.
 
 Verificar tanto la reserva como el responsable de la partida. Planeación no debe cambiar uno dejando al otro operador con la reserva. Probar el relevo tras cerrar la pausa y la corrección parcial durante una reanudación. Confirmar las horas, las piezas y el estado desde ambos perfiles.
+
+## 122. Una migración que parchea `pg_get_functiondef` falla solo en el checkout de Windows
+
+| Síntoma | Causa real | Regla |
+| --- | --- | --- |
+| `20261213230000_relevo_y_pausas_vigentes.sql` pasó el dry-run contra el remoto y, al aplicarla de verdad, abortó con `Definición inesperada de reasignar_partida_operador` (`P0001`). La misma huella de función existía en remoto | La migración normaliza la definición con `replace(..., E'\r\n', E'\n')`, pero sus literales `$antes$…$antes$` llevan los saltos de línea del archivo. En este equipo `core.autocrlf=true` convierte el checkout a CRLF, así que el literal buscaba `\r\n` y la definición normalizada ya tenía `\n`: cero coincidencias | Aplicar las migraciones de parche de función desde el blob de Git (LF), no desde el archivo de trabajo: `git show HEAD:<ruta>`. Un dry-run dentro de `BEGIN … ROLLBACK` sobre el remoto confirma las nueve sustituciones antes de aplicar; si aborta con `Definición inesperada`, comparar finales de línea del archivo antes de culpar al esquema remoto |
