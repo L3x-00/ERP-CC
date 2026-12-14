@@ -13,7 +13,7 @@ export function Tarjeta({ titulo, children }: { titulo: string; children: ReactN
 
 export function Totales({ totales }: { totales: TotalesSnapshot | null }) {
   if (!totales || totales.total === null) {
-    return <p className="text-sm text-texto-secundario">Sin totales comerciales en el snapshot.</p>;
+    return <p className="text-sm text-texto-secundario">No hay importes comerciales registrados en esta orden.</p>;
   }
   const moneda = totales.moneda ?? 'MXN';
   const formato = (valor: number | null) =>
