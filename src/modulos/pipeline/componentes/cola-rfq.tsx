@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { obtenerCatalogosRfqAccion } from '@/modulos/rfq/acciones/obtener-catalogos';
 
 import { Button } from '@/compartido/componentes/ui/button';
 import {
@@ -93,6 +95,15 @@ export function ColaRfq({
     setFiltros(FILTROS_TABLERO_INICIAL);
   };
 
+  const consultas = useQueryClient();
+  function anticiparCatalogos() {
+    void consultas.prefetchQuery({
+      queryKey: ['rfq-catalogos'],
+      queryFn: () => obtenerCatalogosRfqAccion(),
+      staleTime: 60_000,
+    });
+  }
+
   const hayDatos = !isLoading && !isError && oportunidades.length > 0;
   const vacio = !isLoading && !isError && oportunidades.length === 0;
   const sinCoincidencias = hayDatos && filtradas.length === 0;
@@ -110,12 +121,14 @@ export function ColaRfq({
             ) : null}
           </div>
           <p className="mt-1 max-w-2xl text-sm text-texto-secundario">
-            Solicitudes de cotización: captura, ítems ITxx, archivos y gate LISTO.
+            Registra solicitudes, revisa sus archivos y prepara propuestas.
           </p>
         </div>
         <Button
           type="button"
           className="w-full shrink-0 sm:w-auto"
+          onPointerEnter={anticiparCatalogos}
+          onFocus={anticiparCatalogos}
           onClick={() => {
             setAltaEnviando(false);
             setAltaAbierta(true);
@@ -129,7 +142,10 @@ export function ColaRfq({
       <Dialog
         open={altaAbierta}
         onOpenChange={(abierta) => {
-          if (abierta || !altaEnviando) setAltaAbierta(abierta);
+          if (abierta || !altaEnviando) {
+            setAltaAbierta(abierta);
+            if (!abierta) void consultas.refetchQueries({ queryKey: ['pipeline'], type: 'active', stale: true });
+          }
         }}
       >
         <DialogContent className="max-w-[960px]">
