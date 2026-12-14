@@ -84,7 +84,7 @@ El formulario de cierre muestra siempre la **hora de inicio del taller** y el **
 
 La fecha de conclusión no se captura: el sistema la deduce del día de inicio o del siguiente, así que una sesión que cruza medianoche se registra con su hora real. Solo cuando la sesión inició antes de ayer se muestra también la **Fecha real de conclusión**, porque la hora sola ya no alcanza para ubicar el día.
 
-Si el tiempo declarado supera el **doble del estimado** y, en operaciones de menos de una hora, además supera **una hora completa de exceso**, el cierre queda **pendiente de aprobación de supervisor**; el operador puede solicitar la aprobación desde el mismo aviso y el supervisor la autoriza desde su panel, que reintenta el cierre. La regla se valida también en el servidor, así que ninguna ruta de cierre puede saltarla. Cerrar una pausa sin producir no pide hora ni aprobación porque no agrega tiempo nuevo.
+Si el tiempo declarado supera el **doble del estimado** y, en operaciones de menos de una hora, además supera **una hora completa de exceso**, el cierre queda **pendiente de aprobación de supervisor**; el operador puede solicitar la aprobación desde el mismo aviso y el supervisor la autoriza desde su panel, que reintenta el cierre. La regla se valida también en el servidor, así que ninguna ruta de cierre puede saltarla. Cerrar una pausa sin producir no agrega tiempo. Si es administrativa, primero requiere autorización de Planeación.
 
 En un **lote**, el campo **Hora real de fin del lote** es siempre visible y único. El sistema reparte el tiempo entre los ítems en proporción a su estimado (o a las piezas pendientes si falta el estimado) y muestra el tiempo asignado en solo lectura; no hay horas editables por ítem.
 
@@ -99,6 +99,18 @@ Si el material no tiene costo confirmado, el sistema avisa que no se puede final
 Para continuar, usa **Continuar sesión pausada**. Se abre **Reanudar**, donde se revisan operador, horario, partida, motivo y notas, y se confirma con **Continuar**. La confirmación es **Sesión reanudada y recurso reservado**.
 
 Si no hay piezas disponibles del proceso anterior, el sistema lo indica y no permite reanudar. Si la operación ya terminó, hay que cerrar la pausa registrando el consumo pendiente desde la ficha del proceso.
+
+### Pausa administrativa o fin de jornada
+
+- **Administración.** Si la pausa es administrativa, resuelve el motivo y pulsa **Aprobar reanudación** en la ficha de Producción con permiso de Planeación. La aprobación permite continuar. El reloj se inicia cuando el operador reanuda.
+- **Operador.** Si aparece **Actualizar avance**, indica las piezas hechas en ese bloque y el tiempo real trabajado. No sumes lo declarado en pausas anteriores. Al corregir, sustituye el valor del bloque. Si falta consumo, revisa el material de la pieza y anota la cantidad real en la unidad indicada.
+- **Fin de jornada.** El límite diario cuenta las horas netas de los bloques anteriores. Si ya trabajaste siete horas y media en una jornada de ocho, queda media hora ordinaria. Registra el avance antes de continuar según la jornada disponible.
+
+### Entregar el trabajo a otro operador
+
+1. El operador saliente registra el avance y cierra la pausa vigente. Si hay una pausa administrativa, primero solicita su aprobación.
+2. En **Producción**, el responsable abre **Reasignar responsable de partida**, selecciona la pieza y al nuevo operador y confirma con **Reasignar**. Cambiar el calendario en Planeación no transfiere una reserva.
+3. El nuevo operador comprueba las piezas pendientes y el tiempo acumulado. El reloj del nuevo bloque empieza en cero. Si ya hay cinco de diez piezas, solo faltan cinco.
 
 ## Columnas del tablero
 
