@@ -633,6 +633,58 @@ describe('DetalleProcesoOperador', () => {
       .toContain('ya está declarado');
   });
 
+  it('Una pausa administrativa permite declarar consumo del ítem antes de reanudar', () => {
+    const sesionPausada = {
+      ...proceso.sesionActiva,
+      id: 'sesion-pausada-declarada',
+      estadoSesion: 'pausada' as const,
+      fechaInicio: '2026-11-20T20:15:48.000Z',
+      fechaFin: '2026-11-20T20:48:44.000Z',
+      horasNetas: 0,
+      piezasProducidas: 3,
+      motivoPausa: 'PAUSA_ADMIN',
+      motivoPausaCodigo: 'PAUSA_ADMIN',
+      pendienteActualizacionAvance: false,
+    };
+    const manual = {
+      ...proceso,
+      columna: 'pausada', hechoPiezas: 3, metaPiezas: 10, piezasDisponibles: null,
+      sesionActiva: null,
+      ultimaSesion: sesionPausada,
+      sesiones: [sesionPausada],
+      programacion: { ...proceso.programacion, estadoPlaneacion: 'bloqueada' },
+      pendienteActualizacionAvance: false,
+      puedeReanudar: false,
+      puedeIniciar: false,
+      procesoCompleto: false,
+    } as unknown as ProcesoEspacioOperador;
+
+    render(createElement(DetalleProcesoOperador, {
+      proceso: manual,
+      hoy: '2026-11-20',
+      soloLectura: false,
+      procesando: false,
+      motivosPausa: [],
+      materiales: [
+        { id: 'otro', codigo: 'OT', nombre: 'Alambre', unidadBase: 'kg' },
+        { id: 'material-1', codigo: 'AC-01', nombre: 'Acero', unidadBase: 'kg' },
+      ],
+      consumos: [],
+      acciones: {
+        reclamar: vi.fn(), mover: vi.fn(), liberar: vi.fn(), iniciar: vi.fn(),
+        reanudar: vi.fn(), cerrarPausa: vi.fn(), actualizarAvance: vi.fn(), cerrar: vi.fn(),
+      },
+      onCerrar: vi.fn(),
+      presentacion: 'integrado',
+    }));
+
+    expect(screen.queryByTestId('reanudar-detalle')).toBeNull();
+    expect(screen.getByText(/Espera la aprobación de Planeación/)).toBeTruthy();
+    fireEvent.click(screen.getByTestId('corregir-avance-pausa'));
+    fireEvent.change(screen.getByTestId('avance-opcion-consumo'), { target: { value: 'aquí' } });
+    expect((screen.getByTestId('avance-material') as HTMLSelectElement).value).toBe('material-1');
+  });
+
   it('A15: muestra el tiempo acumulado junto al bloque actual al reanudar', () => {
     const reanudado = {
       ...proceso,

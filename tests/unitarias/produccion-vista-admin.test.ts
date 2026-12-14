@@ -217,7 +217,22 @@ describe('PanelOperadorProduccion — vista de administrador (sin PIN)', () => {
 
     const fila = screen.getByTestId('sesion-supervisor-sesion-pausada-1');
     expect(fila.textContent).toContain('En pausa');
-    expect(screen.getByTestId('finalizar-sesion-supervisor-sesion-pausada-1')).toBeTruthy();
+    expect(screen.queryByTestId('finalizar-sesion-supervisor-sesion-pausada-1')).toBeNull();
+    expect(screen.queryByTestId('pausar-sesion-supervisor-sesion-pausada-1')).toBeNull();
+  });
+
+  it('conserva la pausa superada en el historial sin contarla como trabajo en piso', () => {
+    const base = { partidaId: 'p1', programacionId: 'programa', operadorId: 'op' };
+    const orden = {
+      id: 'o1', folio: 'O-QA', estadoKanban: 'en_proceso',
+      partidas: [{ id: 'p1', codigoPieza: 'IT01', programaciones: [], metasProceso: [] }],
+      sesiones: [
+        { ...base, id: 'anterior', fechaInicio: '2026-12-13T10:00Z', estadoSesion: 'pausada' },
+        { ...base, id: 'nueva', fechaInicio: '2026-12-13T11:00Z', estadoSesion: 'finalizada' },
+      ],
+    } as never;
+    render(createElement(PanelOperadorProduccion, { ...BASE, esAdmin: true, orden }));
+    expect(screen.queryByTestId('operadores-en-piso')).toBeNull();
   });
 
   it('permite reasignar responsable mientras la orden sigue en piso', () => {
