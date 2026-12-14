@@ -241,7 +241,7 @@ export function PanelArchivosRfq({
       <p id="archivo-rfq-ayuda" className="text-xs text-texto-secundario">
         Se adjuntará a <span className="font-medium text-texto-primario">{destino}</span>. Formatos
         aceptados: PDF, DXF, DWG, STEP/STP, IGS/IGES, EPS/AI, imágenes y hojas de cálculo. Hasta 20
-        MiB por archivo (el binario sube directo a Storage). Volver a subir el mismo nombre crea una
+        MiB por archivo. Volver a subir el mismo nombre crea una
         versión nueva; la anterior se conserva en «Ver versiones».
       </p>
 
