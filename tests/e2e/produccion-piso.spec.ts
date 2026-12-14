@@ -840,7 +840,7 @@ await expect(
       await page.getByLabel('Motivo de pausa').selectOption('MATERIAL');
       await page.getByLabel('Notas operativas').fill('Esperando insumo para continuar');
       await page.getByTestId('cerrar-sesion-produccion').click();
-      await expect(page.getByRole('status')).toContainText('Sesión registrada');
+      await expect(page.getByRole('status')).toContainText('Pausa registrada. Se conserva el avance.');
       await abrirSeccion(page, 'historial-orden');
       await expect(page.getByRole('region', { name: 'Historial de sesiones' })).toContainText('Esperando insumo para continuar');
 
@@ -885,8 +885,12 @@ await expect(
       await page.emulateMedia({ colorScheme: 'dark' });
       await page.screenshot({ path: 'test-results/evidencia/produccion-piso/a20-reanudacion-movil-oscuro.png' });
       await dialogo.getByRole('button', { name: 'Cancelar' }).click();
-      const { data: antes } = await caso.admin.from('sesiones_trabajo').select('id').eq('orden_id', caso.ordenId);
+      const { data: antes } = await caso.admin.from('sesiones_trabajo')
+        .select('id, piezas_producidas, horas_netas').eq('orden_id', caso.ordenId);
       expect(antes).toHaveLength(1);
+      const bloque = antes![0]!;
+      expect(Number(bloque.piezas_producidas)).toBe(2);
+      expect(bloque.horas_netas).not.toBeNull();
 
       await page.getByRole('button', { name: 'Continuar sesión pausada' }).click();
       await dialogo.getByRole('button', { name: 'Continuar', exact: true }).click();
@@ -895,6 +899,9 @@ await expect(
         const { data } = await caso.admin.from('sesiones_trabajo').select('id').eq('orden_id', caso.ordenId);
         return data?.length;
       }).toBe(2);
+      const { data: conservado } = await caso.admin.from('sesiones_trabajo')
+        .select('id, piezas_producidas, horas_netas').eq('id', bloque.id).single();
+      expect(conservado).toEqual(bloque);
       await expect(page.getByRole('region', { name: 'Historial de sesiones' })).toContainText('Esperando insumo para continuar');
       await historial.locator('[data-testid^="sesion-resumen-"]').first().click();
       await expect(page.getByTestId('detalle-sesion-trabajo')).toContainText('Sin archivos asociados.');
@@ -930,7 +937,7 @@ await expect(
       await page.getByLabel('Motivo de pausa').selectOption('MATERIAL');
       await page.getByLabel('Notas operativas').fill('Sin lámina para continuar');
       await page.getByTestId('cerrar-sesion-produccion').click();
-      await expect(page.getByRole('status')).toContainText('Sesión registrada');
+      await expect(page.getByRole('status')).toContainText('Pausa registrada. Se conserva el avance.');
 
       const { data: recurso } = await caso.admin.from('recursos_planeacion')
         .select('codigo').eq('id', caso.recursoId).single();
