@@ -65,7 +65,7 @@ export function formatearCambio(valor: number | null): string {
   if (valor === null || !Number.isFinite(valor)) return 'Sin dato';
   const cambio = redondear(valor, 1);
   if (Math.abs(cambio) < 0.05) return 'Sin cambio';
-  const magnitud = formatearNumero(Math.abs(cambio), 1).replace('.', ',');
+  const magnitud = Math.abs(cambio).toFixed(1).replace('.', ',');
   return cambio > 0 ? `${magnitud} % más` : `${magnitud} % menos`;
 }
 
