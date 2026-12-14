@@ -177,6 +177,7 @@ export type CodigoErrorProduccion =
   | 'sin_permiso_setup'
   | 'sesion_orden_inconsistente'
   | 'orden_no_terminada'
+  | 'avance_con_sesion_activa'
   | 'pausa_administrativa_pendiente'
   | 'pausa_sin_corte'
   | 'pausa_huerfana_invalida'
@@ -367,6 +368,7 @@ const CODIGOS_ERROR: readonly CodigoErrorProduccion[] = [
   'sin_permiso_actualizar_avance',
   'sesion_orden_inconsistente',
   'orden_no_terminada',
+  'avance_con_sesion_activa',
   'pausa_administrativa_pendiente',
   'pausa_sin_corte',
   'pausa_huerfana_invalida',
@@ -874,6 +876,8 @@ export function mensajeErrorSesion(
       return 'No se pudo cerrar la pausa; actualiza el tablero';
     case 'orden_no_terminada':
       return 'Solo se puede cerrar una pausa huérfana cuando la orden ya terminó.';
+    case 'avance_con_sesion_activa':
+      return 'Hay una sesión en curso. Ciérrala antes de completar la operación desde una pausa anterior.';
     case 'pausa_administrativa_pendiente':
       return 'Esta operación la pausó administración. Espera a que Planeación apruebe la reanudación o reprograme la operación.';
     case 'pausa_sin_corte':

@@ -330,6 +330,8 @@ export function PanelAsignacionPlaneacion({
   const [clavePrevia, setClavePrevia] = useState(claveProgramacion);
   if (claveProgramacion !== clavePrevia) {
     setClavePrevia(claveProgramacion);
+    setResponsableId(undefined);
+    setMensajeEstado(null);
     setRecursoId(programacion?.recursoId ?? '');
     setFechaProgramada('');
     setTurno(programacion?.turno ?? 'matutino');
@@ -831,6 +833,7 @@ export function PanelAsignacionPlaneacion({
     }
 
     setErrorFormulario(null);
+    setMensajeEstado(null);
     setEnviando(true);
     try {
       const datos = programacion
@@ -872,7 +875,10 @@ export function PanelAsignacionPlaneacion({
         const mensaje = resultado.error || MENSAJE_ERROR_GENERICO;
         setErrorFormulario(null);
         setErrorModal({ mensaje, codigo: resultado.codigo ?? null });
-      } else setHueco(null);
+      } else {
+        setHueco(null);
+        if (programacion) setMensajeEstado('Programación guardada. Puedes cerrar esta ventana.');
+      }
     } catch {
       setErrorFormulario(null);
       setErrorModal({ mensaje: MENSAJE_ERROR_GENERICO, codigo: null });
@@ -1259,7 +1265,9 @@ export function PanelAsignacionPlaneacion({
           <Label htmlFor="planeacion-responsable">Responsable</Label>
           <Select
             id="planeacion-responsable"
-            value={responsableId ?? ''}
+            value={responsableId === undefined
+              ? desglosePorId.get(programacion?.partidaId ?? partidaId)?.operadorAsignadoId ?? ''
+              : responsableId ?? ''}
             onChange={(evento) => setResponsableId(evento.target.value === '' ? null : evento.target.value)}
           >
             <option value="">Quien sea que reclame</option>

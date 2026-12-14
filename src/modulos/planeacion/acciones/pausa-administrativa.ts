@@ -58,7 +58,7 @@ export async function aprobarPausaAdministrativaAccion(entrada: {
       p_programacion_id: entrada.programacionId,
       p_actor_id: usuario.id,
     });
-  if (error) return { exito: false, error: `No se pudo aprobar la reanudación: ${error.message}` };
+  if (error) return { exito: false, error: 'No se pudo confirmar la aprobación. Actualiza el detalle de la operación antes de reintentar.' };
   if (data !== true) {
     return { exito: false, error: 'La operación no tiene una pausa administrativa pendiente' };
   }

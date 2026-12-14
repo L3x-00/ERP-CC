@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(18);
+SELECT plan(24);
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-0000c31a4001', 'c31a4-admin@prueba.local'),
@@ -38,7 +38,7 @@ INSERT INTO public.reclamos_proceso_operador (
 ) VALUES (
   '00000000-0000-4000-8000-0000c31a4008', '00000000-0000-4000-8000-0000c31a4006',
   '00000000-0000-4000-8000-0000c31a4007', '00000000-0000-4000-8000-0000c31a4002',
-  current_date, 'matutino', 4, 'activo');
+  date_trunc('week', current_date)::date + 7, 'matutino', 4, 'activo');
 
 SELECT ok(has_function_privilege('service_role',
   'public.reasignar_partida_operador(uuid,uuid,uuid,uuid)', 'EXECUTE'),
@@ -114,7 +114,7 @@ INSERT INTO public.programacion_areas (
 ) VALUES (
   '00000000-0000-4000-8000-0000c31a400a', '00000000-0000-4000-8000-0000c31a4006',
   '00000000-0000-4000-8000-0000c31a4007', '00000000-0000-4000-8000-0000c31a400b', 1, 'en_proceso',
-  current_date, 'matutino', 4, NULL);
+  date_trunc('week', current_date)::date + 7, 'matutino', 4, NULL);
 INSERT INTO public.sesiones_trabajo (
   id, orden_id, partida_id, programacion_id, operador_id, fecha_inicio,
   estado_sesion, horas_netas, piezas_producidas
@@ -133,5 +133,40 @@ SELECT throws_ok($$SELECT public.reasignar_partida_operador(
   '00000000-0000-4000-8000-0000c31a4001', '00000000-0000-4000-8000-0000c31a4c05'::uuid)$$,
   'P0002', 'partida_inexistente', 'La partida debe existir');
 
+-- La sesión más reciente sigue siendo la barrera hasta que se cierre.
+UPDATE public.sesiones_trabajo SET estado_sesion = 'pausada',
+  fecha_inicio = now() - interval '2 hours', fecha_fin = now() - interval '1 hour',
+  creado_en = now() - interval '2 hours', horas_netas = 1, piezas_producidas = 2
+WHERE id = '00000000-0000-4000-8000-0000c31a4009';
+SELECT throws_ok($$SELECT public.reasignar_partida_operador(
+  '00000000-0000-4000-8000-0000c31a4007', '00000000-0000-4000-8000-0000c31a4002',
+  '00000000-0000-4000-8000-0000c31a4001', '00000000-0000-4000-8000-0000c31a4c06')$$,
+  '23514', 'partida_con_sesion_activa', 'Una pausa vigente impide el relevo');
+SELECT throws_ok($$SELECT * FROM public.asignar_operador_a_partida_op(
+  '00000000-0000-4000-8000-0000c31a4007', '00000000-0000-4000-8000-0000c31a4002')$$,
+  '23514', 'partida_con_sesion_activa', 'Planeación no separa una pausa de su responsable');
+INSERT INTO public.sesiones_trabajo (
+  orden_id, partida_id, programacion_id, operador_id, fecha_inicio, fecha_fin,
+  estado_sesion, horas_netas, piezas_producidas
+) SELECT orden_id, partida_id, programacion_id, operador_id, now() - interval '1 hour',
+  now(), 'finalizada', 1, 1 FROM public.sesiones_trabajo
+WHERE id = '00000000-0000-4000-8000-0000c31a4009';
+SELECT throws_ok($$SELECT * FROM public.asignar_operador_a_partida_op(
+  '00000000-0000-4000-8000-0000c31a4007', '00000000-0000-4000-8000-0000c31a4002')$$,
+  '23514', 'operacion_ya_reclamada', 'Planeación respeta la reserva vigente tras cerrar');
+UPDATE public.partidas_orden_produccion SET operador_asignado_id = NULL
+WHERE id = '00000000-0000-4000-8000-0000c31a4007';
+SELECT lives_ok($$SELECT public.reasignar_partida_operador(
+  '00000000-0000-4000-8000-0000c31a4007', '00000000-0000-4000-8000-0000c31a4002',
+  '00000000-0000-4000-8000-0000c31a4001', '00000000-0000-4000-8000-0000c31a4c07')$$,
+  'Una pausa histórica no impide el relevo tras finalizar la siguiente sesión');
+SELECT is((SELECT sum(horas_netas)::int::text || '/' || sum(piezas_producidas)::int
+  FROM public.sesiones_trabajo WHERE partida_id = '00000000-0000-4000-8000-0000c31a4007'
+    AND NOT sesion_invalida), '2' || '/3', 'Se mantienen horas y piezas de ambas sesiones');
+
+SELECT is((SELECT count(*)::int FROM public.reclamos_proceso_operador
+  WHERE partida_id = '00000000-0000-4000-8000-0000c31a4007' AND estado = 'activo'
+    AND operador_id = '00000000-0000-4000-8000-0000c31a4003'), 0,
+  'La reserva del operador anterior queda liberada aunque la partida fuera del pool');
 SELECT * FROM finish();
 ROLLBACK;

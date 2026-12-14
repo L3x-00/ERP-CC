@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(8);
+SELECT plan(13);
 
 INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-4000-8000-0000000c2101', 'c21-operador@prueba.local');
@@ -51,6 +51,35 @@ SELECT throws_ok($$SELECT * FROM public.actualizar_avance_sesion_pausada(
   '23514', 'sesion_antigua_pendiente',
   'No se puede corregir una sesión nueva antes que la antigua');
 
+-- Un bloque real anterior con horas ya aceptadas no es una pausa posterior.
+INSERT INTO public.sesiones_trabajo (
+  id, orden_id, partida_id, programacion_id, operador_id, estado_sesion,
+  fecha_inicio, fecha_fin, horas_netas, piezas_producidas, pendiente_actualizacion_avance, creado_en
+) SELECT '00000000-0000-4000-8000-0000000c2120', orden_id, partida_id, programacion_id,
+  operador_id, 'pausada', fecha_inicio - interval '1 hour', fecha_inicio, 1, 0, false, creado_en - interval '1 day'
+  FROM public.sesiones_trabajo WHERE id = '00000000-0000-4000-8000-0000000c2121';
+
+-- Tras reanudar, corregir una pausa no puede interrumpir el bloque activo.
+UPDATE public.programacion_areas SET estado_planeacion = 'en_proceso'
+WHERE id = '00000000-0000-4000-8000-0000000c2111';
+UPDATE public.sesiones_trabajo SET estado_sesion = 'activa', fecha_fin = NULL,
+  pendiente_actualizacion_avance = false, horas_netas = 0
+WHERE id = '00000000-0000-4000-8000-0000000c2122';
+SELECT lives_ok($$SELECT * FROM public.actualizar_avance_sesion_pausada(
+  '00000000-0000-4000-8000-0000000c2121', '00000000-0000-4000-8000-0000000c2101', 2, 2)$$,
+  'La corrección parcial acepta dos piezas');
+SELECT is((SELECT estado_planeacion FROM public.programacion_areas
+  WHERE id = '00000000-0000-4000-8000-0000000c2111'), 'en_proceso',
+  'Una corrección histórica conserva el trabajo en curso');
+SELECT throws_ok($$SELECT * FROM public.actualizar_avance_sesion_pausada(
+  '00000000-0000-4000-8000-0000000c2121', '00000000-0000-4000-8000-0000000c2101', 5, 2)$$,
+  '23514', 'avance_con_sesion_activa', 'Una pausa anterior no puede cerrar la sesión actual');
+UPDATE public.sesiones_trabajo SET estado_sesion = 'pausada', fecha_fin = now(),
+  pendiente_actualizacion_avance = true, horas_netas = 2
+WHERE id = '00000000-0000-4000-8000-0000000c2122';
+UPDATE public.programacion_areas SET estado_planeacion = 'bloqueada'
+WHERE id = '00000000-0000-4000-8000-0000000c2111';
+
 SELECT lives_ok($$SELECT * FROM public.actualizar_avance_sesion_pausada(
   '00000000-0000-4000-8000-0000000c2121'::uuid,
   '00000000-0000-4000-8000-0000000c2101'::uuid, 5, 2, 'Terminé en 2 h')$$,
@@ -87,5 +116,9 @@ SELECT throws_ok($$SELECT * FROM public.actualizar_avance_sesion_pausada(
   '23514', 'orden_no_reanudable',
   'Una sesión de una orden completada ya no se puede corregir');
 
+SELECT ok((SELECT NOT sesion_invalida FROM public.sesiones_trabajo
+  WHERE id = '00000000-0000-4000-8000-0000000c2120'), 'Se conserva la pausa anterior');
+SELECT is((SELECT tiempo_real_minutos::integer FROM public.partidas_orden_produccion
+  WHERE id = '00000000-0000-4000-8000-0000000c2105'), 180, 'Se suman las dos horas y la hora anterior');
 SELECT * FROM finish();
 ROLLBACK;

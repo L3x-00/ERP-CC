@@ -272,3 +272,9 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | En `O-1226_01` (LAS17) el cierre de lote respondía «La hora real de IT02 debe ser posterior a la del ítem anterior»; en `sesion_item_tiempos` quedaron IT01 con 169 min e IT02 con 2 min | El prellenado usaba solo `horasEstimadas`: IT02 no tenía estimado, recibía fracción cero y ambos ítems quedaban con la misma hora. La validación exigía horas estrictamente crecientes y los minutos se calculaban por diferencia acumulada, así que la igualdad también dejaba al segundo ítem con cero minutos | Un único campo **Hora real de fin del lote**, siempre visible y prellenado con la hora actual, `inicio + estimado` o el corte de jornada. `repartirMinutosLote` reparte los minutos netos por estimado, por piezas pendientes si falta algún estimado o en partes iguales, con al menos un minuto por ítem y suma exacta. El tiempo asignado se muestra en solo lectura y se eliminaron las horas por ítem y los botones de reparto. Pruebas: `dialogo-cierre-lote.test.ts` (0.45 h + 0.75 h sobre 2 h → 45 y 75 min) y E2E del ciclo de lotes |
+
+## 42. El relevo se bloqueaba incluso después de cerrar la pausa
+
+La vista de administración incluía pausas históricas y la reasignación rechazaba cualquier pausa antigua. Planeación podía separar al responsable de la reserva. Al corregir el avance, el primer material del catálogo podía desplazar al de la pieza.
+
+La corrección distingue el último bloque válido, protege la aprobación administrativa y conserva el tiempo de los bloques anteriores. Si hay una pausa vigente, registrar el avance, completar el consumo cuando corresponda y cerrar la pausa antes de reasignar en Producción. El nuevo operador continúa con las piezas restantes. La migración requiere verificación en PostgreSQL antes de integrarse.

@@ -365,9 +365,10 @@ export function OperacionPlaneacion({
             operadorId: datos.responsableId ?? null,
           });
           if (!asignacion.exito) {
+            await actualizarCalendario();
             return {
               exito: false,
-              error: `La operación quedó programada, pero no se pudo asignar el responsable: ${asignacion.error}`,
+              error: `Se guardó la programación. El responsable no cambió. ${asignacion.error}`,
             };
           }
         }

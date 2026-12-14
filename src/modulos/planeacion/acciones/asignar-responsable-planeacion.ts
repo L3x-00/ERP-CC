@@ -27,7 +27,14 @@ export async function asignarResponsablePlaneacionAccion(entrada: {
       p_operador_id: entrada.operadorId,
     });
   if (error) {
-    return { exito: false, error: `No se pudo asignar el responsable: ${error.message}` };
+    const mensajes: Record<string, string> = {
+      partida_con_sesion_activa: 'El operador debe registrar el avance y cerrar la sesión o pausa antes del relevo.',
+      operacion_ya_reclamada: 'La operación tiene una reserva. Usa «Reasignar» en Producción para transferirla junto con la partida.',
+      operador_area_no_asignada: 'Selecciona un operador habilitado para el área de esta partida.',
+      operador_no_activo: 'El operador ya no está activo. Elige otro responsable.',
+      orden_no_asignable: 'La orden ya está completa o cancelada. Actualiza el calendario.',
+    };
+    return { exito: false, error: mensajes[error.message] ?? 'Actualiza el calendario y comprueba la asignación de la partida.' };
   }
 
   await registrarLog(usuario, 'asignar_responsable_planeacion', 'planeacion', entrada.partidaId, {

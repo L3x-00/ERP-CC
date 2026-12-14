@@ -770,6 +770,7 @@ export async function obtenerEspacioOperadorServicio(
       const sesionPausada = ultimaSesion?.estadoSesion === 'pausada' && !ultimaSesion.recursoLiberado;
       // C20: solo la última pausa puede estar pendiente; una pausa histórica ya
       // fue superada por otra sesión y no se debe volver a corregir.
+      const esperaPlaneacion = sesionPausada && ultimaSesion?.motivoPausaCodigo === 'PAUSA_ADMIN';
       const pendienteActualizacionAvance = sesionPausada
         && ultimaSesion!.pendienteActualizacionAvance === true;
       // Un reclamo activo debe quedar siempre adjunto aunque su meta cambió
@@ -858,6 +859,7 @@ export async function obtenerEspacioOperadorServicio(
       } else if (procesoCompleto) {
         motivoNoInicia = 'La operación ya está completa';
       } else if (sinPiezasPrevias) motivoNoInicia = motivoSinPiezas;
+      else if (esperaPlaneacion) motivoNoInicia = 'Planeación debe aprobar la reanudación antes de que puedas continuar.';
       else if (pausado) motivoNoInicia = 'Proceso pausado: reanuda la sesión';
 
       // Una operación terminada no se reanuda: la sesión sigue pausada solo
@@ -867,6 +869,7 @@ export async function obtenerEspacioOperadorServicio(
         && reclamadoPorMi
         && !pendienteActualizacionAvance
         && sesionPausada
+        && !esperaPlaneacion
         && !procesoCompleto
         && !sinPiezasPrevias
         && programacion?.estadoPlaneacion === 'bloqueada'

@@ -46,6 +46,6 @@ export async function cerrarPausaOperadorAccion(
     console.error('[PRODUCCION] Falló el cierre de pausa:', error);
     await registrarLog(operador, 'cierre_pausa_rechazado', 'produccion',
       analisis.data.sesionId, { codigo }, correlationId);
-    return { exito: false, error: mensajeErrorSesion(error) };
+    return { exito: false, error: mensajeErrorSesion(error), codigo };
   }
 }
