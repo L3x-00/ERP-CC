@@ -36,6 +36,7 @@ export interface PermisosResumenOrden {
   verRfq: boolean;
   verPropuesta: boolean;
   verTotales: boolean;
+  cerrarAdmin?: boolean;
 }
 
 export interface ResumenOrden {
