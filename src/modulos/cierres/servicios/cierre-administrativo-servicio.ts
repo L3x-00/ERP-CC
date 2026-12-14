@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { formatearNumero } from '@/compartido/utilidades/formatear';
 import type { Database } from '@/compartido/tipos/supabase';
 import type {
   CierreOrdenDetalle,
@@ -474,8 +473,8 @@ export function calcularCierreOrden(datos: DatosOrden): CierreOrdenDetalle {
   if (margen !== null) {
     puntosCriticos.push(
       margen >= 0
-        ? `Ganancia real: ${formatearNumero(Math.abs(margen), 1).replace('.', ',')} % de la venta.`
-        : `La orden costó más de lo que se vendió: ${formatearNumero(Math.abs(margen), 1).replace('.', ',')} % por debajo de la venta.`,
+        ? `Ganancia real: ${Math.abs(margen).toFixed(1).replace('.', ',')} % de la venta.`
+        : `La orden costó más de lo que se vendió: ${Math.abs(margen).toFixed(1).replace('.', ',')} % por debajo de la venta.`,
     );
   }
 
