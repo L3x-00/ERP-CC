@@ -17,7 +17,8 @@ begin
   where o.id = orden and u.activo and u.rol = 'admin'
     and not exists (select 1 from public.notificaciones_usuario n
       where n.usuario_id=u.id and n.enlace = destino || '&resolver=1');
-end; $;
+end;
+$$;
 revoke all on function privado.tarea_supervision(uuid,text,text,text,boolean) from public, anon, authenticated;
 
 create or replace function privado.circuito_tiempo_piso() returns trigger
@@ -40,7 +41,8 @@ begin
     case when new.estado in ('VIGENTE','VIGENTE_ESTIMADO') then 'Revisa el avance antes de cerrar.'
       else 'No tienes autorización para ese tiempo. Corrige la captura o consulta al responsable.' end);
   return new;
-end; $;
+end;
+$$;
 revoke all on function privado.circuito_tiempo_piso() from public, anon, authenticated;
 create trigger circuito_tiempo_piso after insert or update of estado on public.autorizaciones_hora_extra
 for each row execute function privado.circuito_tiempo_piso();
@@ -71,7 +73,8 @@ begin
       'Fin de jornada','Confirma tus piezas y el tiempo trabajado.');
   end if;
   return new;
-end; $;
+end;
+$$;
 revoke all on function privado.circuito_pausa_piso() from public, anon, authenticated;
 create trigger circuito_pausa_piso after update of estado_sesion,motivo_pausa_codigo,pendiente_actualizacion_avance,sesion_invalida,recurso_liberado
 on public.sesiones_trabajo for each row execute function privado.circuito_pausa_piso();
@@ -94,7 +97,8 @@ begin
       'Horario confirmado',to_char(new.fecha_programada,'DD/MM/YYYY') || ' · ' || new.turno);
   end loop;
   return new;
-end; $;
+end;
+$$;
 revoke all on function privado.circuito_plan_piso() from public, anon, authenticated;
 create trigger circuito_plan_piso after insert or update of estado_planeacion,fecha_programada,turno,recurso_id on public.programacion_areas
 for each row execute function privado.circuito_plan_piso();
