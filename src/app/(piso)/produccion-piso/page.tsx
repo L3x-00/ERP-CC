@@ -1,3 +1,4 @@
+import { avisosPiso } from '@/modulos/produccion/servicios/avisos-piso';
 import { redirect } from 'next/navigation';
 import { BannerVistaOperador } from '@/modulos/autenticacion/componentes/banner-vista-operador';
 import { BotonVolverAdmin } from '@/modulos/autenticacion/componentes/botones-vista-produccion';
@@ -105,6 +106,8 @@ export default async function PaginaProduccionPiso() {
         />
       )}
       <EspacioOperador
+        key={operadorId}
+        avisosPiso={!soloLectura && operadorId ? await avisosPiso(admin, operadorId) : undefined}
         procesos={espacio.procesos}
         lotes={espacio.lotes}
         areas={espacio.areas}

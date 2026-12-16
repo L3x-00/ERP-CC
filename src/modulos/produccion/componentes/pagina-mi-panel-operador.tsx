@@ -1,4 +1,6 @@
 'use client';
+import { BandejaPiso } from './bandeja-piso';
+import type { AvisoPiso } from '../utilidades/tareas-piso';
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -82,6 +84,7 @@ import {
 interface PropsPaginaMiPanelOperador {
   nombreOperador: string;
   operadorId: string;
+  avisosPiso?: AvisoPiso[] | null;
   procesos: ProcesoEspacioOperador[];
   /** Lotes en curso que aún no abren sesión. */
   lotes?: LoteTablero[];
@@ -101,6 +104,7 @@ type Aviso = { tipo: 'ok' | 'error'; texto: string };
 export function PaginaMiPanelOperador({
   nombreOperador,
   operadorId,
+  avisosPiso,
   procesos,
   lotes = [],
   ordenes,
@@ -652,6 +656,11 @@ export function PaginaMiPanelOperador({
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
+      {operadorId && avisosPiso !== undefined && <BandejaPiso key={operadorId} avisos={avisosPiso}
+        procesos={procesos} lotes={lotes} operadorId={operadorId} abrir={({ proceso, lote, avance }) => {
+          if (lote) { if (avance) setLoteCierre(lote); else setLoteAbierto(lote); }
+          else setProcesoSeleccionadoId(proceso.id);
+        }} />}
       <div className="space-y-4">
         <Link
           href="/produccion-piso"

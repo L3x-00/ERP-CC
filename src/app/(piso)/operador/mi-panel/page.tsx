@@ -1,3 +1,4 @@
+import { avisosPiso } from '@/modulos/produccion/servicios/avisos-piso';
 
 import { redirect } from 'next/navigation';
 
@@ -140,6 +141,8 @@ export default async function PaginaMiPanel() {
       <PaginaMiPanelOperador
         nombreOperador={nombreOperador}
         operadorId={operadorId}
+        key={operadorId}
+        avisosPiso={await avisosPiso(cliente, operadorId)}
         procesos={espacio.procesos}
         lotes={espacio.lotes}
         ordenes={ordenes}

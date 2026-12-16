@@ -125,6 +125,11 @@ export async function GET(request: Request): Promise<Response> {
           () => enviar('cambio'),
         );
       }
+      if (operador && sesion && !sesionOperadorEsDelegada(sesion)) {
+        canal.on('postgres_changes', {
+          event: '*', schema: 'public', table: 'notificaciones_usuario', filter: 'usuario_id=eq.' + operador.id,
+        }, () => enviar('cambio'));
+      }
       canal.subscribe((estado) => {
         if (estado === 'SUBSCRIBED') {
           detenerRespaldo();

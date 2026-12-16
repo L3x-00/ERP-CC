@@ -16,3 +16,7 @@ Verificación por fase con pruebas focales, tipos, lint y diff. Regresión compl
 ## Fase 1 · dirigir avisos por entidad y contar todos los pendientes
 
 26 pruebas focales, tipos, lint y diff sin errores. Migración local para limitar la lectura y actualización por usuario y rol. Docker denegó acceso al motor, falta pgTAP. Los vínculos anteriores a promesas sin identificador de cuenta se resuelven por orden y permiten elegir si hay varias cuentas.
+
+## Fase 2 · bandeja personal de piso para órdenes y lotes
+
+20 pruebas locales, tipos y lint aprobados. Las tareas se derivan del tablero vigente, los avisos recientes del PIN se leen con el servidor y nunca se ofrecen a una vista delegada. El historial muestra hasta 50 filas priorizando las nuevas. Falta ejecutar la migración local.
