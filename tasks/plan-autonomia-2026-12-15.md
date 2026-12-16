@@ -32,3 +32,7 @@ Verificación por fase con pruebas focales, tipos, lint y diff. Regresión compl
 ## Fase 5 · dirigir entregas, cobros y cierre desde pendientes vigentes
 
 32 pruebas focales, tipos y lint aprobados. La revisión periódica de promesas aprovecha el cron existente y conserva la fecha de negocio de Tijuana. Las tareas de entrega y cierre se crean por cambios posteriores de estado. No se importan eventos históricos ni se registran pagos o entregas por adelantado. Validación real del cron y de los disparadores pendiente.
+
+## Fase 6 · configurar las sugerencias y los recordatorios del taller
+
+22 pruebas focales, tipos, lint y diff sin errores. Configuración solo para administradores activos con permiso. Las cuatro preferencias se inicializan activas, se comparan versiones al guardar y, si no se pueden leer, queda disponible la operación manual. Los controles de jornada y las decisiones de negocio no se desactivan.

@@ -1,3 +1,4 @@
+import { preferenciasTaller } from '@/modulos/configuracion/servicios/preferencias-taller';
 import { avisosPiso } from '@/modulos/produccion/servicios/avisos-piso';
 import { redirect } from 'next/navigation';
 import { BannerVistaOperador } from '@/modulos/autenticacion/componentes/banner-vista-operador';
@@ -107,6 +108,7 @@ export default async function PaginaProduccionPiso() {
       )}
       <EspacioOperador
         key={operadorId}
+        recomendar={(await preferenciasTaller())?.siguiente === true}
         avisosPiso={!soloLectura && operadorId ? await avisosPiso(admin, operadorId) : undefined}
         procesos={espacio.procesos}
         lotes={espacio.lotes}

@@ -12,6 +12,8 @@ import {
   type DatosConfiguracion,
 } from '@/modulos/configuracion/acciones/indice';
 import { CLAVE_CATALOGOS_COMERCIALES, CLAVE_CONFIGURACION } from './claves-consulta';
+import { AutomatizacionesTaller } from './automatizaciones-taller';
+import type { PreferenciasTaller } from '../servicios/preferencias-taller';
 import { PestanaAreasTrabajo } from './pestana-areas-trabajo';
 import { PestanaCatalogos } from './pestana-catalogos';
 import { PestanaFolios } from './pestana-folios';
@@ -51,10 +53,11 @@ function etiquetaSeccion(seccion: VistaConfiguracion['seccion']): string {
 }
 
 export function OperacionConfiguracion({
-  datosIniciales,
+  datosIniciales, preferencias,
   vistaInicial = VISTA_CONFIGURACION_INICIAL,
 }: {
   datosIniciales: DatosConfiguracion;
+  preferencias?: PreferenciasTaller | null;
   vistaInicial?: VistaConfiguracion;
 }) {
   const clienteQuery = useQueryClient();
@@ -203,7 +206,7 @@ export function OperacionConfiguracion({
         <div>
           <h1 className="text-2xl font-bold text-texto-primario">Configuración del sistema</h1>
           <p className="text-sm text-texto-secundario">
-            Variables maestras protegidas por permiso y sincronizadas en tiempo real.
+            Administra las opciones de la empresa y los accesos del equipo.
           </p>
         </div>
         {vigente.esAdmin ? (
@@ -217,6 +220,7 @@ export function OperacionConfiguracion({
           </Button>
         ) : null}
       </header>
+      {vigente.esAdmin && preferencias !== undefined && <AutomatizacionesTaller inicial={preferencias} />}
 
       <PestanasModulo
         pestanas={seccionesVisibles}

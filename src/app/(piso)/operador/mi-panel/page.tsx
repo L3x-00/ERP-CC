@@ -1,3 +1,4 @@
+import { preferenciasTaller } from '@/modulos/configuracion/servicios/preferencias-taller';
 import { avisosPiso } from '@/modulos/produccion/servicios/avisos-piso';
 
 import { redirect } from 'next/navigation';
@@ -142,6 +143,7 @@ export default async function PaginaMiPanel() {
         nombreOperador={nombreOperador}
         operadorId={operadorId}
         key={operadorId}
+        recomendar={(await preferenciasTaller())?.siguiente === true}
         avisosPiso={await avisosPiso(cliente, operadorId)}
         procesos={espacio.procesos}
         lotes={espacio.lotes}

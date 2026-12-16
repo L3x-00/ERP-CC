@@ -5,7 +5,8 @@ import type { SugerenciaBolsa } from '../servicios/bolsa-planeacion-servicio';
 import { confirmarGrupo, responsableSugerido } from '../utilidades/confirmar-grupo';
 import { asignarResponsablePlaneacionAccion } from '../acciones/asignar-responsable-planeacion';
 
-export function PlanOrden({ filas, orden, operadores, actuales, ocupado, bloquear, guardar, ajustar, refrescar }: {
+export function PlanOrden({ sugerirResponsable, filas, orden, operadores, actuales, ocupado, bloquear, guardar, ajustar, refrescar }: {
+  sugerirResponsable?:boolean;
   filas: SugerenciaBolsa[];
   orden?: string;
   operadores: readonly { id:string; nombre:string; areas?:string[] }[];
@@ -27,7 +28,7 @@ export function PlanOrden({ filas, orden, operadores, actuales, ocupado, bloquea
     const registro = actuales.find(a => a.partidaId === fila.partidaId);
     const actual = registro?.operadorAsignadoId;
     const aptos = operadores.filter(o => fila.areaCodigo && o.areas?.includes(fila.areaCodigo));
-    const sugerido = responsableSugerido(aptos.map(o => o.id), actual ?? null);
+    const sugerido = sugerirResponsable ? responsableSugerido(aptos.map(o => o.id), actual ?? null) : null;
     const responsable = personas[fila.partidaId] ?? sugerido ?? '';
     return {fila, aptos, actual, responsable: actual === null && aptos.some(o => o.id === responsable) ? responsable : ''};
   });

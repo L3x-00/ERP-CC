@@ -2201,6 +2201,12 @@ export type Database = {
           },
         ]
       }
+      preferencias_taller: {
+        Row: { id:boolean; plan:boolean; responsable:boolean; siguiente:boolean; anticipar:boolean; version:number; modificado_por:string|null; modificado_en:string }
+        Insert: { id?:boolean; plan?:boolean; responsable?:boolean; siguiente?:boolean; anticipar?:boolean; version?:number; modificado_por?:string|null; modificado_en?:string }
+        Update: { plan?:boolean; responsable?:boolean; siguiente?:boolean; anticipar?:boolean; version?:number; modificado_por?:string|null; modificado_en?:string }
+        Relationships: []
+      }
       operadores_areas: {
         Row: {
           area_codigo: string

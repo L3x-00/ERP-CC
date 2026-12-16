@@ -105,6 +105,7 @@ export interface PropsOperacionPlaneacion {
   /** PLAN-1: operadores activos para elegir responsable de la partida. */
   ordenSugeridaId?: string;
   mostrarPlan?: boolean;
+  sugerirResponsable?: boolean;
   operadores?: readonly { id: string; nombre: string; areas?: string[] }[];
   /** C22: solicitud de programación abierta desde la campana del operador. */
   solicitudProgramacion?: SolicitudProgramacionOperador | null;
@@ -148,7 +149,7 @@ export function OperacionPlaneacion({
   usuarioActualId,
   esAdmin = false,
   operadores = [],
-  ordenSugeridaId, mostrarPlan,
+  ordenSugeridaId, mostrarPlan, sugerirResponsable,
   solicitudProgramacion = null,
 }: PropsOperacionPlaneacion) {
   const clienteConsultas = useQueryClient();
@@ -762,7 +763,7 @@ export function OperacionPlaneacion({
         cargando={consulta.isFetching}
       />
       <PanelCapacidadInstalada />
-      {mostrarPlan && bolsa && <PlanOrden filas={bolsa.sugerencias} operadores={operadores}
+      {mostrarPlan && bolsa && <PlanOrden sugerirResponsable={sugerirResponsable} filas={bolsa.sugerencias} operadores={operadores}
         actuales={desglosePartidas} orden={ordenSugeridaId} ocupado={bolsaProcesando}
         bloquear={setBolsaProcesando} guardar={fila => asignarSugerencia(fila, true)}
         ajustar={fila => programarBloqueada({...fila, fechaCompromiso:fila.fecha})}

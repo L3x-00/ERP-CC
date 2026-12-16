@@ -85,6 +85,7 @@ import {
 interface PropsPaginaMiPanelOperador {
   nombreOperador: string;
   operadorId: string;
+  recomendar?: boolean;
   avisosPiso?: AvisoPiso[] | null;
   procesos: ProcesoEspacioOperador[];
   /** Lotes en curso que aún no abren sesión. */
@@ -105,7 +106,7 @@ type Aviso = { tipo: 'ok' | 'error'; texto: string };
 export function PaginaMiPanelOperador({
   nombreOperador,
   operadorId,
-  avisosPiso,
+  avisosPiso, recomendar,
   procesos,
   lotes = [],
   ordenes,
@@ -658,7 +659,7 @@ export function PaginaMiPanelOperador({
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      {operadorId && avisosPiso !== undefined && <GuiaSiguiente key={'guia-' + operadorId}
+      {operadorId && recomendar && avisosPiso !== undefined && <GuiaSiguiente key={'guia-' + operadorId}
         procesos={procesos} lotes={lotes} operadorId={operadorId} recientes={recientes} ocupado={procesando !== null}
         abrirLote={setLoteAbierto} iniciar={p => void iniciarDesdePanel(p)} />}
       {operadorId && avisosPiso !== undefined && <BandejaPiso key={operadorId} avisos={avisosPiso}

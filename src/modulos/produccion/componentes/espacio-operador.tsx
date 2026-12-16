@@ -91,6 +91,7 @@ const ETIQUETAS_VISTA: Record<VistaEspacioOperador, string> = {
 };
 
 export interface PropsEspacioOperador {
+  recomendar?: boolean;
   avisosPiso?: AvisoPiso[] | null;
   procesos: ProcesoEspacioOperador[];
   /** Lotes en curso que aún no abren sesión. */
@@ -132,7 +133,7 @@ const RESUMEN = [
  * y la capacidad de 8 h las valida PostgreSQL; la UI solo las refleja.
  */
 export function EspacioOperador({
-  avisosPiso,
+  avisosPiso, recomendar,
   procesos,
   lotes = [],
   areas,
@@ -815,7 +816,7 @@ export function EspacioOperador({
 
   return (
     <section className="flex flex-col gap-4" aria-label="Espacio de operador" data-testid="espacio-operador">
-      {!soloLectura && operadorId && avisosPiso !== undefined && <GuiaSiguiente key={'guia-' + operadorId}
+      {!soloLectura && operadorId && recomendar && avisosPiso !== undefined && <GuiaSiguiente key={'guia-' + operadorId}
         procesos={procesos} lotes={lotes} operadorId={operadorId} recientes={recientes} ocupado={procesando !== null}
         abrirLote={setLoteAbierto} iniciar={p => void abrirInicio(p, fechaInicioSugerida(p, hoy), turnoInicioSugerido(p))} />}
       {!soloLectura && operadorId && avisosPiso !== undefined && <BandejaPiso key={operadorId} avisos={avisosPiso}
