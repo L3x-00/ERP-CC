@@ -195,6 +195,33 @@ export async function eliminarComentario(
   if (error || !data) lanzarErrorComentarios(error?.message ?? 'comentario_no_disponible');
 }
 
+// El cierre de una promesa actualiza los avisos pendientes. Los ya leídos
+// conservan el texto original, aunque la cuenta se haya liquidado después.
+async function actualizarPromesasLeidas(cliente: ClienteComentarios, filas: FilaNotificacionUsuario[]) {
+  const porAviso = new Map<string, string>();
+  for (const fila of filas) {
+    if (!fila.leida || fila.tipo !== 'alerta_sistema' ||
+        !['Promesa de pago por vencer', 'Promesa de pago vencida'].includes(fila.titulo)) continue;
+    const id = fila.enlace?.match(/&promesa=([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)?.[1];
+    if (id) porAviso.set(fila.id, id);
+  }
+  if (!porAviso.size) return filas;
+  // Una consulta por página, con los mismos permisos de quien abrió la bandeja.
+  const { data } = await cliente.from('promesas_pago').select('id, estado')
+    .in('id', [...new Set(porAviso.values())]);
+  const estados = new Map(data?.map((p) => [p.id, p.estado]));
+  return filas.map((fila) => {
+    const id = porAviso.get(fila.id);
+    if (!id) return fila;
+    const estado = estados.get(id);
+    if (estado === 'VIGENTE' || (estado === 'VENCIDA' && fila.titulo === 'Promesa de pago vencida')) return fila;
+    const titulo = estado === 'CUMPLIDA' ? 'Promesa de pago cumplida'
+      : estado === 'CANCELADA' ? 'Promesa de pago cancelada'
+      : estado === 'VENCIDA' ? 'Promesa de pago vencida' : 'Recordatorio de pago anterior';
+    return { ...fila, titulo, mensaje: 'Abre el historial de la cuenta para consultar los pagos y el saldo.' };
+  });
+}
+
 /** Lista notificaciones propias, con límite y filtro de no leídas opcional. */
 export async function obtenerNotificacionesUsuario(
   cliente: ClienteComentarios,
@@ -221,7 +248,8 @@ export async function obtenerNotificacionesUsuario(
     : await cliente.from('usuarios').select('id, nombre_completo').in('id', idsEmisores);
   if (emisores.error) lanzarErrorComentarios(emisores.error.message);
   const porId = nombresPorId(emisores.data);
-  return filas.map((fila) => filaANotificacion(fila, fila.emisor_id ? porId.get(fila.emisor_id) : null));
+  const vigentes = await actualizarPromesasLeidas(cliente, filas);
+  return vigentes.map((fila) => filaANotificacion(fila, fila.emisor_id ? porId.get(fila.emisor_id) : null));
 }
 
 /** Marca una notificación sólo si pertenece al usuario de la sesión. */

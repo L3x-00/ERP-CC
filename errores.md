@@ -278,3 +278,7 @@ Lectura obligatoria antes de volver a tocar el Kanban del operador, el diálogo 
 La vista de administración incluía pausas históricas y la reasignación rechazaba cualquier pausa antigua. Planeación podía separar al responsable de la reserva. Al corregir el avance, el primer material del catálogo podía desplazar al de la pieza.
 
 La corrección distingue el último bloque válido, protege la aprobación administrativa y conserva el tiempo de los bloques anteriores. Si hay una pausa vigente, registrar el avance, completar el consumo cuando corresponda y cerrar la pausa antes de reasignar en Producción. El nuevo operador continúa con las piezas restantes. La migración requiere verificación en PostgreSQL antes de integrarse.
+
+## 16 de diciembre de 2026 · Cierre por proceso y avisos vigentes
+
+El comparativo asignaba al primer proceso las horas de otros pasos de la misma corrida. Se contrastó la meta de la sesión con la ruta cotizada. Un aviso de pago leído podía seguir mostrando una fecha ya resuelta. Al consultar la bandeja se verifica su estado con los permisos del destinatario. La carga de catálogos y los fallos recuperables tienen mensajes distintos.

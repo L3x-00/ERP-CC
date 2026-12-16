@@ -81,6 +81,9 @@ export function PanelRuteoCosteo({
   ruteo,
   costos,
   catalogos,
+  cargandoCatalogos = false,
+  reintentarCatalogos,
+  avisoCatalogos,
   permisos,
   faltantes = null,
   utilidadObjetivoPorcentaje,
@@ -90,6 +93,9 @@ export function PanelRuteoCosteo({
   ruteo: RuteoItemPropuesta[];
   costos: CostoRevisionPropuesta[];
   catalogos: CatalogosPropuesta | null;
+  cargandoCatalogos?: boolean;
+  reintentarCatalogos?: () => void;
+  avisoCatalogos?: string | null;
   permisos: PermisosPropuesta;
   /** Lo que impide validar (solo en borrador); marca en rojo los ítems pendientes. */
   faltantes?: FaltantesValidacionPropuesta | null;
@@ -601,17 +607,20 @@ export function PanelRuteoCosteo({
         <Resumen etiqueta="Costo estimado total" valor={formatearMoneda(totales.costoTotal, totales.moneda)} />
       </div>
 
-      {catalogos === null && (
-        <p
-          role="status"
-          className="rounded-lg border border-advertencia/40 bg-advertencia-suave px-3 py-2 text-xs text-advertencia-texto"
-        >
-          No se pudieron cargar los procesos, grupos y tarifas. Recarga la página; si el problema
-          continúa, pide a un administrador que revise tu acceso a Configuración.
-        </p>
+      {catalogos === null || catalogos.errorRuteo ? (
+        cargandoCatalogos ? (
+          <p role="status" className="text-sm">Cargando procesos, equipos y tarifas…</p>
+        ) : (
+          <div role="alert" className="rounded-lg bg-advertencia-suave p-3 text-sm text-advertencia-texto">
+            <p>{catalogos?.errorRuteo ?? avisoCatalogos ?? 'No se pudieron cargar los procesos, equipos y tarifas.'}</p>
+            {reintentarCatalogos && (
+              <Button type="button" tamano="sm" onClick={reintentarCatalogos}>Volver a cargar</Button>
+            )}
+          </div>
+        )
+      ) : (
+        <AvisoConfiguracionRuteo pendientes={pendientesConfiguracion} />
       )}
-
-      <AvisoConfiguracionRuteo pendientes={pendientesConfiguracion} />
 
       <div className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold text-texto-primario">Ruteo estimado</h3>
@@ -628,7 +637,7 @@ export function PanelRuteoCosteo({
           const ruteoCompleto =
             filas.length > 0 && !ruteoSinGuardar(item.id) && !sinCostearItem && !requiereRevisionItem;
           const sinTarifaEnItem =
-            catalogos !== null &&
+            catalogos !== null && !catalogos.errorRuteo &&
             permisos.editarCosto &&
             filas.some((fila) => fila.grupoEquipoId !== '' && tarifaDeFila(fila) === null);
           return (

@@ -3,6 +3,11 @@
  * inicio cambian según la familia del proceso, no según la pantalla.
  */
 
+/** Solo presentación. El nombre del catálogo sigue identificando el proceso. */
+export function nombreVisibleProceso(nombre: string): string {
+  return nombre.trim().toUpperCase() === 'DOB' ? 'Doblado' : nombre;
+}
+
 export type FamiliaProceso =
   | 'corte'
   | 'doblado'

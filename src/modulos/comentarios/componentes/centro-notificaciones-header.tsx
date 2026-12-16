@@ -166,7 +166,14 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
         aria-label={tareas.length ? `Notificaciones (${tareas.length} pendientes, ${noLeidas} sin leer)` : noLeidas > 0 ? `Notificaciones (${noLeidas} sin leer)` : 'Notificaciones'}
         aria-expanded={abierto}
         aria-controls="centro-notificaciones-panel"
-        onClick={() => setAbierto((actual) => !actual)}
+        onClick={() => {
+          if (!abierto && !consulta.isFetching && avisos.some((aviso) =>
+            aviso.leida && aviso.enlace?.includes('&promesa=') &&
+            ['Promesa de pago por vencer', 'Promesa de pago vencida'].includes(aviso.titulo))) {
+            void consulta.refetch();
+          }
+          setAbierto((actual) => !actual);
+        }}
         className="relative rounded-full bg-superficie-2/60 p-2.5 transition-colors duration-200 hover:bg-superficie-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">

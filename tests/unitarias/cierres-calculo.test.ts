@@ -92,6 +92,55 @@ const base: DatosOrden = {
 };
 
 describe('calcularCierreOrden', () => {
+  it('separa corte y doblado de una misma corrida y aplica la tarifa de cada paso una vez', () => {
+    const sesion = base.sesiones[0]!;
+    const paso = base.ruteo[0]!;
+    const cierre = calcularCierreOrden({
+      ...base, retrabajos: [],
+      nombreProceso: new Map([['proceso-1', 'Corte láser'], ['p2', 'DOB']]),
+      ruteo: [
+        { ...paso, proceso_id: 'p2', secuencia: 20, tarifa_hora: 620 },
+        { ...paso, secuencia: 10, tarifa_hora: 650 },
+      ],
+      sesiones: [
+        { ...sesion, horas_netas: 0.01 },
+        { ...sesion, id: 's2', horas_netas: 0.02,
+          programa: { meta: { partida_id: sesion.partida_id, nombre: ' dob ', secuencia: 2 } } },
+        { ...sesion, id: 's3', horas_netas: 2, sesion_invalida: true },
+      ],
+    });
+    expect(cierre.horasReales).toBe(0.03);
+    expect(cierre.costoManoObraReal).toBe(18.90);
+    expect(cierre.procesos).toEqual(expect.arrayContaining([
+      expect.objectContaining({ nombre: 'Corte láser', horasReales: 0.01, costoReal: 6.50 }),
+      expect.objectContaining({ nombre: 'DOB', horasReales: 0.02, costoReal: 12.40 }),
+    ]));
+  });
+
+  it('usa la tarifa del paso repetido para su sesión y su retrabajo sin duplicar horas', () => {
+    const cierre = calcularCierreOrden({
+      ...base,
+      sesiones: [{ ...base.sesiones[0]!, programa: { meta: {
+        partida_id: 'partida-1', nombre: 'Láser fibra', secuencia: 2,
+      } } }],
+      ruteo: [...base.ruteo, { ...base.ruteo[0]!, secuencia: 2, tarifa_hora: 70 }],
+    });
+    expect(cierre.costoManoObraReal).toBe(385);
+    expect(cierre.procesos).toMatchObject([{ costoReal: 385, horasReales: 5.5 }]);
+  });
+
+  it('ignora metas de otra partida y conserva la tarifa de la corrida anterior', () => {
+    const cierre = calcularCierreOrden({
+      ...base, retrabajos: [],
+      sesiones: [{ ...base.sesiones[0]!, programa: { meta: {
+        partida_id: 'otra', nombre: 'DOB', secuencia: 2,
+      } } }],
+      nombreProceso: new Map([...base.nombreProceso, ['p2', 'DOB']]),
+      ruteo: [...base.ruteo, { ...base.ruteo[0]!, proceso_id: 'p2', secuencia: 2, tarifa_hora: 620 }],
+    });
+    expect(cierre.costoManoObraReal).toBe(500);
+  });
+
   it('compara costo, tiempo, material y entrega con la propuesta', () => {
     const cierre = calcularCierreOrden(base);
 

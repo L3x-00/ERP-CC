@@ -285,6 +285,9 @@ export function FichaPropuesta({
               ruteo={detalle.ruteo}
               costos={detalle.costos}
               catalogos={catalogosDatos}
+              cargandoCatalogos={catalogos.isLoading || catalogos.isFetching}
+              reintentarCatalogos={() => { void catalogos.refetch(); }}
+              avisoCatalogos={catalogos.data?.exito === false ? catalogos.data.error : null}
               permisos={permisosRevision}
               faltantes={faltantesValidacion}
               utilidadObjetivoPorcentaje={detalle.utilidadObjetivoPorcentaje}

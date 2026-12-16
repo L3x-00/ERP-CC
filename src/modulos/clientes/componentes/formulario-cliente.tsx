@@ -320,7 +320,7 @@ export function FormularioCliente({
         descripcion={
           edicion
             ? 'Actualiza los datos del contacto principal; si no existe, se crea al completar el nombre. Déjalo vacío para no modificarlo.'
-            : 'Se crea junto con el cliente en una sola operación (alta atómica).'
+            : 'El contacto se guardará junto con el cliente.'
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
