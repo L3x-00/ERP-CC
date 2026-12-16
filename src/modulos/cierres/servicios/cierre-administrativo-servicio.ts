@@ -77,6 +77,9 @@ type FilaSesion = {
   orden_id: string;
   partida_id: string;
   corrida_id: string | null;
+  programa?: {
+    meta: { partida_id: string; nombre: string; secuencia: number } | null;
+  } | null;
   horas_netas: number;
   /** C23: una pausa descartada no suma horas ni costo. */
   sesion_invalida: boolean;
@@ -221,24 +224,48 @@ export function calcularCierreOrden(datos: DatosOrden): CierreOrdenDetalle {
   const horasPorPartida = new Map<string, number>();
   const costoManoObraPorPartida = new Map<string, number>();
   const horasPorProceso = new Map<string, number>();
+  const costoPorProceso = new Map<string, number>();
+  const itemPorCodigo = new Map(items.map((item) => [item.codigo, item.id]));
+  const rutaPorPartida = new Map(partidas.map((partida) => {
+    const itemId = itemPorCodigo.get(partida.codigo_pieza);
+    return [partida.id, itemId ? [...(ruteoPorItem.get(itemId) ?? [])].sort((a, b) => a.secuencia - b.secuencia) : []];
+  }));
+
+  // Una corrida puede acompañar a la pieza en varias operaciones. La meta de
+  // la sesión identifica el paso ejecutado. En rutas editadas o antiguas no
+  // inferimos un proceso por posición si el nombre no coincide.
+  function pasoProgramado(sesion: FilaSesion): FilaRuteo | undefined {
+    const meta = sesion.programa?.meta;
+    if (!meta || meta.partida_id !== sesion.partida_id) return undefined;
+    const ruta = rutaPorPartida.get(sesion.partida_id) ?? [];
+    const nombre = meta.nombre.trim().toUpperCase();
+    const coincide = (fila: FilaRuteo) =>
+      datos.nombreProceso.get(fila.proceso_id)?.trim().toUpperCase() === nombre;
+    const paso = ruta[meta.secuencia - 1];
+    if (paso && coincide(paso)) return paso;
+    const candidatos = ruta.filter(coincide);
+    return candidatos.length === 1 ? candidatos[0] : undefined;
+  }
+
+  function sumarProceso(id: string | null, horas: number, costo: number) {
+    if (!id) return;
+    horasPorProceso.set(id, (horasPorProceso.get(id) ?? 0) + horas);
+    costoPorProceso.set(id, (costoPorProceso.get(id) ?? 0) + costo);
+  }
+
   let costoManoObraReal = 0;
 
   for (const sesion of sesionesValidas) {
-    const procesoId = sesion.corrida_id
-      ? datos.procesoPorCorrida.get(sesion.corrida_id) ?? null
-      : null;
+    const paso = pasoProgramado(sesion);
+    const procesoId = paso?.proceso_id ??
+      (sesion.corrida_id ? datos.procesoPorCorrida.get(sesion.corrida_id) ?? null : null);
+    const tarifa = paso?.tarifa_hora ?? tarifaDeProceso(ruteo, procesoId);
     const tiempos = datos.tiemposPorSesion.get(sesion.id) ?? [];
     const horasSesion = numero(sesion.horas_netas);
+    const costoManoObraSesion = horasSesion * tarifa;
+    costoManoObraReal += costoManoObraSesion;
+    sumarProceso(procesoId, horasSesion, costoManoObraSesion);
     if (tiempos.length > 0) {
-      const tarifa = tarifaDeProceso(ruteo, procesoId);
-      const costoManoObraSesion = horasSesion * tarifa;
-      costoManoObraReal += costoManoObraSesion;
-      if (procesoId) {
-        horasPorProceso.set(
-          procesoId,
-          (horasPorProceso.get(procesoId) ?? 0) + horasSesion,
-        );
-      }
 
       const minutosDeclarados = tiempos.reduce(
         (total, tiempo) => total + numero(tiempo.minutos),
@@ -268,19 +295,11 @@ export function calcularCierreOrden(datos: DatosOrden): CierreOrdenDetalle {
         );
       }
     } else {
-      const tarifa = tarifaDeProceso(ruteo, procesoId);
       horasPorPartida.set(sesion.partida_id, (horasPorPartida.get(sesion.partida_id) ?? 0) + horasSesion);
       costoManoObraPorPartida.set(
         sesion.partida_id,
         (costoManoObraPorPartida.get(sesion.partida_id) ?? 0) + horasSesion * tarifa,
       );
-      costoManoObraReal += horasSesion * tarifa;
-      if (procesoId) {
-        horasPorProceso.set(
-          procesoId,
-          (horasPorProceso.get(procesoId) ?? 0) + horasSesion,
-        );
-      }
     }
   }
 
@@ -348,12 +367,13 @@ export function calcularCierreOrden(datos: DatosOrden): CierreOrdenDetalle {
     const sesion = retrabajo.sesion_id
       ? sesiones.find((fila) => fila.id === retrabajo.sesion_id)
       : undefined;
-    const procesoId = sesion?.corrida_id
-      ? datos.procesoPorCorrida.get(sesion.corrida_id) ?? null
-      : null;
-    const tarifa = filasItem.length > 0
+    const paso = sesion && sesion.partida_id === retrabajo.partida_id
+      ? pasoProgramado(sesion) : undefined;
+    const procesoId = paso?.proceso_id ??
+      (sesion?.corrida_id ? datos.procesoPorCorrida.get(sesion.corrida_id) ?? null : null);
+    const tarifa = paso?.tarifa_hora ?? (filasItem.length > 0
       ? numero(filasItem[0]?.tarifa_hora)
-      : tarifaDeProceso(ruteo, procesoId);
+      : tarifaDeProceso(ruteo, procesoId));
     const costoManoObra = horas * tarifa;
 
     costoManoObraReal += costoManoObra;
@@ -365,9 +385,7 @@ export function calcularCierreOrden(datos: DatosOrden): CierreOrdenDetalle {
       retrabajo.partida_id,
       (costoManoObraPorPartida.get(retrabajo.partida_id) ?? 0) + costoManoObra,
     );
-    if (procesoId) {
-      horasPorProceso.set(procesoId, (horasPorProceso.get(procesoId) ?? 0) + horas);
-    }
+    sumarProceso(procesoId, horas, costoManoObra);
 
     costoRetrabajo += costoMaterial + costoManoObra;
   }
@@ -437,7 +455,7 @@ export function calcularCierreOrden(datos: DatosOrden): CierreOrdenDetalle {
       desviacionTiempo: null,
     };
     actual.horasReales += horas;
-    actual.costoReal += horas * tarifaDeProceso(ruteo, procesoId);
+    actual.costoReal += costoPorProceso.get(procesoId) ?? 0;
     procesosMap.set(nombre, actual);
   }
   const procesos = [...procesosMap.values()]
@@ -569,7 +587,12 @@ async function cargarCierres(
     consultarEnLotes<FilaSesion>(ordenIds, async (lote) => {
       const { data, error } = await admin
         .from('sesiones_trabajo')
-        .select('id, orden_id, partida_id, corrida_id, horas_netas, sesion_invalida')
+        .select(`
+          id, orden_id, partida_id, corrida_id, horas_netas, sesion_invalida,
+          programa:programacion_areas!sesiones_trabajo_programacion_id_fkey(
+            meta:metas_proceso_partida!programacion_areas_meta_proceso_id_fkey(partida_id, nombre, secuencia)
+          )
+        `)
         .in('orden_id', lote);
       return { data: data as FilaSesion[] | null, error };
     }),
