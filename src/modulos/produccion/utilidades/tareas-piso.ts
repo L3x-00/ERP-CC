@@ -21,7 +21,7 @@ export function tareasPiso(procesos: Proceso[], lotes: LoteTablero[], titular: s
     const lote = lotes.find(l => l.id === proceso.loteId);
     if (reserva && reserva.operadorId !== titular) continue;
     if (lote?.sesion && lote.sesion.operadorId !== titular) continue;
-    if (!reserva && sesion?.operadorId !== titular && lote?.sesion?.operadorId !== titular) continue;
+    if (!reserva && proceso.responsableId !== titular && sesion?.operadorId !== titular && lote?.sesion?.operadorId !== titular) continue;
     if (sesion && sesion.operadorId !== titular && !reserva?.reasignacionCorrelationId) continue;
     if (lote && ['COMPLETADA','CANCELADA'].includes(lote.estado)) continue;
     const propia = sesion?.operadorId === titular ? sesion : null;

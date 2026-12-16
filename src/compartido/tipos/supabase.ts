@@ -5721,6 +5721,10 @@ export type Database = {
               ya_existia: boolean
             }[]
           }
+      asignar_si_libre_op: {
+        Args: { p_operador_id: string | null; p_partida_id: string }
+        Returns: undefined
+      }
       asignar_operador_a_partida_op: {
         Args: { p_operador_id: string | null; p_partida_id: string }
         Returns: {

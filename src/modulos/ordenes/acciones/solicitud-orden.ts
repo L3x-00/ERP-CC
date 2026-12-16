@@ -20,6 +20,7 @@ export type SolicitudOrden = {
   folio: string | null;
   fechaCompromisoComercial: string;
   puedeReintentar: boolean;
+  puedeProgramar?: boolean;
 };
 
 const esquema = z.object({ revisionId: z.uuid() }).strict();
@@ -83,6 +84,7 @@ export async function obtenerSolicitudOrdenAccion(
       folio: orden?.folio ?? null,
       fechaCompromisoComercial: data.fecha_compromiso_comercial,
       puedeReintentar: liberar,
+      puedeProgramar: await can(usuario, 'gestionar_planeacion'),
     },
   };
 }

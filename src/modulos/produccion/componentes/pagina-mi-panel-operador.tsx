@@ -1,4 +1,5 @@
 'use client';
+import { GuiaSiguiente } from './guia-siguiente';
 import { BandejaPiso } from './bandeja-piso';
 import type { AvisoPiso } from '../utilidades/tareas-piso';
 
@@ -116,6 +117,7 @@ export function PaginaMiPanelOperador({
   consumos,
 }: PropsPaginaMiPanelOperador) {
   const enrutador = useRouter();
+  const [recientes, recordar] = useState<string[]>([]);
   const [filtro, setFiltro] = useState<FiltroEstado>('todos');
   const [procesoSeleccionadoId, setProcesoSeleccionadoId] = useState<string | null>(null);
   const [inicioPendienteId, setInicioPendienteId] = useState<string | null>(null);
@@ -656,6 +658,9 @@ export function PaginaMiPanelOperador({
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
+      {operadorId && avisosPiso !== undefined && <GuiaSiguiente key={'guia-' + operadorId}
+        procesos={procesos} lotes={lotes} operadorId={operadorId} recientes={recientes} ocupado={procesando !== null}
+        abrirLote={setLoteAbierto} iniciar={p => void iniciarDesdePanel(p)} />}
       {operadorId && avisosPiso !== undefined && <BandejaPiso key={operadorId} avisos={avisosPiso}
         procesos={procesos} lotes={lotes} operadorId={operadorId} abrir={({ proceso, lote, avance }) => {
           if (lote) { if (avance) setLoteCierre(lote); else setLoteAbierto(lote); }
@@ -966,6 +971,7 @@ export function PaginaMiPanelOperador({
           : null}
         onCerrar={() => setLoteCierre(null)}
         onCerrado={(texto) => {
+          recordar(loteCierre?.items.map(item => item.partidaId) ?? []);
           setAviso({ tipo: 'ok', texto });
           enrutador.refresh();
         }}

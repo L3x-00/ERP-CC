@@ -877,6 +877,7 @@ export async function obtenerEspacioOperadorServicio(
 
       const proceso: ProcesoEspacioOperador = {
         id: claveOperacion,
+        responsableId: partida.operadorAsignadoId,
         ordenId: orden.id,
         folioOrden: orden.folioSii ?? orden.folio,
         folioSii: orden.folioSii,

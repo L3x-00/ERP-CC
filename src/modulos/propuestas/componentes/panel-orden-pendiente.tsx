@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -63,6 +64,9 @@ export function PanelOrdenPendiente({ revisionId }: { revisionId: string }) {
     return (
       <p className="text-sm text-exito-texto" data-testid="propuesta-orden-creada">
         Orden creada{solicitud.folio ? ` (${solicitud.folio})` : ''} · compromiso {formatearFecha(solicitud.fechaCompromisoComercial)}
+        {solicitud.puedeProgramar && solicitud.ordenId && (
+          <Link className="ml-2 underline" href={'/planeacion?orden=' + solicitud.ordenId + '#plan-orden'}>Revisar plan</Link>
+        )}
       </p>
     );
   }

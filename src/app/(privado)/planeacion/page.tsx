@@ -68,7 +68,11 @@ export default async function PaginaPlaneacion({
   // el Worker de cron `erp-cron-pausa-jornada` cada 5 minutos contra
   // `/api/cron/pausa-jornada` (ver `cron/pausa-jornada/`). Así el barrido deja
   // de consumir CPU en cada visita a Planeación.
-  const operadores = await obtenerOperadoresPlaneacionServicio(admin);
+  const [operadores, gestionar, areas] = await Promise.all([
+    obtenerOperadoresPlaneacionServicio(admin),
+    can(usuario, 'gestionar_planeacion'),
+    admin.from('operadores_areas').select('operador_id,area_codigo'),
+  ]);
   const parametros = searchParams ? await searchParams : {};
   const reclamoId = typeof parametros.reclamoId === 'string' ? parametros.reclamoId : null;
   const solicitudProgramacion = reclamoId
@@ -498,7 +502,10 @@ export default async function PaginaPlaneacion({
         compatibilidad={compatibilidad}
         usuarioActualId={usuario.id}
         esAdmin={usuario.rol === 'admin'}
-        operadores={operadores}
+        ordenSugeridaId={typeof parametros.orden === 'string' ? parametros.orden : undefined}
+        mostrarPlan={gestionar}
+        operadores={operadores.map(o => ({ ...o, areas: (areas.data ?? [])
+          .filter(a => a.operador_id === o.id).map(a => a.area_codigo) }))}
         solicitudProgramacion={solicitudProgramacion}
       />
     </div>

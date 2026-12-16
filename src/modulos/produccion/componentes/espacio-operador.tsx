@@ -1,4 +1,5 @@
 'use client';
+import { GuiaSiguiente } from './guia-siguiente';
 import { BandejaPiso } from './bandeja-piso';
 import type { AvisoPiso } from '../utilidades/tareas-piso';
 
@@ -149,6 +150,7 @@ export function EspacioOperador({
   consumos,
 }: PropsEspacioOperador) {
   const enrutador = useRouter();
+  const [recientes, recordar] = useState<string[]>([]);
   const [vista, setVista] = useState<VistaEspacioOperador>('kanban');
   const [miPanelAbierto, setMiPanelAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
@@ -813,6 +815,9 @@ export function EspacioOperador({
 
   return (
     <section className="flex flex-col gap-4" aria-label="Espacio de operador" data-testid="espacio-operador">
+      {!soloLectura && operadorId && avisosPiso !== undefined && <GuiaSiguiente key={'guia-' + operadorId}
+        procesos={procesos} lotes={lotes} operadorId={operadorId} recientes={recientes} ocupado={procesando !== null}
+        abrirLote={setLoteAbierto} iniciar={p => void abrirInicio(p, fechaInicioSugerida(p, hoy), turnoInicioSugerido(p))} />}
       {!soloLectura && operadorId && avisosPiso !== undefined && <BandejaPiso key={operadorId} avisos={avisosPiso}
         procesos={procesos} lotes={lotes} operadorId={operadorId} abrir={({ proceso, lote, avance }) => {
           if (lote) { if (avance) setLoteCierre(lote); else setLoteAbierto(lote); }
@@ -1111,6 +1116,7 @@ export function EspacioOperador({
           : null}
         onCerrar={() => setLoteCierre(null)}
         onCerrado={(texto) => {
+          recordar(loteCierre?.items.map(item => item.partidaId) ?? []);
           setAviso({ tipo: 'ok', texto });
           enrutador.refresh();
         }}

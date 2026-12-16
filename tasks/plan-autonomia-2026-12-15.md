@@ -24,3 +24,7 @@ Verificación por fase con pruebas focales, tipos, lint y diff. Regresión compl
 ## Fase 3 · conectar pausas, relevo, programación y decisiones de tiempo
 
 31 pruebas focales, tipos y lint aprobados. Las nuevas decisiones de administración se mantienen aparte de las lecturas. Se abre la orden para las pausas y se destaca la solicitud de tiempo. Pruebas pgTAP preparadas, no ejecutadas. El historial cubre eventos nuevos y no reconstruye decisiones pasadas.
+
+## Fase 4 · confirmar horarios y recomendar la siguiente operación
+
+101 pruebas de taller, cuatro revisiones de delimitadores, tipos y lint aprobados. Se revisan hasta doce horarios disponibles con las reglas de la bolsa. Cada horario se guarda antes de asignar responsable. Un fallo interrumpe el grupo y requiere actualizar para no repetir. Verificar bloqueo concurrente en base local pendiente.

@@ -57,6 +57,7 @@ import {
 import { DetalleProgramacionPlaneacion } from '@/modulos/planeacion/componentes/detalle-programacion-planeacion';
 import { ResumenOperacionEnCurso } from '@/modulos/planeacion/componentes/resumen-operacion-en-curso';
 import { DialogoReprogramacionPlaneacion } from '@/modulos/planeacion/componentes/dialogo-reprogramacion-planeacion';
+import { PlanOrden } from './plan-orden';
 import { PanelBolsaPlaneacion } from '@/modulos/planeacion/componentes/panel-bolsa-planeacion';
 import { PanelCapacidadInstalada } from '@/modulos/planeacion/componentes/panel-capacidad-instalada';
 import {
@@ -102,7 +103,9 @@ export interface PropsOperacionPlaneacion {
   usuarioActualId?: string;
   esAdmin?: boolean;
   /** PLAN-1: operadores activos para elegir responsable de la partida. */
-  operadores?: readonly { id: string; nombre: string }[];
+  ordenSugeridaId?: string;
+  mostrarPlan?: boolean;
+  operadores?: readonly { id: string; nombre: string; areas?: string[] }[];
   /** C22: solicitud de programación abierta desde la campana del operador. */
   solicitudProgramacion?: SolicitudProgramacionOperador | null;
 }
@@ -145,6 +148,7 @@ export function OperacionPlaneacion({
   usuarioActualId,
   esAdmin = false,
   operadores = [],
+  ordenSugeridaId, mostrarPlan,
   solicitudProgramacion = null,
 }: PropsOperacionPlaneacion) {
   const clienteConsultas = useQueryClient();
@@ -536,7 +540,7 @@ export function OperacionPlaneacion({
   // Punto 5b: la partida bloqueada por grupo de equipo abre el panel con su fecha
   // compromiso; el selector ya ordena las máquinas compatibles y bloquea guardar
   // con una máquina de otro grupo.
-  const programarBloqueada = useCallback((partida: PartidaBloqueadaBolsa): void => {
+  const programarBloqueada = useCallback((partida: Pick<PartidaBloqueadaBolsa,'partidaId'|'horas'|'fechaCompromiso'> & {metaProcesoId?: string|null}): void => {
     seleccionarProgramacion(null);
     setProgramacionSeleccionada(null);
     setDetalleConcluido(null);
@@ -544,6 +548,7 @@ export function OperacionPlaneacion({
     setPreseleccion({
       partidaId: partida.partidaId,
       fecha: partida.fechaCompromiso ?? hoyIso(),
+      metaProcesoId: partida.metaProcesoId ?? null,
       horas: partida.horas,
     });
     setPanelAbierto(true);
@@ -640,7 +645,7 @@ export function OperacionPlaneacion({
 
   // PLA-05: asignar una sugerencia reutiliza la RPC transaccional; PostgreSQL
   // revalida capacidad y candados aunque la vista previa dijera que cabía.
-  const asignarSugerencia = useCallback(async (sugerencia: SugerenciaBolsa) => {
+  const asignarSugerencia = useCallback(async (sugerencia: SugerenciaBolsa, grupo = false) => {
     setBolsaProcesando(true);
     setBolsaMensaje(null);
     setBolsaError(null);
@@ -661,24 +666,23 @@ export function OperacionPlaneacion({
         setSugerenciaFallida(sugerencia);
         setErrorBolsaModal({ mensaje: resultado.error, codigo: resultado.codigo ?? null });
       } else {
-        setBolsaMensaje(`${sugerencia.codigoPieza} programada el ${sugerencia.fecha}.`);
+        if (!grupo) setBolsaMensaje(`${sugerencia.codigoPieza} programada el ${sugerencia.fecha}.`);
         setSugerenciaFallida(null);
-        await actualizarCalendario();
-        enrutador.refresh();
+        if (!grupo) { await actualizarCalendario(); enrutador.refresh(); }
       }
       return resultado.exito
         ? { exito: true as const }
         : { exito: false as const, error: resultado.error };
     } catch {
-      setBolsaError('No se pudo programar la sugerencia. Intenta de nuevo.');
+      setBolsaError('No se confirmó el horario. Actualiza el calendario para comprobar si se guardó.');
       setSugerenciaFallida(sugerencia);
       setErrorBolsaModal({
-        mensaje: 'No se pudo programar la sugerencia. Intenta de nuevo.',
+        mensaje: 'No se confirmó el horario. Actualiza el calendario para comprobar si se guardó.',
         codigo: null,
       });
-      return { exito: false as const, error: 'No se pudo programar la sugerencia' };
+      return { exito: false as const, error: 'No se confirmó el horario. Actualiza el calendario para comprobar si se guardó.' };
     } finally {
-      setBolsaProcesando(false);
+      if (!grupo) setBolsaProcesando(false);
     }
   }, [actualizarCalendario, enrutador]);
 
@@ -758,6 +762,11 @@ export function OperacionPlaneacion({
         cargando={consulta.isFetching}
       />
       <PanelCapacidadInstalada />
+      {mostrarPlan && bolsa && <PlanOrden filas={bolsa.sugerencias} operadores={operadores}
+        actuales={desglosePartidas} orden={ordenSugeridaId} ocupado={bolsaProcesando}
+        bloquear={setBolsaProcesando} guardar={fila => asignarSugerencia(fila, true)}
+        ajustar={fila => programarBloqueada({...fila, fechaCompromiso:fila.fecha})}
+        refrescar={() => { void actualizarCalendario(); enrutador.refresh(); }} />}
       <PanelBolsaPlaneacion
         bolsa={bolsa ?? {
           pausadasSinPlan: [],
@@ -1004,6 +1013,7 @@ export function OperacionPlaneacion({
               setErrorBolsaModal(null);
               setPreseleccion({
                 partidaId: sugerencia.partidaId,
+                metaProcesoId: sugerencia.metaProcesoId,
                 fecha: sugerencia.fecha,
                 horas: sugerencia.horas,
               });

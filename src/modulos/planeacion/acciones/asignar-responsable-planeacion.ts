@@ -12,6 +12,7 @@ import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtene
  */
 export async function asignarResponsablePlaneacionAccion(entrada: {
   partidaId: string;
+  soloSiLibre?: boolean;
   operadorId: string | null;
 }): Promise<RespuestaAccion<{ partidaId: string; operadorId: string | null }>> {
   const correlationId = nuevoCorrelationId();
@@ -22,12 +23,13 @@ export async function asignarResponsablePlaneacionAccion(entrada: {
   }
 
   const { error } = await crearClienteSupabaseAdmin()
-    .rpc('asignar_operador_a_partida_op', {
+    .rpc(entrada.soloSiLibre ? 'asignar_si_libre_op' : 'asignar_operador_a_partida_op', {
       p_partida_id: entrada.partidaId,
       p_operador_id: entrada.operadorId,
     });
   if (error) {
     const mensajes: Record<string, string> = {
+      responsable_cambio: 'Ya se asignó esta pieza. Revisa el responsable en el calendario.',
       partida_con_sesion_activa: 'El operador debe registrar el avance y cerrar la sesión o pausa antes del relevo.',
       operacion_ya_reclamada: 'La operación tiene una reserva. Usa «Reasignar» en Producción para transferirla junto con la partida.',
       operador_area_no_asignada: 'Selecciona un operador habilitado para el área de esta partida.',

@@ -231,6 +231,7 @@ export interface AvisoSupervision {
 
 /** Tarjeta atómica del espacio: una operación del ruteo o la partida sin ruteo. */
 export interface ProcesoEspacioOperador {
+  responsableId?: string | null;
   id: string;
   ordenId: string;
   folioOrden: string;
