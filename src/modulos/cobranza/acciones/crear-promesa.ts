@@ -63,6 +63,15 @@ export async function crearPromesaPagoAccion(
     correlationId,
   );
 
+  // La fecha del taller, la preferencia y el envío único se validan en la base.
+  // Si el aviso falla, el cron lo retoma sin repetir la promesa ya registrada.
+  try {
+    const aviso = await admin.rpc('procesar_recordatorios_promesas', { p_actor_id: usuario.id });
+    if (aviso.error) throw aviso.error;
+  } catch {
+    console.warn('[COBROS] Aviso pendiente de la revisión programada', correlationId);
+  }
+
   return {
     exito: true,
     datos: {
