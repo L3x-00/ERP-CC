@@ -27,7 +27,7 @@ export type SeccionCobros = (typeof PESTANAS)[number]['id'];
  */
 export function OperacionCobros({
   datosIniciales,
-  agingInicial,
+  avisoCuenta, avisoOrden, agingInicial,
   tesoreriaInicial,
   flujoCuentas,
   puedeRegistrarPago,
@@ -39,6 +39,8 @@ export function OperacionCobros({
   seccionInicial = 'cobranza',
 }: {
   datosIniciales: ResumenCartera;
+  avisoCuenta?: string;
+  avisoOrden?: string;
   agingInicial?: string;
   tesoreriaInicial: DatosTesoreria;
   flujoCuentas: ReactNode;
@@ -133,6 +135,9 @@ export function OperacionCobros({
             datosIniciales={cartera}
             onDatos={setCartera}
             onPago={actualizarSaldos}
+            key={avisoCuenta ?? avisoOrden ?? 'cartera'}
+            avisoCuenta={avisoCuenta}
+            avisoOrden={avisoOrden}
             agingInicial={agingInicial}
             puedeRegistrarPago={puedeRegistrarPago}
             puedeAplicarSaldo={puedeAplicarSaldo}

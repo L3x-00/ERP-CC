@@ -74,6 +74,8 @@ export default async function PaginaCobros({ searchParams }: ParametrosPaginaCob
       <OperacionCobros
         datosIniciales={datosIniciales}
         agingInicial={agingInicial}
+        avisoCuenta={typeof parametros.cuenta === 'string' ? parametros.cuenta : undefined}
+        avisoOrden={typeof parametros.orden === 'string' ? parametros.orden : undefined}
         tesoreriaInicial={tesoreriaInicial}
         flujoCuentas={<TablaFlujoCuentas filas={flujoCuentas} />}
         puedeRegistrarPago={puedeRegistrarPago}

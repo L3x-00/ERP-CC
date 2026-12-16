@@ -220,7 +220,7 @@ describe('seguridad de acciones de comentarios', () => {
 
     expect(respuesta).toEqual({ exito: true });
     expect(marcarNotificacionMock).toHaveBeenCalledWith(
-      { nombre: 'cliente-admin-pruebas' },
+      { nombre: 'cliente-sesion-pruebas' },
       notificacionId,
       USUARIO.id,
     );

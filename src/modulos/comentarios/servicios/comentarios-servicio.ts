@@ -206,7 +206,8 @@ export async function obtenerNotificacionesUsuario(
     .select('id, usuario_id, emisor_id, tipo, titulo, mensaje, enlace, leida, creado_en')
     .eq('usuario_id', usuarioId)
     .order('creado_en', { ascending: false })
-    .limit(filtro.limite);
+    .order('id', { ascending: false })
+    .range((filtro.pagina ?? 0) * filtro.limite, ((filtro.pagina ?? 0) + 1) * filtro.limite - 1);
   if (filtro.soloNoLeidas) consulta = consulta.eq('leida', false);
 
   const { data, error } = await consulta;
@@ -245,13 +246,15 @@ export async function marcarNotificacionComoLeida(
 export async function marcarNotificacionesComoLeidas(
   admin: ClienteComentarios,
   usuarioId: string,
+  hasta?: string,
 ): Promise<number> {
-  const { data, error } = await admin
+  let consulta = admin
     .from('notificaciones_usuario')
     .update({ leida: true })
     .eq('usuario_id', usuarioId)
-    .eq('leida', false)
-    .select('id');
+    .eq('leida', false);
+  if (hasta) consulta = consulta.lte('creado_en', hasta);
+  const { data, error } = await consulta.select('id');
   if (error) lanzarErrorComentarios(error.message);
   return (data ?? []).length;
 }
@@ -259,18 +262,36 @@ export async function marcarNotificacionesComoLeidas(
 /** Lista nombres activos para el autocompletado de menciones. */
 export async function obtenerUsuariosMencionables(
   admin: ClienteComentarios,
+  entidad: Pick<CrearComentarioInput, 'entidadTipo' | 'entidadId'>,
 ): Promise<MencionUsuario[]> {
   // El parser resuelve `@Nombre` contra esta lista: un tope bajo dejaría
   // menciones reales sin resolver (y sin notificación) en instalaciones con
   // muchos usuarios activos. Solo viajan id y nombre; 1000 cubre la operación.
   const { data, error } = await admin
     .from('usuarios')
-    .select('id, nombre_completo')
+    .select('id, nombre_completo, rol')
     .eq('activo', true)
     .order('nombre_completo', { ascending: true })
     .limit(1000);
   if (error) lanzarErrorComentarios(error.message);
-  return (data ?? []).map((usuario) => ({ id: usuario.id, nombre: usuario.nombre_completo }));
+  const [roles, catalogo] = await Promise.all([
+    admin.from('permisos_rol').select('rol, permiso'),
+    admin.from('permisos').select('codigo').eq('activo', true),
+  ]);
+  if (catalogo.error) lanzarErrorComentarios(catalogo.error.message);
+  const activos = new Set(catalogo.data?.map((item) => item.codigo));
+  if (roles.error) lanzarErrorComentarios(roles.error.message);
+  const vendedor = entidad.entidadTipo === 'cotizacion'
+    ? (await admin.from('pipeline').select('vendedor_id').eq('id', entidad.entidadId).maybeSingle()).data?.vendedor_id
+    : null;
+  return (data ?? []).filter((u) => {
+    if (u.rol === 'admin') return true;
+    if (u.rol === 'operador') return false;
+    const tiene = (permiso: string) => activos.has(permiso) && roles.data?.some((fila) => fila.rol === u.rol && fila.permiso === permiso);
+    if (entidad.entidadTipo === 'cliente') return tiene('ver_clientes');
+    if (entidad.entidadTipo === 'cotizacion') return u.id === vendedor || tiene('ver_pipeline_equipo');
+    return PERMISOS_ORDEN.some(tiene);
+  }).map((usuario) => ({ id: usuario.id, nombre: usuario.nombre_completo }));
 }
 
 /** Mensaje seguro para el usuario; el detalle queda en logs del servidor. */

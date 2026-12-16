@@ -46,7 +46,7 @@ export async function agregarComentarioAccion(
     }
 
     const admin = crearClienteSupabaseAdmin();
-    const usuarios = await obtenerUsuariosMencionables(admin);
+    const usuarios = await obtenerUsuariosMencionables(admin, analisis.data);
     const resultadoTexto = extraerMencionesYSanitizar(analisis.data.contenido, usuarios);
     // Los UUID enviados por el navegador no son una fuente de autorización:
     // sólo las menciones que el parser encontró realmente en el texto generan

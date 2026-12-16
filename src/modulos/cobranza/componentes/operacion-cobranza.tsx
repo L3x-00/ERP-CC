@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SkeletonTabla } from '@/compartido/componentes/retroalimentacion/skeleton';
@@ -65,7 +66,7 @@ function rangoPeriodo(periodo: string, personalizado: { inicio: string; fin: str
   return null;
 }
 
-export function OperacionCobranza({ onDatos, onPago, datosIniciales, agingInicial, puedeRegistrarPago = false, puedeAplicarSaldo = false }: { onPago?: () => void; onDatos?: (datos: ResumenCartera) => void; datosIniciales: ResumenCartera; agingInicial?: string; puedeRegistrarPago?: boolean; puedeAplicarSaldo?: boolean }) {
+export function OperacionCobranza({ avisoCuenta, avisoOrden, onDatos, onPago, datosIniciales, agingInicial, puedeRegistrarPago = false, puedeAplicarSaldo = false }: { avisoCuenta?: string; avisoOrden?: string; onPago?: () => void; onDatos?: (datos: ResumenCartera) => void; datosIniciales: ResumenCartera; agingInicial?: string; puedeRegistrarPago?: boolean; puedeAplicarSaldo?: boolean }) {
   const clienteConsultas = useQueryClient();
   // Filtro de antigüedad (OBS-01): se puede sembrar desde el dashboard vía ?aging=<slug>.
   const [bucketAging, setBucketAging] = useState<BucketAging | null>(() => bucketDesdeSlugAging(agingInicial));
@@ -82,7 +83,9 @@ export function OperacionCobranza({ onDatos, onPago, datosIniciales, agingInicia
   const [modalAbierto, setModalAbierto] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [reciboId, setReciboId] = useState<string | null>(null);
-  const [historial, setHistorial] = useState<{ arId: string; clienteId: string } | null>(null);
+  const vinculadas = datosIniciales.cuentas.filter((c) => avisoCuenta ? c.id === avisoCuenta : avisoOrden && c.ordenId === avisoOrden);
+  const vinculada = vinculadas.length === 1 ? vinculadas[0] : null;
+  const [historial, setHistorial] = useState<{ arId: string; clienteId: string } | null>(vinculada ? { arId: vinculada.id, clienteId: vinculada.clienteId } : null);
   const [ordenId, setOrdenId] = useState<string | null>(null);
   const [facturaCuentaId, setFacturaCuentaId] = useState<string | null>(null);
   const [altaExcepcionAbierta, setAltaExcepcionAbierta] = useState(false);
@@ -166,7 +169,7 @@ export function OperacionCobranza({ onDatos, onPago, datosIniciales, agingInicia
     }
   }, [refrescar]);
 
-  const guardarFactura = useCallback(async (entrada: DatosFacturaAr, abrirAbono: boolean) => {
+  const guardarFactura = async (entrada: DatosFacturaAr, abrirAbono: boolean) => {
     const resultado = await registrarFacturaArAccion(entrada);
     if (!resultado.exito) return { exito: false as const, error: resultado.error };
     await refrescar().catch(() => console.error('[COBRANZA] Factura confirmada; cartera pendiente de actualizar'));
@@ -176,16 +179,16 @@ export function OperacionCobranza({ onDatos, onPago, datosIniciales, agingInicia
       setModalAbierto(true);
     }
     return { exito: true as const };
-  }, [refrescar, seleccionarCuenta]);
+  };
 
-  const cuentaExcepcionalCreada = useCallback(async (cuentaId: string, abrirAbono: boolean) => {
+  const cuentaExcepcionalCreada = async (cuentaId: string, abrirAbono: boolean) => {
     await refrescar().catch(() => console.error('[COBRANZA] AR creada; cartera pendiente de actualizar'));
     setAltaExcepcionAbierta(false);
     if (abrirAbono) {
       seleccionarCuenta(cuentaId);
       setModalAbierto(true);
     }
-  }, [refrescar, seleccionarCuenta]);
+  };
 
   const cargando = consulta.isPending && !consulta.isError;
 
@@ -239,6 +242,11 @@ export function OperacionCobranza({ onDatos, onPago, datosIniciales, agingInicia
         ? <SkeletonTabla columnas={8} filas={6} />
         : <TablaCuentasPorCobrar cuentas={cuentasFiltradas} cuentaSeleccionadaId={cuentaSeleccionadaId} onSeleccionar={abrirCobro} puedeCobrar={puedeRegistrarPago || puedeAplicarSaldo} onVerHistorial={(cuenta) => setHistorial({ arId: cuenta.id, clienteId: cuenta.clienteId })} onVerOrden={setOrdenId} onRegistrarFactura={puedeRegistrarPago ? setFacturaCuentaId : undefined} onPromesa={puedeRegistrarPago ? setPromesaCuenta : undefined} />}
       {reciboId && <ReciboPagoConsulta key={reciboId} pagoId={reciboId} />}
+      {(avisoCuenta || avisoOrden) && !vinculada && <div role="status" className="p-3">
+        {vinculadas.length ? 'Hay varias cuentas para esta orden. Elige cuál revisar.' : 'Esta cuenta ya no está en la cartera visible.'}
+        {vinculadas.map((c) => <Button key={c.id} onClick={() => setHistorial({ arId: c.id, clienteId: c.clienteId })}>{c.referenciaInterna}</Button>)}
+        <Link className="ml-2 underline" href="/cobros">Ver cartera</Link>
+      </div>}
       <Dialog open={historial !== null} onOpenChange={(abierto) => { if (!abierto) setHistorial(null); }}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>Historial de cobranza</DialogTitle><DialogDescription>Pagos de la cuenta y monedero del cliente.</DialogDescription></DialogHeader>{historial && <HistorialCuenta key={historial.arId} {...historial} />}</DialogContent></Dialog>
       <Dialog open={ordenId !== null} onOpenChange={(abierto) => { if (!abierto) setOrdenId(null); }}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>Detalle de orden</DialogTitle><DialogDescription>Partidas y avance de la orden seleccionada.</DialogDescription></DialogHeader>{ordenId && <DetalleOrdenCobranza key={ordenId} ordenId={ordenId} />}</DialogContent></Dialog>
       <ModalRegistrarPago

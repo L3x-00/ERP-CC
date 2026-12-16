@@ -13,7 +13,8 @@ type ParametrosPaginaClientes = {
 
 export default async function PaginaClientes({ searchParams }: ParametrosPaginaClientes) {
   const parametros = searchParams ? await searchParams : {};
-  const clienteInicialId = typeof parametros.cliente === 'string' ? parametros.cliente : undefined;
+  const clienteInicialId = typeof parametros.cliente === 'string' ? parametros.cliente
+    : typeof parametros.clienteId === 'string' ? parametros.clienteId : undefined;
   const usuario = await obtenerUsuarioServidor();
   const esAdmin = usuario?.rol === 'admin';
   const permisos = usuario?.permisos ?? [];

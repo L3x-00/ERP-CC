@@ -13,6 +13,7 @@ import {
   marcarTodasNotificacionesLeidasAccion,
   obtenerNotificacionesAccion,
 } from '@/modulos/comentarios/acciones/indice';
+import { destinoAviso } from '../utilidades/destino-aviso';
 import type { NotificacionUsuario } from '@/modulos/comentarios/tipos/indice';
 
 const CLAVE_NOTIFICACIONES = ['notificaciones'] as const;
@@ -28,12 +29,6 @@ function fechaNotificacion(valor: string): string {
     : 'Fecha no disponible';
 }
 
-function enlaceInternoSeguro(enlace: string | null): string | null {
-  // C22: la solicitud de programación del operador abre Planeación con la
-  // operación preseleccionada; las alertas existentes conservan sus rutas.
-  if (!enlace || !/^\/(ordenes|pipeline|clientes|planeacion)(?:\?|$)/u.test(enlace)) return null;
-  return enlace;
-}
 
 /** Escucha cambios privados y vuelve a leer notificaciones bajo la sesión. */
 function SincronizadorNotificaciones({ usuarioId }: { usuarioId: string }) {
@@ -96,12 +91,13 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
   const router = useRouter();
   const clienteQuery = useQueryClient();
   const [abierto, setAbierto] = useState(false);
+  const [pagina, setPagina] = useState(0);
   const [limpiando, setLimpiando] = useState(false);
   const [errorLimpieza, setErrorLimpieza] = useState<string | null>(null);
   const consulta = useQuery({
-    queryKey: [...CLAVE_NOTIFICACIONES, usuarioId],
-    queryFn: async (): Promise<NotificacionUsuario[]> => {
-      const respuesta = await obtenerNotificacionesAccion({ soloNoLeidas: false, limite: 30 });
+    queryKey: [...CLAVE_NOTIFICACIONES, usuarioId, pagina],
+    queryFn: async () => {
+      const respuesta = await obtenerNotificacionesAccion({ soloNoLeidas: false, limite: 30, pagina });
       if (!respuesta.exito || !respuesta.datos) throw new Error(respuesta.exito ? 'Sin notificaciones' : respuesta.error);
       return respuesta.datos;
     },
@@ -119,22 +115,27 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
     return () => document.removeEventListener('keydown', manejarTecla);
   }, [abierto]);
 
-  const notificaciones = consulta.data ?? [];
-  const noLeidas = notificaciones.reduce(
-    (total, notificacion) => total + (notificacion.leida ? 0 : 1),
-    0,
-  );
+  const notificaciones = consulta.data?.avisos ?? [];
+  const noLeidas = consulta.data?.total ?? 0;
 
   async function manejarNotificacion(notificacion: NotificacionUsuario): Promise<void> {
+    const enlace = destinoAviso(notificacion.enlace, notificacion.titulo);
+    if (!enlace) {
+      setErrorLimpieza('Este aviso no tiene un destino disponible. Actualiza la bandeja para ver los últimos cambios.');
+      return;
+    }
+    setErrorLimpieza(null);
     if (!notificacion.leida) {
-      const respuesta = await marcarNotificacionesLeidasAccion({ notificacionId: notificacion.id });
-      if (respuesta.exito) {
+      try {
+        const respuesta = await marcarNotificacionesLeidasAccion({ notificacionId: notificacion.id });
+        if (!respuesta.exito) throw new Error();
         void clienteQuery.invalidateQueries({ queryKey: CLAVE_NOTIFICACIONES });
+      } catch {
+        setErrorLimpieza('No pudimos confirmar la lectura. El aviso sigue disponible.');
       }
     }
-    const enlace = enlaceInternoSeguro(notificacion.enlace);
     setAbierto(false);
-    if (enlace) router.push(enlace);
+    router.push(enlace);
   }
 
   async function marcarTodas(): Promise<void> {
@@ -142,7 +143,7 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
     setLimpiando(true);
     setErrorLimpieza(null);
     try {
-      const respuesta = await marcarTodasNotificacionesLeidasAccion();
+      const respuesta = await marcarTodasNotificacionesLeidasAccion(consulta.data?.hasta ?? '');
       if (!respuesta.exito) {
         setErrorLimpieza(respuesta.error || 'No se pudieron marcar las notificaciones');
         return;
@@ -212,11 +213,13 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
                 >
                   {limpiando ? 'Marcando…' : `Marcar todas como leídas (${noLeidas})`}
                 </button>
-                {errorLimpieza && (
-                  <p role="alert" className="text-xs text-peligro-texto">{errorLimpieza}</p>
-                )}
+
               </div>
             )}
+            {(errorLimpieza || consulta.isError) && <div role="alert" className="px-4 py-2 text-sm text-peligro-texto">
+              {errorLimpieza ?? 'No se pudo consultar la bandeja.'}{' '}
+              <button type="button" className="underline" onClick={() => { setErrorLimpieza(null); void consulta.refetch(); }}>Actualizar</button>
+            </div>}
             <div className="scroll-sutil flex-1 overflow-y-auto p-2">
               {consulta.isLoading ? (
                 <div className="flex flex-col gap-2" role="status" aria-label="Cargando notificaciones">
@@ -225,7 +228,6 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
                   ))}
                 </div>
               ) : null}
-              {consulta.isError && <p role="alert" className="p-2 text-sm text-peligro-texto">No se pudieron cargar las notificaciones.</p>}
               {!consulta.isLoading && !consulta.isError && notificaciones.length === 0 && <p className="py-4 text-center text-sm text-texto-secundario">No tienes notificaciones nuevas.</p>}
               <ul className="flex flex-col gap-1" aria-live="polite">
                 {notificaciones.map((notificacion) => (
@@ -246,6 +248,11 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
                 ))}
               </ul>
             </div>
+            {(pagina > 0 || notificaciones.length === 30) && <div className="flex justify-between p-3 text-sm">
+              <button disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Más recientes</button>
+              <span>Página {pagina + 1}</span>
+              <button disabled={notificaciones.length < 30} onClick={() => setPagina(pagina + 1)}>Anteriores</button>
+            </div>}
           </aside>
         </>,
         document.body,

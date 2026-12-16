@@ -1,5 +1,6 @@
 'use server';
 
+import { crearClienteSupabaseServidor } from '@/nucleo/supabase/servidor';
 import type { RespuestaAccion } from '@/compartido/tipos/indice';
 import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtener-usuario-servidor';
 import {
@@ -9,7 +10,6 @@ import {
 } from '@/modulos/comentarios/servicios/indice';
 import { esquemaMarcarNotificacionLeida } from '@/modulos/comentarios/validaciones/indice';
 import { registrarLog, nuevoCorrelationId } from '@/nucleo/auditoria/registrar-log';
-import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 
 /** Marca una notificación propia; el usuario nunca se recibe desde el cliente. */
 export async function marcarNotificacionesLeidasAccion(
@@ -22,7 +22,7 @@ export async function marcarNotificacionesLeidasAccion(
   if (!usuario) return { exito: false, error: 'No autorizado' };
   try {
     await marcarNotificacionComoLeida(
-      crearClienteSupabaseAdmin(),
+      await crearClienteSupabaseServidor(),
       analisis.data.notificacionId,
       usuario.id,
     );
@@ -39,14 +39,15 @@ export async function marcarNotificacionesLeidasAccion(
  * del usuario autenticado. Devuelve cuántas se actualizaron para que la UI
  * confirme el efecto sin inventar un contador optimista.
  */
-export async function marcarTodasNotificacionesLeidasAccion(): Promise<RespuestaAccion<number>> {
+export async function marcarTodasNotificacionesLeidasAccion(hasta: string): Promise<RespuestaAccion<number>> {
   const correlationId = nuevoCorrelationId();
   const usuario = await obtenerUsuarioServidor();
   if (!usuario) return { exito: false, error: 'No autorizado' };
   try {
+    if (!hasta || !Number.isFinite(Date.parse(hasta))) return { exito: false, error: 'Actualiza la bandeja y vuelve a intentarlo.' };
     const actualizadas = await marcarNotificacionesComoLeidas(
-      crearClienteSupabaseAdmin(),
-      usuario.id,
+      await crearClienteSupabaseServidor(),
+      usuario.id, hasta,
     );
     await registrarLog(
       usuario,
