@@ -504,7 +504,7 @@ export default async function PaginaPlaneacion({
         compatibilidad={compatibilidad}
         usuarioActualId={usuario.id}
         esAdmin={usuario.rol === 'admin'}
-        ordenSugeridaId={typeof parametros.orden === 'string' ? parametros.orden : undefined}
+        ordenSugeridaId={gestionar && typeof parametros.orden === 'string' ? parametros.orden : undefined}
         mostrarPlan={gestionar && preferencias?.plan === true}
         sugerirResponsable={preferencias?.responsable === true}
         operadores={operadores.map(o => ({ ...o, areas: (areas.data ?? [])

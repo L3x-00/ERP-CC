@@ -33,7 +33,10 @@ export function BandejaPiso({ procesos, lotes, operadorId, avisos, abrir }: Prop
       router.refresh();
     }
     if (tarea) { cambiar(null); abrir(tarea); }
-    else informar('Esta tarea ya no está activa en tu panel. Revisa los trabajos actuales.');
+    else {
+      cambiar('Trabajo');
+      informar('El trabajo cambió o ya terminó. Aquí están tus tareas actuales.');
+    }
   }
   return <section className="rounded-xl border border-borde bg-superficie p-2" aria-label="Bandeja de piso">
     <button className={botones} aria-expanded={panel !== null} onClick={() => { informar(''); cambiar(panel ? null : nuevos ? 'Avisos' : 'Trabajo'); }}>
@@ -51,7 +54,7 @@ export function BandejaPiso({ procesos, lotes, operadorId, avisos, abrir }: Prop
           <span className="block text-sm">{t.motivo}</span><b className="text-acento">{t.accion}</b>
         </button>) : <p>No tienes trabajos asignados.</p>
           : (avisos ?? []).filter(a => a.leida === (panel === 'Historial')).map(a => <button key={a.id} className="rounded-lg border border-borde p-3 text-left" onClick={() => void ver(a)}>
-            <strong>{a.titulo}</strong><span className="block text-sm">{a.mensaje}</span><b className="text-acento">Revisar trabajo</b>
+            <strong>{a.titulo}</strong><span className="block text-sm">{a.mensaje}</span><b className="text-acento">Ver mis tareas</b>
           </button>)}
         {panel !== 'Trabajo' && !avisos?.some(a => a.leida === (panel === 'Historial')) && <p>{panel === 'Avisos' ? 'Estás al día.' : 'No hay avisos leídos recientes.'}</p>}
       </div>

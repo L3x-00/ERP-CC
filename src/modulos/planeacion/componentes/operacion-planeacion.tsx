@@ -763,7 +763,10 @@ export function OperacionPlaneacion({
         cargando={consulta.isFetching}
       />
       <PanelCapacidadInstalada />
-      {mostrarPlan && bolsa && <PlanOrden sugerirResponsable={sugerirResponsable} filas={bolsa.sugerencias} operadores={operadores}
+      {(mostrarPlan || ordenSugeridaId) && bolsa && <PlanOrden
+        manuales={partidasProgramables}
+        programar={partidaId => programarBloqueada({partidaId, horas:0})}
+        sugerirResponsable={sugerirResponsable} filas={mostrarPlan ? bolsa.sugerencias : []} operadores={operadores}
         actuales={desglosePartidas} orden={ordenSugeridaId} ocupado={bolsaProcesando}
         bloquear={setBolsaProcesando} guardar={fila => asignarSugerencia(fila, true)}
         ajustar={fila => programarBloqueada({...fila, fechaCompromiso:fila.fecha})}

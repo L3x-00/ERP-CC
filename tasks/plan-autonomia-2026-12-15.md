@@ -36,3 +36,20 @@ Verificación por fase con pruebas focales, tipos, lint y diff. Regresión compl
 ## Fase 6 · configurar las sugerencias y los recordatorios del taller
 
 22 pruebas focales, tipos, lint y diff sin errores. Configuración solo para administradores activos con permiso. Las cuatro preferencias se inicializan activas, se comparan versiones al guardar y, si no se pueden leer, queda disponible la operación manual. Los controles de jornada y las decisiones de negocio no se desactivan.
+
+## Entrega local y orden de revisión
+
+Ramas encadenadas. La diferencia de cada PR se revisa contra la rama anterior. Para publicar más adelante, conservar los commits compartidos o actualizar las bases si se integra por squash. La última rama contiene el conjunto completo.
+
+| Fase | Rama | Base | Revisión funcional |
+| --- | --- | --- | --- |
+| 1 | local/f1-avisos | main en 7af83591 | Abrir una mención y marcar la bandeja sin perder avisos posteriores. |
+| 2 | local/f2-bandeja | local/f1-avisos | Cambiar de operador. Confirmar que el historial del anterior desaparece. |
+| 3 | local/f3-circuito | local/f2-bandeja | Pausar por jornada, aprobar una pausa administrativa y comprobar el relevo sin modificar tiempos. |
+| 4 | local/f4-guia | local/f3-circuito | Aceptar la revisión, abrir el plan, ocupar una máquina en paralelo. Completar corte y comprobar doblado por pieza y por lote. |
+| 5 | local/f5-finanzas | local/f4-guia | Probar entrega parcial, entrega total, saldo y cierre. Ejecutar el cron dos veces y revisar que cada promesa produzca un único aviso por etapa. |
+| 6 | local/f6-preferencias | local/f5-finanzas | Cambiar opciones desde dos ventanas. Revisar los accesos manuales y los avisos de tareas que ya se atendieron. |
+
+La suite local aprobó 3.499 pruebas en 416 archivos. Después se comprobaron las cuatro pruebas nuevas de interfaz y se repitieron los grupos afectados. Tipos y lint aprobados. Se revisaron las 43 referencias a campos de los siete disparadores contra los tipos del esquema.
+
+Pendiente antes de integrar: aplicar en una base desechable las seis migraciones de 20261215200000 a 20261215205900 en orden y ejecutar los archivos avisos_autonomia.test.sql y preferencias_autonomia.test.sql de supabase/tests. Validar los recorridos anteriores con dos sesiones independientes en móvil y escritorio, con atención a los permisos y la actualización de avisos sin recargar. No hay evidencia de ejecución de PostgreSQL ni de pruebas de extremo a extremo con la base local.

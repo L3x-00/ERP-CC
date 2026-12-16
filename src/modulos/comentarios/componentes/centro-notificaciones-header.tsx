@@ -228,7 +228,9 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
                 {tareas.map(t => <button key={t.id} onClick={() => void manejarNotificacion(t)}
                   className="block w-full rounded-lg border border-borde p-3 text-left text-sm">
                   <strong>{t.titulo}</strong><span className="block">{t.mensaje}</span>
-                  <span className="text-acento">Revisar solicitud</span>
+                  <span className="text-acento">{t.enlace?.includes('&entrega=') ? 'Revisar entrega'
+                    : t.enlace?.includes('&cuentaId=') ? 'Ver cuenta'
+                    : t.enlace?.includes('&cierre=') ? 'Revisar cierre' : 'Revisar solicitud'}</span>
                 </button>)}
               </section>}
               {consulta.isLoading ? (
