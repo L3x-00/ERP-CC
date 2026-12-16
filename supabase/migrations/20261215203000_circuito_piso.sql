@@ -7,7 +7,7 @@ begin
   if not vigente then
     update public.notificaciones_usuario set leida = true, enlace = destino,
       titulo = 'Atendido · ' || asunto, mensaje = 'La solicitud ya fue atendida. Consulta la orden para ver su estado.'
-    where tipo = 'estado_orden' and enlace = destino || '&resolver=1';
+    where tipo = 'estado_orden' and enlace like '%&resolver=1' and enlace = destino || '&resolver=1';
     return;
   end if;
   insert into public.notificaciones_usuario(usuario_id,tipo,titulo,mensaje,enlace)
@@ -15,8 +15,7 @@ begin
          destino || '&resolver=1'
   from public.usuarios u cross join public.ordenes_produccion o
   where o.id = orden and u.activo and u.rol = 'admin'
-    and not exists (select 1 from public.notificaciones_usuario n
-      where n.usuario_id=u.id and n.enlace = destino || '&resolver=1');
+  on conflict do nothing;
 end;
 $$;
 revoke all on function privado.tarea_supervision(uuid,text,text,text,boolean) from public, anon, authenticated;
@@ -91,7 +90,9 @@ begin
     where r.estado='activo' and r.partida_id=new.partida_id and r.meta_proceso_id is not distinct from new.meta_proceso_id
   loop
     update public.notificaciones_usuario set leida=true, titulo='Programación atendida'
-    where enlace='/planeacion?reclamoId=' || reserva.id and tipo='alerta_sistema';
+    where enlace='/planeacion?reclamoId=' || reserva.id and tipo='alerta_sistema' and not leida;
+    -- La misma transacción va a enlazar el reclamo. Ese cambio envía la confirmación.
+    if new.estado_planeacion='en_preparacion' and reserva.programacion_id is distinct from new.id then continue; end if;
     if tg_op='UPDATE' and old.estado_planeacion='programada' and new.estado_planeacion='en_preparacion' then continue; end if;
     perform privado.avisar_piso(reserva.operador_id,new.orden_id,new.partida_id,new.meta_proceso_id,
       'Horario confirmado',to_char(new.fecha_programada,'DD/MM/YYYY') || ' · ' || new.turno);

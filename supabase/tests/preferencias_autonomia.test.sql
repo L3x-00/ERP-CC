@@ -1,4 +1,6 @@
 begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
 select plan(10);
 select ok(not has_table_privilege('authenticated','public.preferencias_taller','UPDATE'),
   'Los cambios requieren la acción de administración');

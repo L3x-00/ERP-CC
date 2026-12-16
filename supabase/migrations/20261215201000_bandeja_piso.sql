@@ -4,7 +4,8 @@ create or replace function privado.avisar_piso(
 ) returns void language sql security definer set search_path = '' as $$
   insert into public.notificaciones_usuario (usuario_id, tipo, titulo, mensaje, enlace)
   select u.id, 'estado_orden', asunto,
-         coalesce(nullif(o.folio_sii, ''), o.folio) || ' · ' || coalesce(p.codigo_pieza, 'Pieza') || ' · ' || detalle,
+         left(left(coalesce(nullif(o.folio_sii, ''), o.folio,'Orden'),100) || ' · ' ||
+           left(coalesce(p.codigo_pieza, 'Pieza'),100) || ' · ' || coalesce(detalle,'Revisa tu trabajo.'),500),
          '/ordenes?ordenId=' || o.id || '&piso=' || p.id || coalesce('&meta=' || meta, '')
   from public.usuarios u cross join public.ordenes_produccion o
   join public.partidas_orden_produccion p on p.orden_id = o.id
@@ -15,6 +16,12 @@ revoke all on function privado.avisar_piso(uuid,uuid,uuid,uuid,text,text) from p
 create or replace function privado.avisar_reserva_piso() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if new.estado <> 'activo' or new.programacion_id is not null then
+    update public.notificaciones_usuario set leida=true,
+      titulo=case when new.estado='liberado' then 'Reserva liberada' else 'Programación atendida' end,
+      mensaje='La solicitud ya no está pendiente. Consulta el calendario para ver los cambios.'
+    where tipo='alerta_sistema' and not leida and enlace='/planeacion?reclamoId=' || new.id;
+  end if;
   if new.estado <> 'activo' then return new; end if;
   if tg_op = 'UPDATE' and old.estado = new.estado and
     (old.operador_id, old.fecha, old.turno, old.programacion_id, old.reasignacion_correlation_id)

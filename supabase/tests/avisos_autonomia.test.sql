@@ -1,4 +1,6 @@
 begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
 select plan(6);
 select ok(not has_function_privilege('authenticated', 'privado.avisar_piso(uuid,uuid,uuid,uuid,text,text)', 'execute'), 'No se pueden inventar avisos PIN');
 select ok(not has_function_privilege('anon', 'privado.tarea_supervision(uuid,text,text,text,boolean)', 'execute'), 'No se pueden generar solicitudes anónimas');

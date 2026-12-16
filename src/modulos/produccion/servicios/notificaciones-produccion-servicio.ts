@@ -66,7 +66,7 @@ async function insertarNotificacion(
       emisor_id: entrada.operadorId,
       tipo: 'alerta_sistema',
       titulo,
-      mensaje,
+      mensaje: Array.from(mensaje).slice(0, 500).join(''),
       enlace: `/planeacion?reclamoId=${encodeURIComponent(entrada.reclamoId)}${inicio ? '&inicio=' + entrada.ordenId : ''}`,
     })),
   );

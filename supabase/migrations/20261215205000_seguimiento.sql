@@ -76,11 +76,11 @@ BEGIN
   )
   INSERT INTO public.notificaciones_usuario (usuario_id, tipo, titulo, mensaje, enlace)
   SELECT destino.usuario_id, 'alerta_sistema', 'Promesa de pago por vencer',
-    'La promesa de $' || round(destino.monto, 2)::text
+    left('La promesa de $' || round(destino.monto, 2)::text
       || ' vence el ' || to_char(destino.fecha_prometida, 'DD/MM/YYYY')
       || ' (cuenta ' || destino.referencia_interna
-      || ' · ' || destino.cliente_nombre || ').',
-    '/ordenes?ordenId=' || destino.orden_id::text || '&cuentaId=' || destino.cuenta_id::text
+      || ' · ' || destino.cliente_nombre || ').',500),
+    '/ordenes?ordenId=' || destino.orden_id::text || '&cuentaId=' || destino.cuenta_id::text || '&promesa=' || destino.id::text
   FROM destinos AS destino;
   GET DIAGNOSTICS v_previos = ROW_COUNT;
 
@@ -119,11 +119,11 @@ BEGIN
   )
   INSERT INTO public.notificaciones_usuario (usuario_id, tipo, titulo, mensaje, enlace)
   SELECT destino.usuario_id, 'alerta_sistema', 'Promesa de pago vencida',
-    'La promesa de $' || round(destino.monto, 2)::text
+    left('La promesa de $' || round(destino.monto, 2)::text
       || ' venció el ' || to_char(destino.fecha_prometida, 'DD/MM/YYYY')
       || '. La cuenta ' || destino.referencia_interna
-      || ' de ' || destino.cliente_nombre || ' sigue con saldo.',
-    '/ordenes?ordenId=' || destino.orden_id::text || '&cuentaId=' || destino.cuenta_id::text
+      || ' de ' || destino.cliente_nombre || ' sigue con saldo.',500),
+    '/ordenes?ordenId=' || destino.orden_id::text || '&cuentaId=' || destino.cuenta_id::text || '&promesa=' || destino.id::text
   FROM destinos AS destino;
   GET DIAGNOSTICS v_vencidas_notificadas = ROW_COUNT;
 
