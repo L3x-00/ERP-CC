@@ -473,6 +473,9 @@ export default async function PaginaPlaneacion({
           Elige la partida, la máquina, la fecha y el turno. Antes de guardar verás cuántas horas quedan disponibles.
         </p>
       </header>
+      {reclamoId && !solicitudProgramacion && <p role="status" className="rounded-lg border border-borde p-3">
+        La reserva ya no está disponible. Revisa el calendario antes de programar de nuevo.
+      </p>}
       <OperacionPlaneacion
         datosIniciales={{
           ...datosIniciales,

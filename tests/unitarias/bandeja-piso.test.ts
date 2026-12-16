@@ -3,6 +3,12 @@ import { tareasPiso } from '@/modulos/produccion/utilidades/tareas-piso';
 import type { ProcesoEspacioOperador as Proceso } from '@/modulos/produccion/tipos/espacio-operador';
 import type { LoteTablero } from '@/modulos/produccion/tipos/corridas';
 const pieza = { id:'a', reclamo:{ operadorId:'uno', estado:'activo' }, pendientePiezas:10, sesiones:[] } as unknown as Proceso;
+it('explica la aprobación sin mostrar códigos de pausa', () => {
+  const pausa = {operadorId:'uno',estadoSesion:'pausada',motivoPausa:'PAUSA_ADMIN'};
+  const [t] = tareasPiso([{...pieza,ultimaSesion:pausa} as Proceso], [], 'uno');
+  expect(t.motivo).toMatch(/autorización/);
+  expect(t.motivo).not.toContain('PAUSA_ADMIN');
+});
 it('una reserva solo aparece a su titular', () => {
   expect(tareasPiso([pieza], [], 'dos')).toHaveLength(0);
   expect(tareasPiso([pieza], [], 'uno')).toHaveLength(1);

@@ -200,6 +200,7 @@ export async function obtenerNotificacionesUsuario(
   cliente: ClienteComentarios,
   usuarioId: string,
   filtro: ConsultaNotificacionesInput = { soloNoLeidas: false, limite: 30 },
+  soloTareas = false,
 ): Promise<NotificacionUsuario[]> {
   let consulta = cliente
     .from('notificaciones_usuario')
@@ -208,6 +209,7 @@ export async function obtenerNotificacionesUsuario(
     .order('creado_en', { ascending: false })
     .order('id', { ascending: false })
     .range((filtro.pagina ?? 0) * filtro.limite, ((filtro.pagina ?? 0) + 1) * filtro.limite - 1);
+  if (soloTareas) consulta = consulta.like('enlace', '%&resolver=1');
   if (filtro.soloNoLeidas) consulta = consulta.eq('leida', false);
 
   const { data, error } = await consulta;

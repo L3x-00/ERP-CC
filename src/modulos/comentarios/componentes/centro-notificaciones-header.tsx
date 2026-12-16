@@ -115,7 +115,9 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
     return () => document.removeEventListener('keydown', manejarTecla);
   }, [abierto]);
 
-  const notificaciones = consulta.data?.avisos ?? [];
+  const tareas = consulta.data?.tareas ?? [];
+  const avisos = consulta.data?.avisos ?? [];
+  const notificaciones = avisos.filter(a => !tareas.some(t => t.id === a.id));
   const noLeidas = consulta.data?.total ?? 0;
 
   async function manejarNotificacion(notificacion: NotificacionUsuario): Promise<void> {
@@ -161,7 +163,7 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
       <SincronizadorNotificaciones usuarioId={usuarioId} />
       <button
         type="button"
-        aria-label={noLeidas > 0 ? `Notificaciones (${noLeidas} sin leer)` : 'Notificaciones'}
+        aria-label={tareas.length ? `Notificaciones (${tareas.length} pendientes, ${noLeidas} sin leer)` : noLeidas > 0 ? `Notificaciones (${noLeidas} sin leer)` : 'Notificaciones'}
         aria-expanded={abierto}
         aria-controls="centro-notificaciones-panel"
         onClick={() => setAbierto((actual) => !actual)}
@@ -170,7 +172,7 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8">
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 17H9m9-2V10a6 6 0 0 0-12 0v5l-2 2h16l-2-2Zm-5 5h-2" />
         </svg>
-        {noLeidas > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-peligro px-1 text-center text-[10px] font-bold leading-5 text-white">{noLeidas > 99 ? '99+' : noLeidas}</span>}
+        {(noLeidas > 0 || tareas.length > 0) && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-peligro px-1 text-center text-[10px] font-bold leading-5 text-white">{tareas.length || (noLeidas > 99 ? '99+' : noLeidas)}</span>}
       </button>
       {abierto && createPortal(
         <>
@@ -221,6 +223,14 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
               <button type="button" className="underline" onClick={() => { setErrorLimpieza(null); void consulta.refetch(); }}>Actualizar</button>
             </div>}
             <div className="scroll-sutil flex-1 overflow-y-auto p-2">
+              {tareas.length > 0 && <section aria-label="Decisiones pendientes" className="space-y-2 p-2">
+                <h3 className="font-semibold">Necesitan tu decisión ({tareas.length})</h3>
+                {tareas.map(t => <button key={t.id} onClick={() => void manejarNotificacion(t)}
+                  className="block w-full rounded-lg border border-borde p-3 text-left text-sm">
+                  <strong>{t.titulo}</strong><span className="block">{t.mensaje}</span>
+                  <span className="text-acento">Revisar solicitud</span>
+                </button>)}
+              </section>}
               {consulta.isLoading ? (
                 <div className="flex flex-col gap-2" role="status" aria-label="Cargando notificaciones">
                   {Array.from({ length: 4 }).map((_, indice) => (
@@ -228,7 +238,7 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
                   ))}
                 </div>
               ) : null}
-              {!consulta.isLoading && !consulta.isError && notificaciones.length === 0 && <p className="py-4 text-center text-sm text-texto-secundario">No tienes notificaciones nuevas.</p>}
+              {!consulta.isLoading && !consulta.isError && notificaciones.length === 0 && tareas.length === 0 && <p className="py-4 text-center text-sm text-texto-secundario">No tienes notificaciones nuevas.</p>}
               <ul className="flex flex-col gap-1" aria-live="polite">
                 {notificaciones.map((notificacion) => (
                   <li key={notificacion.id}>
@@ -248,10 +258,10 @@ export function CentroNotificacionesHeader({ usuarioId }: { usuarioId: string })
                 ))}
               </ul>
             </div>
-            {(pagina > 0 || notificaciones.length === 30) && <div className="flex justify-between p-3 text-sm">
+            {(pagina > 0 || avisos.length === 30) && <div className="flex justify-between p-3 text-sm">
               <button disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Más recientes</button>
               <span>Página {pagina + 1}</span>
-              <button disabled={notificaciones.length < 30} onClick={() => setPagina(pagina + 1)}>Anteriores</button>
+              <button disabled={avisos.length < 30} onClick={() => setPagina(pagina + 1)}>Anteriores</button>
             </div>}
           </aside>
         </>,

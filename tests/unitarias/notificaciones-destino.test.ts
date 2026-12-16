@@ -13,6 +13,10 @@ describe('destinos de la campana', () => {
     expect(destinoAviso(orden, 'Mención')).toBe(orden);
     expect(destinoAviso('/planeacion?reclamoId=' + id + '&inicio=' + id, '')).toBe('/produccion?ordenId=' + id);
   });
+  it('abre la solicitud de tiempo sin autorizar desde la URL', () => {
+    expect(destinoAviso('/ordenes?ordenId=' + id + '&horas=' + id + '&resolver=1', ''))
+      .toBe('/produccion?ordenId=' + id + '&horas=' + id);
+  });
   it('rechaza destinos y parámetros ajenos', () => {
     for (const ruta of ['//otro.com', '/clientes?clienteId=etc', '/ordenes?destino=/admin', null]) {
       expect(destinoAviso(ruta, '')).toBeNull();

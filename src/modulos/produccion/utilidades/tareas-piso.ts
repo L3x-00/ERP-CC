@@ -33,7 +33,9 @@ export function tareasPiso(procesos: Proceso[], lotes: LoteTablero[], titular: s
     const accion = avance ? 'Actualizar avance' : pausa ? 'Revisar pausa' : marcha ? 'Ver avance'
       : reserva?.reasignacionCorrelationId ? 'Revisar relevo' : 'Ver trabajo';
     const motivo = avance ? 'Terminó tu jornada. Confirma las piezas y el tiempo.'
-      : pausa ? lote?.sesion?.motivoPausa ?? propia?.motivoPausaNota ?? 'Trabajo en pausa'
+      : pausa && (propia?.motivoPausa === 'PAUSA_ADMIN' || lote?.sesion?.motivoPausa === 'PAUSA_ADMIN')
+        ? 'Espera la autorización de Planeación para reanudar.'
+      : pausa ? propia?.motivoPausaNota || 'Trabajo en pausa'
       : marcha ? 'En curso' : proceso.equipoOcupadoPor ? 'Máquina ocupada'
       : proceso.piezasDisponibles === 0 ? 'En espera del proceso anterior'
       : proceso.programacion ? 'Programado para ' + proceso.programacion.fecha : 'Trabajo reservado';

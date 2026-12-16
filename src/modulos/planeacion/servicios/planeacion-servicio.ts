@@ -186,6 +186,7 @@ export async function obtenerSolicitudProgramacionServicio(
     .from('reclamos_proceso_operador')
     .select('id, partida_id, meta_proceso_id, operador_id, fecha, turno, horas_estimadas')
     .eq('id', reclamoId)
+    .eq('estado', 'activo')
     .maybeSingle();
   if (error || !reclamo) {
     if (error) console.error('[PLANEACION] No se pudo cargar la solicitud:', error.message);

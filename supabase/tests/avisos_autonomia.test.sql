@@ -1,0 +1,10 @@
+begin;
+select plan(6);
+select ok(not has_function_privilege('authenticated', 'privado.avisar_piso(uuid,uuid,uuid,uuid,text,text)', 'execute'), 'No se pueden inventar avisos PIN');
+select ok(not has_function_privilege('anon', 'privado.tarea_supervision(uuid,text,text,text,boolean)', 'execute'), 'No se pueden generar solicitudes anónimas');
+select ok(not has_column_privilege('authenticated','public.notificaciones_usuario','mensaje','UPDATE'), 'Sin edición del mensaje');
+select ok(has_column_privilege('authenticated','public.notificaciones_usuario','leida','UPDATE'), 'Lectura con política');
+select ok(exists(select from pg_policies where schemaname='public' and tablename='notificaciones_usuario' and policyname='avisos_acceso_vigente' and permissive='RESTRICTIVE'), 'Los permisos limitan el historial');
+select ok((select count(*)=5 from pg_trigger where tgname in ('aviso_relevo_saliente','avisar_reserva_piso','circuito_plan_piso','circuito_tiempo_piso','circuito_pausa_piso') and tgenabled='O'), 'Circuito instalado');
+select * from finish();
+rollback;

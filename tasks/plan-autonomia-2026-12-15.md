@@ -20,3 +20,7 @@ Verificación por fase con pruebas focales, tipos, lint y diff. Regresión compl
 ## Fase 2 · bandeja personal de piso para órdenes y lotes
 
 20 pruebas locales, tipos y lint aprobados. Las tareas se derivan del tablero vigente, los avisos recientes del PIN se leen con el servidor y nunca se ofrecen a una vista delegada. El historial muestra hasta 50 filas priorizando las nuevas. Falta ejecutar la migración local.
+
+## Fase 3 · conectar pausas, relevo, programación y decisiones de tiempo
+
+31 pruebas focales, tipos y lint aprobados. Las nuevas decisiones de administración se mantienen aparte de las lecturas. Se abre la orden para las pausas y se destaca la solicitud de tiempo. Pruebas pgTAP preparadas, no ejecutadas. El historial cubre eventos nuevos y no reconstruye decisiones pasadas.

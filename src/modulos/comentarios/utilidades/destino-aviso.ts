@@ -14,6 +14,8 @@ export function destinoAviso(enlace: string | null, titulo: string): string | nu
   if (ruta === '/planeacion' && id('inicio')) return '/produccion?ordenId=' + id('inicio');
   if (ruta === '/planeacion' && id('reclamoId')) return '/planeacion?reclamoId=' + id('reclamoId');
   if (ruta === '/ordenes' && id('ordenId')) {
+    if (id('horas')) return '/produccion?ordenId=' + id('ordenId') + '&horas=' + id('horas');
+    if (id('pausa')) return '/produccion?ordenId=' + id('ordenId') + '&pausa=' + id('pausa');
     if (id('cuentaId')) return '/cobros?cuenta=' + id('cuentaId');
     return (/^Promesa de pago/i.test(titulo) ? '/cobros?orden=' : '/ordenes?ordenId=') + id('ordenId');
   }
