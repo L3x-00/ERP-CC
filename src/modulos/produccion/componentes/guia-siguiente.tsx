@@ -1,5 +1,6 @@
 'use client';
 
+import { nombreVisibleProceso } from '../utilidades/procesos';
 import { useState } from 'react';
 import { continuaciones } from '../utilidades/continuaciones';
 import type { ProcesoEspacioOperador as Proceso } from '../tipos/espacio-operador';
@@ -29,7 +30,7 @@ export function GuiaSiguiente({procesos,lotes,operadorId,recientes,iniciar,abrir
       const lote = lotes.find(l => l.id === p.loteId);
       return <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
         <div><b>{p.folioSii || p.folioOrden} · {lote?.codigo || p.codigoPieza}</b>
-          <p className="text-sm">{p.procesoPrevioNombre ? p.procesoPrevioNombre + ' → ' : ''}{p.procesoNombre}
+          <p className="text-sm">{p.procesoPrevioNombre ? nombreVisibleProceso(p.procesoPrevioNombre) + ' → ' : ''}{nombreVisibleProceso(p.procesoNombre)}
             {' · '}{lote ? lote.items.length + ' partidas' : Math.min(p.pendientePiezas,p.piezasDisponibles ?? p.pendientePiezas) + ' piezas disponibles'}</p></div>
         <button disabled={ocupado} className="min-h-11 rounded-lg bg-acento px-4 text-sm font-semibold text-white"
           onClick={() => lote ? abrirLote(lote) : iniciar(p)}>{lote ? 'Revisar lote' : 'Revisar e iniciar'}</button>

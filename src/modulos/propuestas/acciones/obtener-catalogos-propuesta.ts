@@ -82,6 +82,7 @@ export type CatalogosPropuesta = {
   espesores: { id: string; materialId: string; etiqueta: string; espesorMm: number }[];
   /** Error acotado al alta de ítems; no inutiliza ruteo/seguimiento existentes. */
   errorItems: string | null;
+  errorRuteo?: string | null;
 };
 
 /**
@@ -285,6 +286,9 @@ export async function obtenerCatalogosPropuestaAccion(): Promise<
         etiqueta: fila.etiqueta,
         espesorMm: Number(fila.espesor_mm),
       })),
+      errorRuteo: procesos.error || gruposEquipo.error || recursos.error || areasTrabajo.error || gruposPlaneados.error
+        ? 'Faltan datos de los procesos o equipos. Vuelve a cargarlos antes de revisar las tarifas.'
+        : null,
       errorItems:
         materiales.error || espesores.error
           ? 'No se pudieron cargar los materiales y espesores para agregar el ítem.'

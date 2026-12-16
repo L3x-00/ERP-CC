@@ -1,5 +1,6 @@
 'use client';
 
+import { nombreVisibleProceso } from '@/modulos/produccion/utilidades/procesos';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
@@ -614,7 +615,7 @@ function DetalleCierreDialog({
                 <ul className="mt-2 flex flex-col gap-1 text-sm">
                   {detalle.procesos.map((proceso) => (
                     <li key={proceso.nombre} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-superficie-2 px-3 py-1.5">
-                      <span className="text-texto-primario">{proceso.nombre}</span>
+                      <span className="text-texto-primario">{nombreVisibleProceso(proceso.nombre)}</span>
                       <AyudaTooltip texto={`${AYUDA.horasPlaneadas} ${AYUDA.horasReales}. El cambio compara ambas cifras.`}>
                         <span className="tabular-nums text-texto-secundario">
                           {horas(proceso.horasEstimadas)} planeadas y {horas(proceso.horasReales)} trabajadas

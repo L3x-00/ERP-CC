@@ -524,6 +524,7 @@ export function agruparProcesosPorOrdenYColumna(
  */
 export function etiquetaMotivoPausa(codigo: string | null): string | null {
   if (!codigo) return null;
+  if (codigo.toUpperCase() === 'PAUSA_ADMIN') return 'Pausa administrativa';
   if (codigo.toUpperCase() === 'FIN_JORNADA') return 'Fin de jornada';
   return codigo;
 }

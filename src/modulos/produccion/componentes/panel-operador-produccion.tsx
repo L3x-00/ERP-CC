@@ -1,5 +1,6 @@
 'use client';
 
+import { etiquetaMotivoPausa } from '@/modulos/produccion/tipos/espacio-operador';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -47,7 +48,7 @@ import { obtenerItemsCorridaAccion } from '../acciones/corrida-integrada';
 import { registrarConsumoPiezasAccion } from '../acciones/registrar-consumo-piezas';
 
 type ResultadoOperacion = { exito: true; datos?: CierreSesionRegistrado } | { exito: false; error: string; codigo?: string };
-type MensajePanelOperador = { texto: string; tipo: 'error' | 'estado'; codigo?: string };
+type MensajePanelOperador = { pausaId?: string; texto: string; tipo: 'error' | 'estado'; codigo?: string };
 type SesionOrden = OrdenTableroProduccion['sesiones'][number];
 export type CierreSupervisor = {
   sesionId: string;
@@ -379,9 +380,13 @@ export function PanelOperadorProduccion({
     item.partidaId === partidaAsignada?.id && item.estadoSesion === 'activa'
   )) ?? null;
 
+  // Una autorización pertenece solo a la pausa que el administrador revisó.
+  const mensajeVigente = !mensaje?.pausaId || sesionesEnPiso.some((sesion) =>
+    sesion.id === mensaje.pausaId && sesion.estadoSesion === 'pausada'
+    && sesion.motivoPausaCodigo !== 'PAUSA_ADMIN');
   const [aprobando, setAprobando] = useState(false);
   const bloqueoRelevo = sesionesEnPiso.find((sesion) => sesion.partidaId === partidaReasignar);
-  async function aprobarReanudacion(programacionId: string): Promise<void> {
+  async function aprobarReanudacion(programacionId: string, pausaId: string): Promise<void> {
     if (aprobando) return;
     setAprobando(true);
     setMensaje(null);
@@ -389,7 +394,7 @@ export function PanelOperadorProduccion({
       const { aprobarPausaAdministrativaAccion } = await import('@/modulos/planeacion/acciones/pausa-administrativa');
       const resultado = await aprobarPausaAdministrativaAccion({ programacionId });
       setMensaje(resultado.exito
-        ? { tipo: 'estado', texto: 'Reanudación aprobada. El operador ya puede continuar en su panel.' }
+        ? { tipo: 'estado', pausaId, texto: 'Reanudación aprobada.' }
         : { tipo: 'error', texto: resultado.error });
       await clienteConsultas.invalidateQueries({ queryKey: ['produccion'] });
     } catch {
@@ -925,11 +930,11 @@ export function PanelOperadorProduccion({
                 data-testid="abrir-terminal-operador"
                 onClick={() => enrutador.push('/operador')}
               >
-                Abrir terminal de operador (/operador)
+                Abrir panel del operador
               </Button>
             )
           ) : null}
-          {mensaje ? (
+          {mensaje && mensajeVigente ? (
             <p
               className={mensaje.tipo === 'error' ? 'mt-3 text-sm text-peligro-texto' : 'mt-3 text-sm text-exito-texto'}
               role={mensaje.tipo === 'error' ? 'alert' : 'status'}
@@ -983,7 +988,7 @@ export function PanelOperadorProduccion({
                 <>
                   <span>Pausa administrativa. Autoriza la continuación cuando se resuelva el motivo.</span>
                   <Button type="button" tamano="sm" disabled={aprobando || procesando}
-                    onClick={() => void aprobarReanudacion(sesion.programacionId)}>
+                    onClick={() => void aprobarReanudacion(sesion.programacionId, sesion.id)}>
                     {aprobando ? 'Aprobando…' : 'Aprobar reanudación'}
                   </Button>
                 </>
@@ -1615,7 +1620,7 @@ export function PanelOperadorProduccion({
             <p>Partida: {ultimaPausa.partida.codigoPieza} · {formatearNumero(ultimaPausa.sesion.piezasProducidas, 0)} piezas · {formatearNumero(ultimaPausa.sesion.horasNetas)} h netas</p>
             {ultimaPausa.sesion.motivoPausaCodigo
               ? <p>Motivo: {motivosPausa.find((motivo) => motivo.codigo === ultimaPausa.sesion.motivoPausaCodigo)?.nombre
-                ?? ultimaPausa.sesion.motivoPausaCodigo}</p>
+                ?? etiquetaMotivoPausa(ultimaPausa.sesion.motivoPausaCodigo)}</p>
               : ultimaPausa.sesion.motivoPausa
                 ? <p>Motivo: {ETIQUETAS_MOTIVO_LEGACY[ultimaPausa.sesion.motivoPausa]}</p>
                         : null}

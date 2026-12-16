@@ -28,6 +28,8 @@ import type { OrdenTableroProduccion } from '@/modulos/produccion/servicios/indi
 import type { TiempoItemIntegrado } from '@/modulos/produccion/tipos/indice';
 
 const MOTIVOS: Record<string, string> = {
+  PAUSA_ADMIN: 'Pausa administrativa',
+  FIN_JORNADA: 'Fin de jornada',
   falta_informacion: 'Falta de información',
   material_pendiente: 'Material pendiente',
   aprobacion_cliente: 'Aprobación de cliente',

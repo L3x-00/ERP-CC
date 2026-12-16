@@ -43,7 +43,7 @@ it('un relevo simultáneo conserva el horario y no vuelve a enviarlo',async () =
 it('después del corte muestra doblado y espera la confirmación del operador', () => {
   const iniciar = vi.fn();
   const componentes: Partial<Proceso>[] = [{id:'1',partidaId:'p',secuencia:1,procesoCompleto:true,sesiones:[{operadorId:'A'} as Proceso['sesiones'][number]]},
-    {id:'2',partidaId:'p',secuencia:2,procesoNombre:'Doblado',procesoPrevioNombre:'Corte láser',
+    {id:'2',partidaId:'p',secuencia:2,procesoNombre:'DOB',procesoPrevioNombre:'Corte láser',
      pendientePiezas:6,piezasDisponibles:4,puedeIniciar:true}];
   const procesos = componentes as Proceso[];
   render(createElement(GuiaSiguiente,{procesos,operadorId:'A',recientes:[],iniciar,abrirLote:vi.fn(),ocupado:false,lotes:[]}));

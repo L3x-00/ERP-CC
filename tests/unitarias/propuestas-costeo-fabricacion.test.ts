@@ -204,7 +204,9 @@ const PERMISOS = {
 
 function montar(
   parcial: {
-    catalogos?: CatalogosPropuesta;
+    catalogos?: CatalogosPropuesta | null;
+    cargandoCatalogos?: boolean;
+    reintentarCatalogos?: () => void;
     permisos?: PermisosPropuesta;
     ruteo?: RuteoItemPropuesta[];
     items?: PropuestaItem[];
@@ -223,7 +225,9 @@ function montar(
         items: parcial.items ?? [ITEM],
         ruteo: parcial.ruteo ?? RUTEO,
         costos: parcial.costos ?? COSTOS,
-        catalogos: parcial.catalogos ?? CATALOGOS,
+        catalogos: parcial.catalogos === undefined ? CATALOGOS : parcial.catalogos,
+        cargandoCatalogos: parcial.cargandoCatalogos,
+        reintentarCatalogos: parcial.reintentarCatalogos,
         permisos: parcial.permisos ?? PERMISOS,
         faltantes: parcial.faltantes ?? null,
         utilidadObjetivoPorcentaje: parcial.utilidadObjetivoPorcentaje ?? 30,
@@ -231,6 +235,19 @@ function montar(
     ),
   );
 }
+
+it('durante la carga no acusa un error de acceso y ante un fallo permite reintentar', () => {
+  const reintentarCatalogos = vi.fn();
+  const vista = montar({ catalogos: null, cargandoCatalogos: true, reintentarCatalogos });
+  expect(screen.getByText(/Cargando procesos/)).toBeDefined();
+  expect(screen.queryByText(/No se pudieron cargar los procesos/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Volver a cargar' })).toBeNull();
+  vista.unmount();
+  montar({ catalogos: null, cargandoCatalogos: false, reintentarCatalogos });
+  expect(screen.getByText(/No se pudieron cargar los procesos/)).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a cargar' }));
+  expect(reintentarCatalogos).toHaveBeenCalledTimes(1);
+});
 
 /** Valor mostrado debajo de una etiqueta del resumen de importes. */
 function importe(etiqueta: string): string | null | undefined {

@@ -400,6 +400,7 @@ describe('etiquetaMotivoPausa', () => {
   it('traduce el código de sistema de la pausa automática', () => {
     expect(etiquetaMotivoPausa('FIN_JORNADA')).toBe('Fin de jornada');
     expect(etiquetaMotivoPausa('material_pendiente')).toBe('material_pendiente');
+    expect(etiquetaMotivoPausa('PAUSA_ADMIN')).toBe('Pausa administrativa');
     expect(etiquetaMotivoPausa(null)).toBeNull();
   });
 });

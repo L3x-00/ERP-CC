@@ -1,5 +1,6 @@
 'use client';
 
+import { etiquetaMotivoPausa } from '../tipos/espacio-operador';
 import { Badge } from '@/compartido/componentes/ui/badge';
 import { formatearFecha, formatearNumero } from '@/compartido/utilidades/formatear';
 import type { EstadoCorrida, LoteTablero } from '@/modulos/produccion/tipos/indice';
@@ -137,7 +138,7 @@ export function DetalleLoteFicha({
                   <Badge variante="alerta" data-testid={`estado-pausa-lote${sufijoTestId}`}>
                     {pendienteAvance
                       ? `Pausada por jornada${sesion.fechaFin ? ` · corte ${etiquetaFechaHoraNegocio(sesion.fechaFin)}` : ''}`
-                      : `Pausada${sesion.fechaFin ? ` ${etiquetaFechaHoraNegocio(sesion.fechaFin)}` : ''}${sesion.motivoPausa ? ` · ${sesion.motivoPausa}` : ''}`}
+                      : `Pausada${sesion.fechaFin ? ` ${etiquetaFechaHoraNegocio(sesion.fechaFin)}` : ''}${sesion.motivoPausa ? ` · ${etiquetaMotivoPausa(sesion.motivoPausa)}` : ''}`}
                   </Badge>
                 )}
                 <span className="text-xs text-texto-secundario">

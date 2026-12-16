@@ -923,3 +923,7 @@ Verificar tanto la reserva como el responsable de la partida. Planeación no deb
 | Síntoma | Causa real | Regla |
 | --- | --- | --- |
 | `20261213230000_relevo_y_pausas_vigentes.sql` pasó el dry-run contra el remoto y, al aplicarla de verdad, abortó con `Definición inesperada de reasignar_partida_operador` (`P0001`). La misma huella de función existía en remoto | La migración normaliza la definición con `replace(..., E'\r\n', E'\n')`, pero sus literales `$antes$…$antes$` llevan los saltos de línea del archivo. En este equipo `core.autocrlf=true` convierte el checkout a CRLF, así que el literal buscaba `\r\n` y la definición normalizada ya tenía `\n`: cero coincidencias | Aplicar las migraciones de parche de función desde el blob de Git (LF), no desde el archivo de trabajo: `git show HEAD:<ruta>`. Un dry-run dentro de `BEGIN … ROLLBACK` sobre el remoto confirma las nueve sustituciones antes de aplicar; si aborta con `Definición inesperada`, comparar finales de línea del archivo antes de culpar al esquema remoto |
+
+## 16 de diciembre de 2026 · Cierre por proceso y avisos vigentes
+
+Una corrida puede conservar el proceso inicial cuando una pieza ya avanzó al siguiente. En el cierre, verificar la meta de la programación contra la ruta de la partida y la tarifa de ese paso. Conservar el cálculo anterior si no hay evidencia suficiente. No sumar dos veces las horas de un lote.

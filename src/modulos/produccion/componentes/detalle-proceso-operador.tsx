@@ -1,5 +1,6 @@
 'use client';
 
+import { nombreVisibleProceso } from '../utilidades/procesos';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Badge } from '@/compartido/componentes/ui/badge';
@@ -1893,7 +1894,7 @@ export function DetalleProcesoOperador({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-texto-primario">
-              Esta operación: {proceso.secuencia}. {proceso.procesoNombre}
+              Esta operación: {proceso.secuencia}. {nombreVisibleProceso(proceso.procesoNombre)}
             </h3>
             <p className="text-xs text-texto-secundario">{proceso.areaNombre}</p>
           </div>
@@ -3232,7 +3233,7 @@ export function DetalleProcesoOperador({
                         Falta liberar la primera pieza para poder finalizar
                       </p>
                       <p className="text-xs text-texto-secundario">
-                        La corrida de {proceso.procesoNombre} exige una inspección de primera pieza
+                        La corrida de {nombreVisibleProceso(proceso.procesoNombre)} exige una inspección de primera pieza
                         aprobada. Regístrala aquí: el cierre se reintenta solo con los datos que ya
                         capturaste, sin perder el consumo ni la hora.
                       </p>
@@ -3621,7 +3622,7 @@ export function DetalleProcesoOperador({
                   className="w-full rounded-md bg-superficie-2 px-3 py-2 text-sm text-texto-secundario"
                   data-testid="proceso-completado-final"
                 >
-                  El proceso {proceso.procesoNombre} ya concluyó y es la última operación del ítem.
+                  El proceso {nombreVisibleProceso(proceso.procesoNombre)} ya concluyó y es la última operación del ítem.
                 </p>
               ) : proceso.loteId && onIniciarCorridaLote ? (
                 <Button
@@ -3695,7 +3696,7 @@ export function DetalleProcesoOperador({
         <DialogHeader>
           <DialogTitle>Sesión finalizada</DialogTitle>
           <DialogDescription>
-            {proceso.folioOrden} · {proceso.codigoPieza} · {proceso.procesoNombre}
+            {proceso.folioOrden} · {proceso.codigoPieza} · {nombreVisibleProceso(proceso.procesoNombre)}
           </DialogDescription>
         </DialogHeader>
 
@@ -3845,7 +3846,7 @@ export function DetalleProcesoOperador({
         <DialogHeader>
           <DialogTitle>Falta liberar la primera pieza</DialogTitle>
           <DialogDescription>
-            El cierre se bloqueó porque la corrida de {proceso.procesoNombre} exige una inspección de
+            El cierre se bloqueó porque la corrida de {nombreVisibleProceso(proceso.procesoNombre)} exige una inspección de
             primera pieza aprobada. Regístrala aquí y el cierre se reintenta solo con los datos que
             ya capturaste.
           </DialogDescription>
