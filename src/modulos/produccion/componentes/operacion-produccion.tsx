@@ -67,11 +67,12 @@ export interface PropsOperacionProduccion {
   /** C31/A4: permiso real de `gestionar_produccion`, resuelto en el servidor. */
   puedeReasignar?: boolean;
   /** PLA-06: la tarjeta de Planeación abre Producción con la orden ya elegida. */
+  solicitudInicial?: string;
   ordenInicialId?: string;
 }
 
 /** Orquesta el piso de taller sin copias locales de datos de negocio. */
-export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualId, esAdmin = false, puedeReabrirOperacion = false, puedeReasignar = false, ordenInicialId }: PropsOperacionProduccion) {
+export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualId, esAdmin = false, puedeReabrirOperacion = false, puedeReasignar = false, ordenInicialId, solicitudInicial }: PropsOperacionProduccion) {
   const clienteConsultas = useQueryClient();
   const recursoId = usarTiendaProduccion((estado) => estado.recursoId);
   const areaCodigo = usarTiendaProduccion((estado) => estado.areaCodigo);
@@ -578,13 +579,14 @@ export function OperacionProduccion({ datosIniciales, operadorId, usuarioActualI
 
                 <details
                   className="rounded-base border border-borde p-3"
+                  open={solicitudInicial && ordenInicialId === ordenSeleccionada.id ? true : undefined}
                   data-testid="horas-extra-orden"
                 >
                   <summary className="cursor-pointer text-sm font-medium text-texto-primario">
                     Horas extra y autorizaciones
                   </summary>
                   <div className="mt-3">
-                    <PanelHorasExtraProduccion orden={ordenSeleccionada} sesionIdActivo={sesionActiva?.id ?? null} />
+                    <PanelHorasExtraProduccion solicitudId={ordenInicialId === ordenSeleccionada.id ? solicitudInicial : undefined} orden={ordenSeleccionada} sesionIdActivo={sesionActiva?.id ?? null} />
                   </div>
                 </details>
 

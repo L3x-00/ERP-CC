@@ -1,3 +1,4 @@
+import { preferenciasTaller } from '@/modulos/configuracion/servicios/preferencias-taller';
 import { redirect } from 'next/navigation';
 import { obtenerConfiguracionAccion } from '@/modulos/configuracion/acciones/indice';
 import { OperacionConfiguracion } from '@/modulos/configuracion/componentes/indice';
@@ -24,6 +25,7 @@ export default async function PaginaConfiguracion({ searchParams }: ParametrosPa
   return (
     <OperacionConfiguracion
       datosIniciales={respuesta.datos}
+      preferencias={respuesta.datos.esAdmin ? await preferenciasTaller() : undefined}
       vistaInicial={leerVistaConfiguracion(parametros.pestana)}
     />
   );

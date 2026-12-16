@@ -33,6 +33,7 @@ export const esquemaConsultaComentarios = z
 /** Filtro del centro de notificaciones. */
 export const esquemaConsultaNotificaciones = z
   .object({
+    pagina: z.number().int().min(0).max(100000).optional(),
     soloNoLeidas: z.boolean().default(false),
     limite: z.number().int().min(1).max(100).default(30),
   })

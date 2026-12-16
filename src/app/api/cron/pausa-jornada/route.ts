@@ -29,19 +29,20 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: 'no_autorizado' }, { status: 401 });
   }
 
-  try {
-    const pausadas = await pausarSesionesJornadaExcedidaServicio(crearClienteSupabaseAdmin(), {
-      operadorId: null,
-    });
-    if (pausadas.length > 0) {
-      console.info('[CRON] Sesiones pausadas por jornada excedida:', pausadas.length);
-    }
-    return new NextResponse(null, { status: 200 });
-  } catch (error) {
-    console.error(
-      '[CRON] No se pudo ejecutar la pausa de jornada:',
-      error instanceof Error ? error.message : error,
-    );
+  const cliente = crearClienteSupabaseAdmin();
+  // No condicionar el control de jornada al resultado de Cobros, ni al revés.
+  const [pausa, promesas] = await Promise.allSettled([
+    Promise.resolve().then(() => pausarSesionesJornadaExcedidaServicio(cliente, { operadorId: null })),
+    Promise.resolve().then(() => cliente.rpc('procesar_recordatorios_promesas', { p_actor_id: null })),
+  ]);
+  if (pausa.status === 'fulfilled' && pausa.value.length) {
+    console.info('[CRON] Sesiones pausadas por jornada excedida:', pausa.value.length);
+  }
+  const falloPausa = pausa.status === 'rejected';
+  const falloPromesas = promesas.status === 'rejected' || Boolean(promesas.value.error);
+  if (falloPausa || falloPromesas) {
+    console.error('[CRON] Tareas pendientes', { falloPausa, falloPromesas });
     return NextResponse.json({ error: 'fallo_interno' }, { status: 500 });
   }
+  return new NextResponse(null, { status: 200 });
 }

@@ -19,7 +19,7 @@ export default async function PaginaRfq({ searchParams }: ParametrosPaginaRfq) {
       ? parametros.rfq
       : typeof parametros.oportunidad === 'string'
         ? parametros.oportunidad
-        : undefined;
+        : typeof parametros.cotizacionId === 'string' ? parametros.cotizacionId : undefined;
   const continuar = parametros.continuar === '1';
   const desdePipeline = parametros.desde === 'pipeline' || typeof parametros.oportunidad === 'string';
   const usuario = await obtenerUsuarioServidor();

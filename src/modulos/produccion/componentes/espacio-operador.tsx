@@ -1,4 +1,7 @@
 'use client';
+import { GuiaSiguiente } from './guia-siguiente';
+import { BandejaPiso } from './bandeja-piso';
+import type { AvisoPiso } from '../utilidades/tareas-piso';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -88,6 +91,8 @@ const ETIQUETAS_VISTA: Record<VistaEspacioOperador, string> = {
 };
 
 export interface PropsEspacioOperador {
+  recomendar?: boolean;
+  avisosPiso?: AvisoPiso[] | null;
   procesos: ProcesoEspacioOperador[];
   /** Lotes en curso que aún no abren sesión. */
   lotes?: LoteTablero[];
@@ -128,6 +133,7 @@ const RESUMEN = [
  * y la capacidad de 8 h las valida PostgreSQL; la UI solo las refleja.
  */
 export function EspacioOperador({
+  avisosPiso, recomendar,
   procesos,
   lotes = [],
   areas,
@@ -145,6 +151,7 @@ export function EspacioOperador({
   consumos,
 }: PropsEspacioOperador) {
   const enrutador = useRouter();
+  const [recientes, recordar] = useState<string[]>([]);
   const [vista, setVista] = useState<VistaEspacioOperador>('kanban');
   const [miPanelAbierto, setMiPanelAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
@@ -809,6 +816,14 @@ export function EspacioOperador({
 
   return (
     <section className="flex flex-col gap-4" aria-label="Espacio de operador" data-testid="espacio-operador">
+      {!soloLectura && operadorId && recomendar && avisosPiso !== undefined && <GuiaSiguiente key={'guia-' + operadorId}
+        procesos={procesos} lotes={lotes} operadorId={operadorId} recientes={recientes} ocupado={procesando !== null}
+        abrirLote={setLoteAbierto} iniciar={p => void abrirInicio(p, fechaInicioSugerida(p, hoy), turnoInicioSugerido(p))} />}
+      {!soloLectura && operadorId && avisosPiso !== undefined && <BandejaPiso key={operadorId} avisos={avisosPiso}
+        procesos={procesos} lotes={lotes} operadorId={operadorId} abrir={({ proceso, lote, avance }) => {
+          if (lote) { if (avance) setLoteCierre(lote); else setLoteAbierto(lote); }
+          else setDetalle(proceso);
+        }} />}
       <header className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -1102,6 +1117,7 @@ export function EspacioOperador({
           : null}
         onCerrar={() => setLoteCierre(null)}
         onCerrado={(texto) => {
+          recordar(loteCierre?.items.map(item => item.partidaId) ?? []);
           setAviso({ tipo: 'ok', texto });
           enrutador.refresh();
         }}

@@ -150,7 +150,18 @@ test.describe('Cobranza SII-B8 F3: cobro repartido y promesas con recordatorios'
         .select('id, estado').eq('cuenta_id', contexto.arIds[0]).single();
       expect(promesa?.estado).toBe('VIGENTE');
 
-      // Al recargar cartera se materializa el aviso (2 días antes).
+      // Incluso sin recargar ni abrir la campana, el aviso llega a su cuenta.
+      const enlace = '&cuentaId=' + contexto.arIds[0] + '&promesa=' + promesa!.id;
+      const avisosActivos = async () => {
+        const { data, error } = await admin.from('notificaciones_usuario')
+          .select('id').eq('usuario_id', contexto.usuarioId).eq('tipo', 'alerta_sistema')
+          .eq('leida', false).like('enlace', '%' + enlace);
+        if (error) throw error;
+        return data.length;
+      };
+      await expect.poll(avisosActivos).toBe(1);
+
+      // Recargar no duplica el aviso.
       await page.getByTestId('cerrar-promesa').click();
       await page.goto('/cobranza');
       await expect.poll(async () => {
@@ -176,6 +187,7 @@ test.describe('Cobranza SII-B8 F3: cobro repartido y promesas con recordatorios'
         const { data } = await admin.from('promesas_pago').select('estado').eq('id', promesa!.id).single();
         return data?.estado ?? null;
       }).toBe('CANCELADA');
+      await expect.poll(avisosActivos).toBe(0);
 
       // Capturas de los modales F3.
       mkdirSync('test-results/evidencia/cobranza-cobro-multiple/visual', { recursive: true });

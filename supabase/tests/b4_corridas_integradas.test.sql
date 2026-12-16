@@ -93,7 +93,7 @@ INSERT INTO public.corridas (
   id, orden_id, codigo, proceso_id, estado, cantidad_planificada, creado_por
 ) VALUES (
   '00000000-0000-4000-8000-00000000b311', '00000000-0000-4000-8000-00000000b30a',
-  'CORT01', '00000000-0000-4000-8000-00000000b306', 'EN_PROCESO', 40,
+  'DBAB' || txid_current()::text || '01', '00000000-0000-4000-8000-00000000b306', 'EN_PROCESO', 40,
   '00000000-0000-4000-8000-00000000b302'
 );
 INSERT INTO public.corrida_items (corrida_id, partida_id, codigo_item, cantidad) VALUES

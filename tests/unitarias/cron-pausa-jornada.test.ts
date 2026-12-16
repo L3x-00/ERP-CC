@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pausarMock = vi.fn();
+const recordar = vi.fn();
 
 vi.mock('@/nucleo/supabase/admin', () => ({
-  crearClienteSupabaseAdmin: () => ({ marcador: 'admin' }),
+  crearClienteSupabaseAdmin: () => ({ marcador: 'admin', rpc: recordar }),
 }));
 
 vi.mock('@/modulos/produccion/servicios/corridas-servicio', () => ({
@@ -23,6 +24,7 @@ function peticion(cabeceras: Record<string, string> = {}): Request {
 }
 
 beforeEach(() => {
+  recordar.mockReset().mockResolvedValue({error:null});
   pausarMock.mockReset();
   pausarMock.mockResolvedValue([]);
   process.env.CRON_SECRET = SECRETO;
@@ -50,6 +52,7 @@ describe('POST /api/cron/pausa-jornada', () => {
 
     expect(respuesta.status).toBe(401);
     expect(pausarMock).not.toHaveBeenCalled();
+    expect(recordar).not.toHaveBeenCalled();
   });
 
   it('con secreto inválido responde 401 y no ejecuta la RPC', async () => {
@@ -57,6 +60,7 @@ describe('POST /api/cron/pausa-jornada', () => {
 
     expect(respuesta.status).toBe(401);
     expect(pausarMock).not.toHaveBeenCalled();
+    expect(recordar).not.toHaveBeenCalled();
   });
 
   it('sin CRON_SECRET configurado falla cerrado', async () => {
@@ -66,6 +70,7 @@ describe('POST /api/cron/pausa-jornada', () => {
 
     expect(respuesta.status).toBe(401);
     expect(pausarMock).not.toHaveBeenCalled();
+    expect(recordar).not.toHaveBeenCalled();
   });
 
   it('con el secreto correcto ejecuta la pausa y responde 200', async () => {
@@ -74,7 +79,7 @@ describe('POST /api/cron/pausa-jornada', () => {
     const respuesta = await POST(peticion({ 'x-cron-secret': SECRETO }));
 
     expect(respuesta.status).toBe(200);
-    expect(pausarMock).toHaveBeenCalledWith({ marcador: 'admin' }, { operadorId: null });
+    expect(pausarMock).toHaveBeenCalledWith({ marcador: 'admin', rpc: recordar }, { operadorId: null });
   });
 
   it('si la RPC falla responde 500 para que el cron marque el error', async () => {
@@ -82,6 +87,14 @@ describe('POST /api/cron/pausa-jornada', () => {
 
     const respuesta = await POST(peticion({ 'x-cron-secret': SECRETO }));
 
+    expect(respuesta.status).toBe(500);
+    expect(recordar).toHaveBeenCalledWith('procesar_recordatorios_promesas', {p_actor_id:null});
+  });
+
+  it('un fallo en promesas se reporta y no impide pausar jornadas', async () => {
+    recordar.mockResolvedValue({error:{message:'fallo'}});
+    const respuesta = await POST(peticion({ 'x-cron-secret': SECRETO }));
+    expect(pausarMock).toHaveBeenCalledTimes(1);
     expect(respuesta.status).toBe(500);
   });
 });

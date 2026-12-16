@@ -73,7 +73,7 @@ export function obtenerMisProcesos(
   const propias = new Set<string>();
   const partidasPropias = new Set<string>();
   for (const proceso of procesos) {
-    if (esReclamadoPorMi(proceso) || sesionesDe(proceso).length > 0) {
+    if (esReclamadoPorMi(proceso) || (!proceso.reclamo && proceso.responsableId === operadorId) || sesionesDe(proceso).length > 0) {
       propias.add(proceso.id);
       partidasPropias.add(proceso.partidaId);
     }

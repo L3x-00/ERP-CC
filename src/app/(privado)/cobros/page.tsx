@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 
 import { can } from '@/nucleo/autenticacion/verificar-permiso';
-import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 import { crearClienteSupabaseServidor } from '@/nucleo/supabase/servidor';
 import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtener-usuario-servidor';
 import { obtenerResumenCarteraServicio, type ResumenCartera } from '@/modulos/cobranza/servicios/cobranza-servicio';
@@ -39,14 +38,6 @@ export default async function PaginaCobros({ searchParams }: ParametrosPaginaCob
   ]);
   if (!puedeVerFinanzas && !puedeRegistrarPago && !puedeAdministrarCuentas) notFound();
 
-  // Materializa promesas vencidas/cumplidas y sus recordatorios (idempotente;
-  // no bloquea la vista si falla).
-  try {
-    await crearClienteSupabaseAdmin().rpc('procesar_recordatorios_promesas', { p_actor_id: usuario.id });
-  } catch (error) {
-    console.error('[COBROS] Recordatorios de promesas no procesados:', error);
-  }
-
   const parametros = searchParams ? await searchParams : {};
   const agingInicial = typeof parametros.aging === 'string' ? parametros.aging : undefined;
   const seccion: SeccionCobros = parametros.seccion === 'tesoreria'
@@ -74,6 +65,8 @@ export default async function PaginaCobros({ searchParams }: ParametrosPaginaCob
       <OperacionCobros
         datosIniciales={datosIniciales}
         agingInicial={agingInicial}
+        avisoCuenta={typeof parametros.cuenta === 'string' ? parametros.cuenta : undefined}
+        avisoOrden={typeof parametros.orden === 'string' ? parametros.orden : undefined}
         tesoreriaInicial={tesoreriaInicial}
         flujoCuentas={<TablaFlujoCuentas filas={flujoCuentas} />}
         puedeRegistrarPago={puedeRegistrarPago}

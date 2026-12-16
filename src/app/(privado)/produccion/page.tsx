@@ -62,6 +62,8 @@ export default async function PaginaProduccion({ searchParams }: ParametrosPagin
         esAdmin={usuario.rol === 'admin'}
         puedeReabrirOperacion={await can(usuario, 'gestionar_planeacion')}
         puedeReasignar={await can(usuario, 'gestionar_produccion')}
+        key={[ordenInicialId, parametros.horas, parametros.pausa].join('-')}
+        solicitudInicial={typeof parametros.horas === 'string' ? parametros.horas : undefined}
         ordenInicialId={ordenInicialId}
       />
     </div>

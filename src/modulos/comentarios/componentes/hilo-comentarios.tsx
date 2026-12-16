@@ -80,11 +80,11 @@ export function HiloComentarios({
 
   useEffect(() => {
     let activo = true;
-    void obtenerUsuariosMencionablesAccion().then((respuesta) => {
+    void obtenerUsuariosMencionablesAccion({ entidadTipo, entidadId }).then((respuesta) => {
       if (activo && respuesta.exito && respuesta.datos) setUsuarios(respuesta.datos);
     });
     return () => { activo = false; };
-  }, []);
+  }, [entidadTipo, entidadId]);
 
   const sugerencias = useMemo(() => {
     const coincidencia = contenido.match(/(?:^|\s)@([^\s@]*)$/u);

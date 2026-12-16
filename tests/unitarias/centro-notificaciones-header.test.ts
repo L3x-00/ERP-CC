@@ -93,8 +93,17 @@ async function abrirPanel() {
 }
 
 describe('centro de notificaciones', () => {
+  it('cuenta avisos fuera de página y no marca enlaces sin destino', async () => {
+    obtenerNotificacionesAccion.mockResolvedValue({ exito: true, datos: { avisos: NOTIFICACIONES, total: 45 } });
+    montar();
+    fireEvent.click(await screen.findByRole('button', { name: /45 sin leer/ }));
+    fireEvent.click(await screen.findByText('Otra alerta'));
+    expect(await screen.findByText('Actualizar')).toBeTruthy();
+    expect(marcarNotificacionesLeidasAccion).not.toHaveBeenCalled();
+  });
+
   it('ofrece marcar todas como leídas solo cuando hay pendientes', async () => {
-    obtenerNotificacionesAccion.mockResolvedValue({ exito: true, datos: NOTIFICACIONES });
+    obtenerNotificacionesAccion.mockResolvedValue({ exito: true, datos: { avisos: NOTIFICACIONES, total: 2, hasta: NOTIFICACIONES[0].creadoEn } });
     const clienteQuery = montar();
     await abrirPanel();
 
@@ -109,7 +118,7 @@ describe('centro de notificaciones', () => {
   });
 
   it('muestra el error de la acción sin cerrar el panel', async () => {
-    obtenerNotificacionesAccion.mockResolvedValue({ exito: true, datos: NOTIFICACIONES });
+    obtenerNotificacionesAccion.mockResolvedValue({ exito: true, datos: { avisos: NOTIFICACIONES, total: 2, hasta: NOTIFICACIONES[0].creadoEn } });
     montar();
     await abrirPanel();
 
@@ -124,7 +133,7 @@ describe('centro de notificaciones', () => {
   });
 
   it('abre la solicitud de programación en Planeación con su reclamo', async () => {
-    obtenerNotificacionesAccion.mockResolvedValue({ exito: true, datos: NOTIFICACIONES });
+    obtenerNotificacionesAccion.mockResolvedValue({ exito: true, datos: { avisos: NOTIFICACIONES, total: 2, hasta: NOTIFICACIONES[0].creadoEn } });
     montar();
     await abrirPanel();
 

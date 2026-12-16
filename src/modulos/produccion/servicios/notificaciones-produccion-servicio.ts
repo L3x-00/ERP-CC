@@ -54,6 +54,7 @@ async function contextoNotificacion(
 async function insertarNotificacion(
   admin: Admin,
   entrada: EntradaNotificacionPlaneacion,
+  inicio: boolean,
   construir: (identificacion: string) => { titulo: string; mensaje: string },
 ): Promise<void> {
   const contexto = await contextoNotificacion(admin, entrada);
@@ -65,8 +66,8 @@ async function insertarNotificacion(
       emisor_id: entrada.operadorId,
       tipo: 'alerta_sistema',
       titulo,
-      mensaje,
-      enlace: `/planeacion?reclamoId=${encodeURIComponent(entrada.reclamoId)}`,
+      mensaje: Array.from(mensaje).slice(0, 500).join(''),
+      enlace: `/planeacion?reclamoId=${encodeURIComponent(entrada.reclamoId)}${inicio ? '&inicio=' + entrada.ordenId : ''}`,
     })),
   );
   if (error) {
@@ -86,6 +87,7 @@ export async function notificarSolicitudProgramacionServicio(
     await insertarNotificacion(
       admin,
       entrada,
+      false,
       (identificacion) => ({
         titulo: 'Operador esperando programación',
         mensaje: `El operador ${entrada.operadorNombre} ha reclamado esta orden (${identificacion}). Programa la operación para que pueda trabajar.`,
@@ -105,6 +107,7 @@ export async function notificarInicioProcesoServicio(
     await insertarNotificacion(
       admin,
       entrada,
+      true,
       (identificacion) => ({
         titulo: 'Proceso iniciado por el operador',
         mensaje: `El operador ${entrada.operadorNombre} ha iniciado el proceso de la orden ${identificacion}.`,

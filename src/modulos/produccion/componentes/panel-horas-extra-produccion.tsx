@@ -21,8 +21,9 @@ type MensajeHorasExtra = { texto: string; tipo: 'error' | 'estado' };
  * el resumen, sin capturar horas ni motivo.
  */
 export function PanelHorasExtraProduccion({
-  orden,
+  orden, solicitudId,
 }: {
+  solicitudId?: string;
   orden: OrdenTableroProduccion | null;
   sesionIdActivo?: string | null;
 }) {
@@ -119,7 +120,8 @@ export function PanelHorasExtraProduccion({
       {pendientes.length > 0 ? (
         <ul className="mt-3 flex flex-col gap-2" data-testid="solicitudes-horas-extra-pendientes">
           {pendientes.map((solicitud) => (
-            <li key={solicitud.id} className="rounded-md border border-advertencia/50 bg-advertencia-suave p-3 text-sm">
+            <li key={solicitud.id} ref={solicitud.id === solicitudId ? nodo => nodo?.scrollIntoView?.({ block:'center' }) : undefined}
+              className={'rounded-md border border-advertencia/50 bg-advertencia-suave p-3 text-sm' + (solicitud.id === solicitudId ? ' ring-2 ring-acento' : '')}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-texto-primario">
