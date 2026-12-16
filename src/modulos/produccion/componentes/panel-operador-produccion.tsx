@@ -930,7 +930,7 @@ export function PanelOperadorProduccion({
                 data-testid="abrir-terminal-operador"
                 onClick={() => enrutador.push('/operador')}
               >
-                Abrir panel del operador
+                Abrir terminal de operador
               </Button>
             )
           ) : null}
