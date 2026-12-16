@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { BadgeEstado } from '@/compartido/componentes/diseno/badge-estado';
@@ -141,7 +142,7 @@ export function FichaOrden({
     entregado: saldoEntrega.entregado,
   });
   const motivoCierreBloqueado = saldoEntrega.requiereDecisionFaltante
-    ? 'Producción cerró con faltante; requiere decisión del PO'
+    ? 'Faltan piezas por fabricar. Revisa con el responsable cómo completar la entrega.'
     : `Faltan ${saldoEntrega.faltan} piezas por entregar`;
 
   async function ejecutar(accion: () => Promise<{ exito: boolean; error?: string }>, ok: string): Promise<boolean> {
@@ -267,8 +268,14 @@ export function FichaOrden({
               title={saldoEntrega.cierrePermitido ? undefined : motivoCierreBloqueado}
               onClick={() => { setError(null); setMensaje(null); setCerrando(true); }}
               data-testid="ficha-cerrar">
-              {cierreAdminPendiente ? 'Completar cierre administrativo' : 'Cerrar administrativa'}
+              {cierreAdminPendiente ? 'Completar cierre administrativo' : 'Cerrar orden'}
             </Button>
+          )}
+          {permisos.puedeCerrar && puedeCompletarCierre && !saldoEntrega.cierrePermitido && (
+            <div className="text-sm">
+              {motivoCierreBloqueado}{' '}
+              <Link className="underline" href={'/entregas?orden=' + ficha.orden.id}>Revisar entregas</Link>
+            </div>
           )}
           {ficha.orden.idHistorico !== null && permisos.puedeAdjuntar && (
             <Button variante="contorno" tamano="sm" disabled={ocupado}

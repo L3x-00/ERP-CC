@@ -28,3 +28,7 @@ Verificación por fase con pruebas focales, tipos, lint y diff. Regresión compl
 ## Fase 4 · confirmar horarios y recomendar la siguiente operación
 
 101 pruebas de taller, cuatro revisiones de delimitadores, tipos y lint aprobados. Se revisan hasta doce horarios disponibles con las reglas de la bolsa. Cada horario se guarda antes de asignar responsable. Un fallo interrumpe el grupo y requiere actualizar para no repetir. Verificar bloqueo concurrente en base local pendiente.
+
+## Fase 5 · dirigir entregas, cobros y cierre desde pendientes vigentes
+
+32 pruebas focales, tipos y lint aprobados. La revisión periódica de promesas aprovecha el cron existente y conserva la fecha de negocio de Tijuana. Las tareas de entrega y cierre se crean por cambios posteriores de estado. No se importan eventos históricos ni se registran pagos o entregas por adelantado. Validación real del cron y de los disparadores pendiente.

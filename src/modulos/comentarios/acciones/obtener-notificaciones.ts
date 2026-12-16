@@ -6,7 +6,6 @@ import { obtenerUsuarioServidor } from '@/modulos/autenticacion/servicios/obtene
 import { mensajeErrorComentarios, obtenerNotificacionesUsuario } from '@/modulos/comentarios/servicios/indice';
 import type { NotificacionUsuario } from '@/modulos/comentarios/tipos/indice';
 import { esquemaConsultaNotificaciones } from '@/modulos/comentarios/validaciones/indice';
-import { crearClienteSupabaseAdmin } from '@/nucleo/supabase/admin';
 
 /** Consulta el centro de notificaciones del usuario autenticado. */
 export async function obtenerNotificacionesAccion(
@@ -18,15 +17,6 @@ export async function obtenerNotificacionesAccion(
   }
   const usuario = await obtenerUsuarioServidor();
   if (!usuario) return { exito: false, error: 'No autorizado' };
-
-  const admin = crearClienteSupabaseAdmin();
-  // SII-B8 F3: los recordatorios de promesas se materializan al abrir el centro
-  // de notificaciones (idempotente; no bloquea si falla).
-  try {
-    await admin.rpc('procesar_recordatorios_promesas', { p_actor_id: null });
-  } catch (error) {
-    console.error('[COMENTARIOS] Recordatorios de promesas no procesados:', error);
-  }
 
   try {
     const cliente = await crearClienteSupabaseServidor();

@@ -17,6 +17,13 @@ describe('destinos de la campana', () => {
     expect(destinoAviso('/ordenes?ordenId=' + id + '&horas=' + id + '&resolver=1', ''))
       .toBe('/produccion?ordenId=' + id + '&horas=' + id);
   });
+  it('lleva a la entrega, la cuenta exacta y el cierre de la orden', () => {
+    const orden = '/ordenes?ordenId=' + id;
+    expect(destinoAviso(orden + '&entrega=1&resolver=1', '')).toBe('/entregas?orden=' + id);
+    expect(destinoAviso(orden + '&cuentaId=' + id, '')).toBe('/cobros?cuenta=' + id);
+    expect(destinoAviso(orden + '&cierre=1&resolver=1', '')).toBe('/ordenes/' + id);
+    expect(destinoAviso(orden + '&entrega=1','Atendido')).toBe(orden);
+  });
   it('rechaza destinos y parámetros ajenos', () => {
     for (const ruta of ['//otro.com', '/clientes?clienteId=etc', '/ordenes?destino=/admin', null]) {
       expect(destinoAviso(ruta, '')).toBeNull();
